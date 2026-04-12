@@ -1,0 +1,110 @@
+# Data Platform Agents Configuration
+# This file defines agent settings, paths, and defaults
+
+# Azure AI Foundry settings
+azure:
+  ai:
+    endpoint: ${AZURE_AI_ENDPOINT}
+    # Default model for all agents
+    default_model: gpt-4o
+
+  # Azure DevOps integration
+  devops:
+    organization: ${AZURE_DEVOPS_ORG}
+    project: ${AZURE_DEVOPS_PROJECT}
+    pat: ${AZURE_DEVOPS_PAT}
+
+  # Microsoft Fabric
+  fabric:
+    workspace_id: ${FABRIC_WORKSPACE_ID}
+    lakehouse_id: ${FABRIC_LAKEHOUSE_ID}
+
+# BM Data Platform paths (relative to BM_REPO_PATH or absolute)
+paths:
+  # Where mapping files live
+  mapping_files: design/mapping
+  # Where YAML configs go
+  yaml_configs: datalake/inputs
+  # Where plugins are
+  plugins: platform/notebook/plugins
+  # Control attributes
+  control_attributes: datalake/inputs/config/file_ingestion_control_attributes.csv
+
+# Agent-specific settings
+agents:
+  # Mapping Parser
+  mappingparser:
+    model: gpt-4o
+    temperature: 0.1
+    max_tokens: 4096
+
+  # Config Generator
+  configgenerator:
+    model: gpt-4o
+    temperature: 0.2
+    max_tokens: 8192
+
+  # Architect (uses more reasoning)
+  architect:
+    model: gpt-4o
+    temperature: 0.3
+    max_tokens: 4096
+
+  # Pipeline Validator
+  pipelinevalidator:
+    model: gpt-4o
+    temperature: 0.1
+    max_tokens: 4096
+
+  # Debug Engineer
+  debugengineer:
+    model: gpt-4o
+    temperature: 0.2
+    max_tokens: 4096
+
+  # Plugin Developer
+  plugindeveloper:
+    model: gpt-4o
+    temperature: 0.2
+    max_tokens: 8192
+
+  # ADO Integrator
+  adointegrator:
+    model: gpt-4o-mini  # Simpler tasks
+    temperature: 0.1
+    max_tokens: 2048
+
+# Workflow settings
+workflows:
+  # Maximum validation/fix iterations
+  max_iterations: 5
+
+  # Default validation level
+  default_validation_level: schema  # syntax_only, schema, full
+
+# Defaults for YAML generation
+yaml_defaults:
+  # Default policy settings
+  policies:
+    optimisation:
+      load_mode: merge
+      merge_strategy: update_changed
+    creation:
+      notebook_name: gold-template
+    orchestration:
+      batch: 1
+      active: true
+
+  # DQ defaults
+  dq:
+    rejected_table: "${catalog}.logging.rejected_records"
+    duplicates_table: "${catalog}.logging.duplicate_records"
+    log_sample_size: 100
+
+  # Column defaults
+  columns:
+    default_string: "Unknown"
+    default_date: "1900-01-01"
+    default_timestamp: "1900-01-01T00:00:00"
+    default_integer: -1
+    default_boolean: false

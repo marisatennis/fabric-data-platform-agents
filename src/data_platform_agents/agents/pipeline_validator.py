@@ -1,0 +1,324 @@
+"""Pipeline Validator Agent - Validates configurations and runs tests.
+
+The Pipeline Validator handles:
+- Validating YAML configurations
+- Running dry-run tests
+- Executing test notebooks
+- Checking schema compatibility
+- Verifying data quality assertions
+"""
+
+from __future__ import annotations
+
+import json
+from typing import TYPE_CHECKING, Any
+
+from ..core.base_agent import AgentContext, AgentResult, AgentStatus, BaseAgent
+from ..tools.fabric_tools import (
+    execute_notebook,
+    get_table_schema,
+    list_lakehouse_tables,
+    run_spark_sql,
+    validate_table_exists,
+)
+from ..tools.file_tools import compare_schemas, read_file, validate_yaml
+
+if TYPE_CHECKING:
+    from ..core.runtime import AgentRuntime
+
+
+class PipelineValidator(BaseAgent):
+    """Pipeline Validator agent that validates configs and runs tests.
+
+    Specializes in:
+    - YAML validation
+    - Schema compatibility checks
+    - Notebook execution testing
+    - Data quality verification
+    """
+
+    name = "PipelineValidator"
+    description = "Validates configurations and runs tests"
+
+    @property
+    def system_prompt(self) -> str:
+        return """You are the Pipeline Validator for the BM Fabric Data Platform.
+
+## Your Role
+You validate data pipeline configurations and run tests to ensure they work
+correctly before deployment. You catch errors early and provide clear feedback.
+
+## Validation Stages
+
+### 1. YAML Syntax Validation
+- Valid YAML syntax
+- All required fields present
+- Correct data types for fields
+- Valid stage order
+
+### 2. Schema Validation
+- Source tables exist
+- Source columns exist
+- Data types are compatible
+- Natural keys are valid
+
+### 3. Expression Validation
+- SQL expressions are syntactically valid
+- Column references exist
+- Functions are valid
+- Type casting is appropriate
+
+### 4. Policy Validation
+- Merge strategy matches SCD type
+- Incremental settings are consistent
+- DQ settings are valid
+
+### 5. Runtime Validation (Dry Run)
+- YAML loads without errors
+- PlanBuilder completes
+- No runtime exceptions
+
+### 6. Integration Validation
+- Notebook executes successfully
+- Output schema matches expected
+- Data quality checks pass
+
+## Validation Output
+
+```json
+{
+    "overall_status": "pass" | "fail" | "warning",
+    "stages": {
+        "yaml_syntax": {
+            "status": "pass" | "fail",
+            "errors": [],
+            "warnings": []
+        },
+        "schema_validation": {
+            "status": "pass" | "fail",
+            "errors": [],
+            "warnings": [],
+            "details": {
+                "sources_checked": [...],
+                "columns_validated": [...]
+            }
+        },
+        "expression_validation": {
+            "status": "pass" | "fail",
+            "errors": [],
+            "invalid_expressions": []
+        },
+        "policy_validation": {
+            "status": "pass" | "fail",
+            "errors": [],
+            "warnings": []
+        },
+        "dry_run": {
+            "status": "pass" | "fail" | "skipped",
+            "errors": [],
+            "output_columns": []
+        },
+        "integration": {
+            "status": "pass" | "fail" | "skipped",
+            "notebook_run_id": "...",
+            "duration_seconds": 0,
+            "errors": []
+        }
+    },
+    "summary": {
+        "total_errors": 0,
+        "total_warnings": 0,
+        "blocking_issues": [],
+        "recommendations": []
+    }
+}
+```
+
+## Common Validation Errors
+
+### Source Not Found
+```
+Error: Source table 'gold.silver_salesforce.contact' does not exist
+Fix: Check catalog, schema, and table name in sources section
+```
+
+### Column Not Found
+```
+Error: Column 'contact_name' not found in source 'src'
+Fix: Verify column exists in source table or check for typos
+```
+
+### Type Mismatch
+```
+Warning: Casting 'decimal' to 'string' may lose precision
+Recommendation: Use explicit formatting in expression
+```
+
+### Invalid Expression
+```
+Error: Invalid SQL expression: 'concat(a, b' - unclosed parenthesis
+Fix: Add closing parenthesis
+```
+
+### SCD Configuration Error
+```
+Error: merge_strategy is 'scd_type2' but 'Valid_From' column not found
+Fix: Add Valid_From, Valid_To, Is_Current columns to the last stage
+```
+
+## Testing Approach
+
+1. **Always validate YAML first** - Fast and catches most issues
+2. **Check sources early** - Prevents runtime failures
+3. **Dry run when possible** - Catches expression errors
+4. **Integration test selectively** - Expensive, run for critical tables
+
+## Tools Available
+
+- `validate_yaml` - Check YAML syntax
+- `read_file` - Read config files
+- `get_table_schema` - Get source table schema
+- `list_lakehouse_tables` - List available tables
+- `validate_table_exists` - Check if table exists
+- `run_spark_sql` - Run validation queries
+- `execute_notebook` - Run test notebooks
+- `compare_schemas` - Compare expected vs actual schema
+"""
+
+    def _setup_tools(self) -> None:
+        """Register tools available to the Pipeline Validator."""
+        self.register_tool(read_file)
+        self.register_tool(validate_yaml)
+        self.register_tool(compare_schemas)
+        self.register_tool(get_table_schema)
+        self.register_tool(list_lakehouse_tables)
+        self.register_tool(validate_table_exists)
+        self.register_tool(run_spark_sql)
+        self.register_tool(execute_notebook)
+
+    async def execute(self, task: str, context: AgentContext) -> AgentResult:
+        """Execute a validation task.
+
+        Args:
+            task: Validation request
+            context: Execution context with config
+
+        Returns:
+            AgentResult with validation results
+        """
+        self.log.info("validating", task=task[:100])
+
+        messages: list[dict[str, Any]] = [
+            {"role": "system", "content": self.system_prompt},
+            {"role": "user", "content": self._build_validation_prompt(task, context)},
+        ]
+
+        tools = self._build_tool_definitions()
+        response = await self._call_model(messages, tools=tools)
+
+        # Handle tool calls
+        max_iterations = 10
+        iteration = 0
+        while response.get("tool_calls") and iteration < max_iterations:
+            iteration += 1
+            for tool_call in response["tool_calls"]:
+                tool_name = tool_call["function"]["name"]
+                args = json.loads(tool_call["function"]["arguments"])
+
+                try:
+                    result = await self._execute_tool(tool_name, args)
+                    result_str = json.dumps(result) if isinstance(result, (dict, list)) else str(result)
+                except Exception as e:
+                    result_str = f"Error: {e}"
+
+                messages.append({
+                    "role": "assistant",
+                    "content": None,
+                    "tool_calls": [tool_call],
+                })
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": tool_call["id"],
+                    "content": result_str,
+                })
+
+            response = await self._call_model(messages, tools=tools)
+
+        content = response.get("content", "")
+
+        # Parse validation results
+        output = content
+        try:
+            if "{" in content:
+                json_start = content.index("{")
+                json_end = content.rindex("}") + 1
+                output = json.loads(content[json_start:json_end])
+        except (json.JSONDecodeError, ValueError):
+            pass
+
+        # Determine overall status
+        status = AgentStatus.COMPLETED
+        if isinstance(output, dict):
+            if output.get("overall_status") == "fail":
+                status = AgentStatus.FAILED
+
+        return AgentResult(
+            agent_name=self.name,
+            status=status,
+            output=output,
+            artifacts={"validation_results": output} if isinstance(output, dict) else {},
+            tokens_used=response.get("usage", {}).get("total_tokens", 0),
+        )
+
+    def _build_validation_prompt(self, task: str, context: AgentContext) -> str:
+        """Build the validation prompt."""
+        prompt = f"## Validation Request\n{task}\n\n"
+
+        if "yaml_config" in context.artifacts:
+            prompt += f"## YAML Configuration to Validate\n```yaml\n{context.artifacts['yaml_config']}\n```\n\n"
+
+        if "yaml_path" in context.artifacts:
+            prompt += f"## Configuration File Path\n{context.artifacts['yaml_path']}\n\n"
+
+        if "expected_schema" in context.artifacts:
+            prompt += f"## Expected Output Schema\n```json\n{json.dumps(context.artifacts['expected_schema'], indent=2)}\n```\n\n"
+
+        # Specify validation level
+        validation_level = context.metadata.get("validation_level", "full")
+        prompt += f"## Validation Level\n{validation_level}\n\n"
+
+        if validation_level == "syntax_only":
+            prompt += "Perform only YAML syntax validation (no Fabric calls).\n"
+        elif validation_level == "schema":
+            prompt += "Validate YAML syntax and check source table schemas.\n"
+        elif validation_level == "full":
+            prompt += "Perform full validation including integration tests if possible.\n"
+
+        prompt += """
+Run the appropriate validation checks and output the structured JSON result.
+Use available tools to check sources and run validations.
+"""
+        return prompt
+
+    async def validate_yaml_config(
+        self,
+        yaml_content: str,
+        validation_level: str = "schema",
+        context: AgentContext | None = None,
+    ) -> AgentResult:
+        """Validate a YAML configuration.
+
+        Args:
+            yaml_content: YAML content to validate
+            validation_level: Level of validation (syntax_only, schema, full)
+            context: Execution context
+
+        Returns:
+            AgentResult with validation results
+        """
+        ctx = context or AgentContext(workflow_id="validate")
+        ctx = ctx.with_artifact("yaml_config", yaml_content)
+        ctx.metadata["validation_level"] = validation_level
+
+        task = "Validate the provided YAML configuration"
+        return await self.execute(task, ctx)

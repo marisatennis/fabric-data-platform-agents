@@ -1,0 +1,407 @@
+"""CLI for BM Data Platform Agents.
+
+Usage:
+    bm-agents new-table --mapping-file design/mapping/gold/dimension/D_Contact.MD
+    bm-agents fix-bug --ticket-id 12345 --error "Column not found"
+    bm-agents create-plugin --name dedupe_by_date --type stage
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import sys
+from pathlib import Path
+
+import structlog
+
+from .core.runtime import AgentRuntime
+from .workflows import BugFixWorkflow, NewTableWorkflow, PluginDevelopmentWorkflow
+
+# Configure structured logging
+structlog.configure(
+    processors=[
+        structlog.stdlib.filter_by_level,
+        structlog.stdlib.add_logger_name,
+        structlog.stdlib.add_log_level,
+        structlog.processors.TimeStamper(fmt="iso"),
+        structlog.processors.StackInfoRenderer(),
+        structlog.processors.format_exc_info,
+        structlog.processors.UnicodeDecoder(),
+        structlog.dev.ConsoleRenderer(colors=True),
+    ],
+    wrapper_class=structlog.stdlib.BoundLogger,
+    context_class=dict,
+    logger_factory=structlog.stdlib.LoggerFactory(),
+    cache_logger_on_first_use=True,
+)
+
+logger = structlog.get_logger()
+
+
+def create_parser() -> argparse.ArgumentParser:
+    """Create the CLI argument parser."""
+    parser = argparse.ArgumentParser(
+        prog="bm-agents",
+        description="BM Data Platform Agent System",
+    )
+    parser.add_argument(
+        "--config",
+        type=str,
+        help="Path to configuration file",
+        default="config/settings.yaml",
+    )
+    parser.add_argument(
+        "--verbose", "-v",
+        action="store_true",
+        help="Enable verbose output",
+    )
+
+    subparsers = parser.add_subparsers(dest="command", help="Available commands")
+
+    # New table command
+    new_table_parser = subparsers.add_parser(
+        "new-table",
+        help="Implement a new table from mapping file",
+    )
+    new_table_parser.add_argument(
+        "--mapping-file", "-m",
+        type=str,
+        required=True,
+        help="Path to the mapping MD file",
+    )
+    new_table_parser.add_argument(
+        "--ticket-id", "-t",
+        type=str,
+        help="ADO ticket ID",
+    )
+    new_table_parser.add_argument(
+        "--output", "-o",
+        type=str,
+        help="Output path for generated YAML",
+    )
+    new_table_parser.add_argument(
+        "--require-review",
+        action="store_true",
+        help="Require architect review",
+    )
+    new_table_parser.add_argument(
+        "--validation-level",
+        choices=["syntax_only", "schema", "full"],
+        default="schema",
+        help="Validation depth",
+    )
+
+    # Bug fix command
+    fix_parser = subparsers.add_parser(
+        "fix-bug",
+        help="Analyze and fix a pipeline failure",
+    )
+    fix_parser.add_argument(
+        "--ticket-id", "-t",
+        type=str,
+        help="ADO ticket ID",
+    )
+    fix_parser.add_argument(
+        "--error", "-e",
+        type=str,
+        help="Error message",
+    )
+    fix_parser.add_argument(
+        "--yaml-path", "-y",
+        type=str,
+        help="Path to the YAML config",
+    )
+    fix_parser.add_argument(
+        "--notebook-run-id", "-n",
+        type=str,
+        help="Notebook run ID (for notebook failures)",
+    )
+    fix_parser.add_argument(
+        "--description", "-d",
+        type=str,
+        help="Description of the bug",
+    )
+
+    # Plugin development command
+    plugin_parser = subparsers.add_parser(
+        "create-plugin",
+        help="Create a new delta-gen plugin",
+    )
+    plugin_parser.add_argument(
+        "--name", "-n",
+        type=str,
+        required=True,
+        help="Plugin name",
+    )
+    plugin_parser.add_argument(
+        "--type",
+        choices=["column", "stage"],
+        default="stage",
+        help="Plugin type",
+    )
+    plugin_parser.add_argument(
+        "--requirements", "-r",
+        type=str,
+        help="Plugin requirements",
+    )
+    plugin_parser.add_argument(
+        "--ticket-id", "-t",
+        type=str,
+        help="ADO ticket ID",
+    )
+    plugin_parser.add_argument(
+        "--output", "-o",
+        type=str,
+        help="Output path for plugin code",
+    )
+    plugin_parser.add_argument(
+        "--skip-review",
+        action="store_true",
+        help="Skip architect review",
+    )
+
+    # Interactive mode
+    interactive_parser = subparsers.add_parser(
+        "interactive",
+        help="Start interactive mode",
+    )
+
+    return parser
+
+
+async def run_new_table(args: argparse.Namespace, runtime: AgentRuntime) -> int:
+    """Run the new table workflow."""
+    logger.info("starting_new_table_workflow", mapping_file=args.mapping_file)
+
+    workflow = NewTableWorkflow(runtime)
+    result = await workflow.execute(
+        request=f"Implement table from mapping: {args.mapping_file}",
+        ticket_id=args.ticket_id,
+        mapping_file=args.mapping_file,
+        require_architect_review=args.require_review,
+        validation_level=args.validation_level,
+        output_path=args.output,
+    )
+
+    print("\n" + "=" * 60)
+    print("WORKFLOW RESULT")
+    print("=" * 60)
+    print(f"Status: {result.status.value}")
+    print(f"Duration: {result.total_duration_ms}ms")
+
+    if result.success:
+        print("\nArtifacts created:")
+        for key, value in result.artifacts.items():
+            if isinstance(value, str) and len(value) < 100:
+                print(f"  - {key}: {value}")
+            else:
+                print(f"  - {key}")
+
+        if args.output:
+            print(f"\nYAML saved to: {args.output}")
+    else:
+        print(f"\nError: {result.error}")
+
+    print("\nSteps:")
+    for step in result.steps:
+        status_icon = "✓" if step.status.value == "completed" else "✗"
+        print(f"  {status_icon} {step.name} ({step.agent}) - {step.duration_ms}ms")
+        if step.error:
+            print(f"      Error: {step.error}")
+
+    return 0 if result.success else 1
+
+
+async def run_bug_fix(args: argparse.Namespace, runtime: AgentRuntime) -> int:
+    """Run the bug fix workflow."""
+    logger.info("starting_bug_fix_workflow", ticket_id=args.ticket_id)
+
+    workflow = BugFixWorkflow(runtime)
+    result = await workflow.execute(
+        request=args.description or "Fix pipeline failure",
+        ticket_id=args.ticket_id,
+        error_message=args.error,
+        yaml_path=args.yaml_path,
+        notebook_run_id=args.notebook_run_id,
+    )
+
+    print("\n" + "=" * 60)
+    print("BUG FIX RESULT")
+    print("=" * 60)
+    print(f"Status: {result.status.value}")
+    print(f"Duration: {result.total_duration_ms}ms")
+
+    if result.success:
+        if "analysis" in result.artifacts:
+            analysis = result.artifacts["analysis"]
+            if isinstance(analysis, dict):
+                print(f"\nRoot Cause: {analysis.get('root_cause', {}).get('summary', 'Unknown')}")
+                fixes = analysis.get("fixes", [])
+                if fixes:
+                    print("\nRecommended Fixes:")
+                    for i, fix in enumerate(fixes[:3], 1):
+                        print(f"  {i}. {fix.get('description', 'No description')}")
+    else:
+        print(f"\nError: {result.error}")
+
+    return 0 if result.success else 1
+
+
+async def run_create_plugin(args: argparse.Namespace, runtime: AgentRuntime) -> int:
+    """Run the plugin development workflow."""
+    logger.info("starting_plugin_development", plugin_name=args.name)
+
+    workflow = PluginDevelopmentWorkflow(runtime)
+    result = await workflow.execute(
+        request=args.requirements or f"Create a {args.type} plugin named {args.name}",
+        ticket_id=args.ticket_id,
+        plugin_type=args.type,
+        plugin_name=args.name,
+        requirements=args.requirements,
+        require_architect_review=not args.skip_review,
+        output_path=args.output,
+    )
+
+    print("\n" + "=" * 60)
+    print("PLUGIN DEVELOPMENT RESULT")
+    print("=" * 60)
+    print(f"Status: {result.status.value}")
+    print(f"Duration: {result.total_duration_ms}ms")
+
+    if result.success:
+        if args.output:
+            print(f"\nPlugin saved to: {args.output}")
+
+        if "plugin_code" in result.artifacts:
+            print("\nPlugin code generated successfully.")
+            print("Use --output to save to a file.")
+    else:
+        print(f"\nError: {result.error}")
+
+    return 0 if result.success else 1
+
+
+async def run_interactive(args: argparse.Namespace, runtime: AgentRuntime) -> int:
+    """Run interactive mode."""
+    print("\n" + "=" * 60)
+    print("BM DATA PLATFORM AGENTS - Interactive Mode")
+    print("=" * 60)
+    print("\nAvailable commands:")
+    print("  new-table <mapping-file>  - Implement a new table")
+    print("  fix-bug <description>     - Fix a pipeline bug")
+    print("  create-plugin <name>      - Create a new plugin")
+    print("  help                      - Show this help")
+    print("  quit                      - Exit")
+    print()
+
+    while True:
+        try:
+            user_input = input("agents> ").strip()
+        except (KeyboardInterrupt, EOFError):
+            print("\nGoodbye!")
+            return 0
+
+        if not user_input:
+            continue
+
+        parts = user_input.split(maxsplit=1)
+        command = parts[0].lower()
+        arg = parts[1] if len(parts) > 1 else ""
+
+        if command in ("quit", "exit", "q"):
+            print("Goodbye!")
+            return 0
+
+        if command == "help":
+            print("\nCommands:")
+            print("  new-table <mapping-file>  - Implement a new table")
+            print("  fix-bug <description>     - Fix a pipeline bug")
+            print("  create-plugin <name>      - Create a new plugin")
+            print("  quit                      - Exit")
+            continue
+
+        if command == "new-table":
+            if not arg:
+                print("Usage: new-table <mapping-file>")
+                continue
+            ns = argparse.Namespace(
+                mapping_file=arg,
+                ticket_id=None,
+                output=None,
+                require_review=False,
+                validation_level="syntax_only",
+            )
+            await run_new_table(ns, runtime)
+
+        elif command == "fix-bug":
+            if not arg:
+                print("Usage: fix-bug <error-description>")
+                continue
+            ns = argparse.Namespace(
+                description=arg,
+                ticket_id=None,
+                error=arg,
+                yaml_path=None,
+                notebook_run_id=None,
+            )
+            await run_bug_fix(ns, runtime)
+
+        elif command == "create-plugin":
+            if not arg:
+                print("Usage: create-plugin <plugin-name>")
+                continue
+            ns = argparse.Namespace(
+                name=arg,
+                type="stage",
+                requirements=None,
+                ticket_id=None,
+                output=None,
+                skip_review=True,
+            )
+            await run_create_plugin(ns, runtime)
+
+        else:
+            print(f"Unknown command: {command}")
+            print("Type 'help' for available commands.")
+
+
+def main() -> int:
+    """Main entry point."""
+    parser = create_parser()
+    args = parser.parse_args()
+
+    if not args.command:
+        parser.print_help()
+        return 1
+
+    # Initialize runtime
+    config_path = Path(args.config) if args.config else None
+    try:
+        runtime = AgentRuntime(config_path=config_path)
+    except Exception as e:
+        logger.error("failed_to_initialize_runtime", error=str(e))
+        print(f"Error: Failed to initialize runtime: {e}")
+        print("\nMake sure you have set the required environment variables:")
+        print("  - AZURE_AI_ENDPOINT")
+        print("  - AZURE_DEVOPS_PAT (for ADO integration)")
+        print("  - FABRIC_WORKSPACE_ID (for Fabric integration)")
+        return 1
+
+    # Run the appropriate command
+    if args.command == "new-table":
+        return asyncio.run(run_new_table(args, runtime))
+    elif args.command == "fix-bug":
+        return asyncio.run(run_bug_fix(args, runtime))
+    elif args.command == "create-plugin":
+        return asyncio.run(run_create_plugin(args, runtime))
+    elif args.command == "interactive":
+        return asyncio.run(run_interactive(args, runtime))
+    else:
+        parser.print_help()
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
