@@ -2,24 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 from typing import Any
 
 import structlog
 import yaml
-from azure.ai.inference import ChatCompletionsClient
-from azure.ai.inference.models import (
-    AssistantMessage,
-    ChatCompletionsToolDefinition,
-    ChatRequestMessage,
-    FunctionDefinition,
-    SystemMessage,
-    ToolMessage,
-    UserMessage,
-)
-from azure.core.credentials import AzureKeyCredential
-from azure.identity import DefaultAzureCredential
+from anthropic import Anthropic
 
 logger = structlog.get_logger()
 
@@ -28,7 +18,7 @@ class AgentRuntime:
     """Runtime environment for agents.
 
     Manages:
-    - Azure AI model connections
+    - Anthropic Claude model connections
     - Configuration loading
     - Agent lifecycle
     - Tool registration
@@ -37,49 +27,40 @@ class AgentRuntime:
     def __init__(
         self,
         config_path: str | Path | None = None,
-        endpoint: str | None = None,
         api_key: str | None = None,
     ):
         """Initialize the agent runtime.
 
         Args:
             config_path: Path to settings.yaml
-            endpoint: Azure AI endpoint (or from env/config)
-            api_key: API key for authentication (or from env)
-
-        Authentication:
-            - If AZURE_AI_API_KEY is set, uses API key authentication
-            - Otherwise, uses DefaultAzureCredential (Azure AD)
+            api_key: Anthropic API key (or from env ANTHROPIC_API_KEY)
         """
         self.config = self._load_config(config_path)
-        self.endpoint = endpoint or os.environ.get("AZURE_AI_ENDPOINT")
-        self.api_key = api_key or os.environ.get("AZURE_AI_API_KEY")
+        self.api_key = api_key or os.environ.get("ANTHROPIC_API_KEY")
 
-        # Use API key if provided, otherwise Azure AD
-        if self.api_key:
-            self.credential = AzureKeyCredential(self.api_key)
-            self.log = logger.bind(component="runtime", auth="api_key")
-        else:
-            self.credential = DefaultAzureCredential()
-            self.log = logger.bind(component="runtime", auth="azure_ad")
+        if not self.api_key:
+            raise ValueError(
+                "Anthropic API key not configured. "
+                "Set ANTHROPIC_API_KEY environment variable."
+            )
 
-        self._clients: dict[str, ChatCompletionsClient] = {}
+        self._client = Anthropic(api_key=self.api_key)
+        self.log = logger.bind(component="runtime", provider="anthropic")
 
     def _load_config(self, config_path: str | Path | None) -> dict[str, Any]:
         """Load configuration from YAML file."""
         if config_path is None:
-            # Default to config/settings.yaml relative to package
             config_path = Path(__file__).parent.parent.parent.parent / "config" / "settings.yaml"
 
         config_path = Path(config_path)
         if not config_path.exists():
+            self.log = logger.bind(component="runtime")
             self.log.warning("config_not_found", path=str(config_path))
             return {}
 
         with open(config_path) as f:
             config = yaml.safe_load(f)
 
-        # Expand environment variables
         return self._expand_env_vars(config)
 
     def _expand_env_vars(self, obj: Any) -> Any:
@@ -96,157 +77,135 @@ class AgentRuntime:
         return obj
 
     def get_agent_config(self, agent_name: str) -> dict[str, Any]:
-        """Get configuration for a specific agent.
-
-        Args:
-            agent_name: Name of the agent (lowercase)
-
-        Returns:
-            Agent configuration dict
-        """
+        """Get configuration for a specific agent."""
         agents = self.config.get("agents", {})
         return agents.get(agent_name, {})
-
-    def get_client(self, model: str) -> ChatCompletionsClient:
-        """Get or create a chat completions client for a model.
-
-        Args:
-            model: Model name (e.g., "gpt-4o")
-
-        Returns:
-            ChatCompletionsClient instance
-        """
-        if model not in self._clients:
-            if not self.endpoint:
-                raise ValueError(
-                    "Azure AI endpoint not configured. "
-                    "Set AZURE_AI_ENDPOINT environment variable."
-                )
-
-            self._clients[model] = ChatCompletionsClient(
-                endpoint=self.endpoint,
-                credential=self.credential,
-            )
-            self.log.info("created_client", model=model)
-
-        return self._clients[model]
 
     async def call_model(
         self,
         messages: list[dict[str, Any]],
-        model: str = "gpt-4o",
+        model: str = "claude-sonnet-4-20250514",
         temperature: float = 0.2,
         max_tokens: int = 4096,
         tools: list[dict] | None = None,
     ) -> dict[str, Any]:
-        """Call the model with messages and optional tools.
+        """Call Claude with messages and optional tools.
 
         Args:
             messages: List of message dicts with 'role' and 'content'
-            model: Model deployment name in Azure AI Foundry
+            model: Claude model ID
             temperature: Sampling temperature
             max_tokens: Maximum tokens in response
-            tools: Tool definitions for function calling
+            tools: Tool definitions in Claude format
 
         Returns:
-            Model response as dict
+            Normalized response dict with content, tool_calls, usage
         """
-        client = self.get_client(model)
+        # Separate system message from conversation messages
+        system_prompt = None
+        claude_messages = []
 
-        # Convert messages to SDK format
-        sdk_messages: list[ChatRequestMessage] = []
         for msg in messages:
             role = msg["role"]
             content = msg.get("content")
 
             if role == "system":
-                sdk_messages.append(SystemMessage(content=content))
+                system_prompt = content
             elif role == "user":
-                sdk_messages.append(UserMessage(content=content))
+                claude_messages.append({"role": "user", "content": content})
             elif role == "assistant":
-                # Handle assistant messages with tool calls
+                # Handle assistant messages with tool use
                 tool_calls = msg.get("tool_calls")
                 if tool_calls:
-                    sdk_messages.append(AssistantMessage(
-                        content=content,
-                        tool_calls=tool_calls,
-                    ))
+                    # Convert to Claude's tool_use content blocks
+                    content_blocks = []
+                    if content:
+                        content_blocks.append({"type": "text", "text": content})
+                    for tc in tool_calls:
+                        args = tc["function"]["arguments"]
+                        if isinstance(args, str):
+                            args = json.loads(args)
+                        content_blocks.append({
+                            "type": "tool_use",
+                            "id": tc["id"],
+                            "name": tc["function"]["name"],
+                            "input": args,
+                        })
+                    claude_messages.append({"role": "assistant", "content": content_blocks})
                 else:
-                    sdk_messages.append(AssistantMessage(content=content))
+                    claude_messages.append({"role": "assistant", "content": content or ""})
             elif role == "tool":
-                # Handle tool response messages
-                sdk_messages.append(ToolMessage(
-                    content=content,
-                    tool_call_id=msg.get("tool_call_id", ""),
-                ))
-
-        # Convert tools if provided
-        sdk_tools = None
-        if tools:
-            sdk_tools = [
-                ChatCompletionsToolDefinition(
-                    function=FunctionDefinition(
-                        name=t["function"]["name"],
-                        description=t["function"]["description"],
-                        parameters=t["function"]["parameters"],
-                    )
-                )
-                for t in tools
-            ]
+                # Convert tool results to Claude's tool_result format
+                claude_messages.append({
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": msg.get("tool_call_id", ""),
+                            "content": content or "",
+                        }
+                    ],
+                })
 
         self.log.info(
             "calling_model",
             model=model,
-            message_count=len(messages),
+            message_count=len(claude_messages),
             has_tools=tools is not None,
         )
 
-        # Call the model - model param is the deployment name
-        response = client.complete(
-            messages=sdk_messages,
-            model=model,
-            temperature=temperature,
-            max_tokens=max_tokens,
-            tools=sdk_tools,
-        )
+        # Build API call kwargs
+        kwargs: dict[str, Any] = {
+            "model": model,
+            "messages": claude_messages,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+        }
+        if system_prompt:
+            kwargs["system"] = system_prompt
+        if tools:
+            kwargs["tools"] = tools
 
-        # Extract response content
-        choice = response.choices[0]
-        result = {
-            "content": choice.message.content,
-            "finish_reason": choice.finish_reason,
+        # Call Claude
+        response = self._client.messages.create(**kwargs)
+
+        # Normalize response to internal format
+        result: dict[str, Any] = {
+            "content": None,
+            "finish_reason": response.stop_reason,
             "tool_calls": None,
             "usage": {
-                "prompt_tokens": response.usage.prompt_tokens,
-                "completion_tokens": response.usage.completion_tokens,
-                "total_tokens": response.usage.total_tokens,
+                "prompt_tokens": response.usage.input_tokens,
+                "completion_tokens": response.usage.output_tokens,
+                "total_tokens": response.usage.input_tokens + response.usage.output_tokens,
             },
         }
 
-        # Handle tool calls
-        if choice.message.tool_calls:
-            result["tool_calls"] = [
-                {
-                    "id": tc.id,
+        # Extract text content and tool calls from content blocks
+        text_parts = []
+        tool_calls = []
+
+        for block in response.content:
+            if block.type == "text":
+                text_parts.append(block.text)
+            elif block.type == "tool_use":
+                tool_calls.append({
+                    "id": block.id,
                     "function": {
-                        "name": tc.function.name,
-                        "arguments": tc.function.arguments,
+                        "name": block.name,
+                        "arguments": json.dumps(block.input),
                     },
-                }
-                for tc in choice.message.tool_calls
-            ]
+                })
+
+        result["content"] = "\n".join(text_parts) if text_parts else None
+
+        if tool_calls:
+            result["tool_calls"] = tool_calls
 
         return result
 
     def get_path(self, key: str) -> Path:
-        """Get a configured path.
-
-        Args:
-            key: Path key from config (e.g., "mapping_files")
-
-        Returns:
-            Path object
-        """
+        """Get a configured path."""
         paths = self.config.get("paths", {})
         return Path(paths.get(key, ""))
 

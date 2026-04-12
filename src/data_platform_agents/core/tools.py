@@ -184,6 +184,30 @@ class Tool:
             },
         }
 
+    def to_claude_schema(self) -> dict[str, Any]:
+        """Convert to Claude tool_use schema."""
+        properties = {}
+        required = []
+
+        for param in self.parameters:
+            prop: dict[str, Any] = {"type": param.type, "description": param.description}
+            if param.enum:
+                prop["enum"] = param.enum
+            properties[param.name] = prop
+
+            if param.required:
+                required.append(param.name)
+
+        return {
+            "name": self.name,
+            "description": self.description,
+            "input_schema": {
+                "type": "object",
+                "properties": properties,
+                "required": required,
+            },
+        }
+
     async def execute(self, **kwargs: Any) -> ToolResult:
         """Execute the tool with given arguments.
 

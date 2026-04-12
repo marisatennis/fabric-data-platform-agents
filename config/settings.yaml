@@ -1,14 +1,13 @@
 # Data Platform Agents Configuration
 # This file defines agent settings, paths, and defaults
 
-# Azure AI Foundry settings
-azure:
-  ai:
-    endpoint: ${AZURE_AI_ENDPOINT}
-    # Default model for all agents
-    default_model: gpt-4o
+# Anthropic Claude settings
+anthropic:
+  # Default model for all agents (override per agent below)
+  default_model: claude-sonnet-4-20250514
 
-  # Azure DevOps integration
+# Azure DevOps integration (optional - for ticket management)
+azure:
   devops:
     organization: ${AZURE_DEVOPS_ORG}
     project: ${AZURE_DEVOPS_PROJECT}
@@ -19,60 +18,72 @@ azure:
     workspace_id: ${FABRIC_WORKSPACE_ID}
     lakehouse_id: ${FABRIC_LAKEHOUSE_ID}
 
-# BM Data Platform paths (relative to BM_REPO_PATH or absolute)
+# Data Platform paths (relative to REPO_PATH or absolute)
 paths:
   # Where mapping files live
   mapping_files: design/mapping
   # Where YAML configs go
   yaml_configs: datalake/inputs
   # Where plugins are
-  plugins: platform/notebook/plugins
+  plugins: datalake/libs/deltagen_helpers/plugins
   # Control attributes
   control_attributes: datalake/inputs/config/file_ingestion_control_attributes.csv
 
 # Agent-specific settings
 agents:
-  # Mapping Parser
+  # Mapping Parser - precise extraction, low temperature
   mappingparser:
-    model: gpt-4o
+    model: claude-sonnet-4-20250514
     temperature: 0.1
     max_tokens: 4096
 
-  # Config Generator
+  # Config Generator - creative but structured
   configgenerator:
-    model: gpt-4o
+    model: claude-sonnet-4-20250514
     temperature: 0.2
     max_tokens: 8192
 
-  # Architect (uses more reasoning)
+  # Architect - deeper reasoning for design review
   architect:
-    model: gpt-4o
+    model: claude-sonnet-4-20250514
     temperature: 0.3
     max_tokens: 4096
 
-  # Pipeline Validator
+  # Pipeline Validator - precise checking
   pipelinevalidator:
-    model: gpt-4o
+    model: claude-sonnet-4-20250514
     temperature: 0.1
     max_tokens: 4096
 
-  # Debug Engineer
+  # Debug Engineer - analytical
   debugengineer:
-    model: gpt-4o
+    model: claude-sonnet-4-20250514
     temperature: 0.2
     max_tokens: 4096
 
-  # Plugin Developer
+  # Plugin Developer - code generation
   plugindeveloper:
-    model: gpt-4o
+    model: claude-sonnet-4-20250514
     temperature: 0.2
     max_tokens: 8192
 
-  # ADO Integrator
+  # Delta-Gen Developer - framework development
+  deltagendeveloper:
+    model: claude-sonnet-4-20250514
+    temperature: 0.2
+    max_tokens: 8192
+
+  # ADO Integrator - simple structured tasks
   adointegrator:
-    model: gpt-4o-mini  # Simpler tasks
+    model: claude-haiku-4-5-20251001
     temperature: 0.1
     max_tokens: 2048
+
+  # Coordinator - orchestration and routing
+  coordinator:
+    model: claude-sonnet-4-20250514
+    temperature: 0.2
+    max_tokens: 4096
 
 # Workflow settings
 workflows:
@@ -97,8 +108,8 @@ yaml_defaults:
 
   # DQ defaults
   dq:
-    rejected_table: "${catalog}.logging.rejected_records"
-    duplicates_table: "${catalog}.logging.duplicate_records"
+    rejected_table: "log.dq_rejected"
+    duplicates_table: "log.dq_duplicates"
     log_sample_size: 100
 
   # Column defaults
