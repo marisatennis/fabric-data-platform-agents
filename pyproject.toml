@@ -50,6 +50,14 @@ azure = [
     "azure-mgmt-containerinstance>=10.0.0",
 ]
 
+# For the Foundry coordinator + ADO webhook entry-point
+foundry = [
+    "azure-ai-projects>=1.0.0",      # Foundry agent SDK
+    "fastapi>=0.110.0",              # webhook receiver
+    "uvicorn[standard]>=0.27.0",     # ASGI server
+    "pyodbc>=5.0.0",                 # SQL endpoint for LakehouseQuery
+]
+
 [project.scripts]
 dp-agents = "data_platform_agents.cli:main"
 
