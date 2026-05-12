@@ -1,9 +1,9 @@
-"""CLI for BM Data Platform Agents.
+"""CLI for the Data Platform Agents.
 
 Usage:
-    bm-agents new-table --mapping-file design/mapping/gold/dimension/D_Contact.MD
-    bm-agents fix-bug --ticket-id 12345 --error "Column not found"
-    bm-agents create-plugin --name dedupe_by_date --type stage
+    dp-agents new-table --mapping-file design/mapping/gold/dimension/D_Contact.MD
+    dp-agents fix-bug --ticket-id 12345 --error "Column not found"
+    dp-agents create-plugin --name dedupe_by_date --type stage
 """
 
 from __future__ import annotations
@@ -43,8 +43,8 @@ logger = structlog.get_logger()
 def create_parser() -> argparse.ArgumentParser:
     """Create the CLI argument parser."""
     parser = argparse.ArgumentParser(
-        prog="bm-agents",
-        description="BM Data Platform Agent System",
+        prog="dp-agents",
+        description="Data Platform Agent System",
     )
     parser.add_argument(
         "--config",
@@ -384,7 +384,7 @@ def main() -> int:
         logger.error("failed_to_initialize_runtime", error=str(e))
         print(f"Error: Failed to initialize runtime: {e}")
         print("\nMake sure you have set the required environment variables:")
-        print("  - AZURE_AI_ENDPOINT")
+        print("  - ANTHROPIC_API_KEY")
         print("  - AZURE_DEVOPS_PAT (for ADO integration)")
         print("  - FABRIC_WORKSPACE_ID (for Fabric integration)")
         return 1
