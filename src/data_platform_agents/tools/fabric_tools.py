@@ -5,6 +5,9 @@ This module provides tools for agents to interact with Microsoft Fabric:
 - Get notebook execution results
 - Query lakehouse tables (schema, data samples)
 - Run Spark SQL for testing
+- Create / delete / list workspaces (for agent workspace pool management)
+- Upload Fabric items (notebooks, lakehouses, semantic models)
+- Upload files to lakehouse Files/ area (YAMLs, libs.zip)
 
 Authentication uses Azure AD / service principal credentials.
 """
@@ -12,11 +15,14 @@ Authentication uses Azure AD / service principal credentials.
 from __future__ import annotations
 
 import asyncio
+import base64
+import json
 import os
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -29,6 +35,33 @@ logger = structlog.get_logger()
 
 # Fabric API base URL
 FABRIC_API_BASE = "https://api.fabric.microsoft.com/v1"
+# OneLake (Fabric storage) base — for direct file uploads to lakehouse Files/
+ONELAKE_API_BASE = "https://onelake.dfs.fabric.microsoft.com"
+
+
+# =============================================================================
+# Data classes for the new methods
+# =============================================================================
+
+
+@dataclass
+class WorkspaceInfo:
+    """A Fabric workspace."""
+
+    id: str
+    name: str
+    capacity_id: str | None = None
+    description: str = ""
+
+
+@dataclass
+class ItemInfo:
+    """A Fabric item (notebook, lakehouse, semantic model, etc.)."""
+
+    id: str
+    name: str
+    type: str  # "Notebook" | "Lakehouse" | "SemanticModel" | ...
+    workspace_id: str
 
 
 class NotebookRunStatus(Enum):
@@ -430,6 +463,254 @@ class FabricClient:
             if e.response.status_code == 404:
                 return False
             raise
+
+    # =========================================================================
+    # Workspace management — used by WorkspacePoolManager for agent pools
+    # =========================================================================
+
+    async def list_workspaces(self) -> list[WorkspaceInfo]:
+        """List all workspaces the caller can see."""
+        url = f"{FABRIC_API_BASE}/workspaces"
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.get(url, headers=self._get_headers())
+            response.raise_for_status()
+            return [
+                WorkspaceInfo(
+                    id=w["id"],
+                    name=w["displayName"],
+                    capacity_id=w.get("capacityId"),
+                    description=w.get("description", ""),
+                )
+                for w in response.json().get("value", [])
+            ]
+
+    async def get_workspace_by_name(self, name: str) -> WorkspaceInfo | None:
+        """Find a workspace by display name. Returns None if not found."""
+        for ws in await self.list_workspaces():
+            if ws.name == name:
+                return ws
+        return None
+
+    async def create_workspace(
+        self, name: str, capacity_id: str, description: str = ""
+    ) -> WorkspaceInfo:
+        """Create a new Fabric workspace and assign it to the given capacity."""
+        url = f"{FABRIC_API_BASE}/workspaces"
+        payload = {
+            "displayName": name,
+            "capacityId": capacity_id,
+            "description": description,
+        }
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            response = await client.post(url, headers=self._get_headers(), json=payload)
+            response.raise_for_status()
+            data = response.json()
+            self.log.info("workspace_created", id=data["id"], name=name)
+            return WorkspaceInfo(
+                id=data["id"],
+                name=data["displayName"],
+                capacity_id=capacity_id,
+                description=description,
+            )
+
+    async def delete_workspace(self, workspace_id: str) -> None:
+        """Delete a workspace. Idempotent: returns silently on 404."""
+        url = f"{FABRIC_API_BASE}/workspaces/{workspace_id}"
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            response = await client.delete(url, headers=self._get_headers())
+            if response.status_code == 404:
+                return
+            response.raise_for_status()
+            self.log.info("workspace_deleted", id=workspace_id)
+
+    async def assign_workspace_role(
+        self, workspace_id: str, principal_id: str, role: str = "Member"
+    ) -> None:
+        """Grant a user/SPN/group a role on the workspace.
+
+        Args:
+            workspace_id: target workspace
+            principal_id: object id of the user / SPN / security group
+            role: one of Admin | Member | Contributor | Viewer
+        """
+        url = f"{FABRIC_API_BASE}/workspaces/{workspace_id}/roleAssignments"
+        payload = {"principal": {"id": principal_id, "type": "User"}, "role": role}
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.post(url, headers=self._get_headers(), json=payload)
+            response.raise_for_status()
+
+    # =========================================================================
+    # Item management — upload notebooks, lakehouses, semantic models
+    # =========================================================================
+
+    async def list_items(
+        self, workspace_id: str | None = None, item_type: str | None = None
+    ) -> list[ItemInfo]:
+        """List items in a workspace. Optionally filter by type."""
+        ws_id = workspace_id or self.workspace_id
+        url = f"{FABRIC_API_BASE}/workspaces/{ws_id}/items"
+        params = {"type": item_type} if item_type else {}
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.get(url, headers=self._get_headers(), params=params)
+            response.raise_for_status()
+            return [
+                ItemInfo(id=it["id"], name=it["displayName"], type=it["type"], workspace_id=ws_id)
+                for it in response.json().get("value", [])
+            ]
+
+    async def get_item_by_name(
+        self, name: str, item_type: str, workspace_id: str | None = None
+    ) -> ItemInfo | None:
+        """Find an item by name within the workspace + type. Returns None if missing."""
+        for it in await self.list_items(workspace_id=workspace_id, item_type=item_type):
+            if it.name == name:
+                return it
+        return None
+
+    async def upload_item(
+        self,
+        item_dir: Path,
+        item_type: str,
+        workspace_id: str | None = None,
+    ) -> ItemInfo:
+        """Upload a Fabric item directory (Notebook / Lakehouse / SemanticModel / ...).
+
+        The Fabric item-definition API takes a list of `{path, payload, payloadType}` parts.
+        We zip the directory's files into base64-encoded parts and POST them.
+
+        Args:
+            item_dir: local path to the item directory (e.g. platform/silver/silver-orchestrator.Notebook)
+            item_type: Fabric item type ("Notebook", "Lakehouse", "SemanticModel", ...)
+            workspace_id: target workspace (defaults to self.workspace_id)
+        """
+        ws_id = workspace_id or self.workspace_id
+        if not item_dir.is_dir():
+            raise ValueError(f"Item directory not found: {item_dir}")
+
+        parts = []
+        for f in sorted(item_dir.rglob("*")):
+            if f.is_dir() or "__pycache__" in f.parts or f.name.startswith("."):
+                continue
+            rel = f.relative_to(item_dir).as_posix()
+            payload_b64 = base64.b64encode(f.read_bytes()).decode("ascii")
+            parts.append({"path": rel, "payload": payload_b64, "payloadType": "InlineBase64"})
+
+        payload = {
+            "displayName": item_dir.stem,
+            "type": item_type,
+            "definition": {"parts": parts},
+        }
+        url = f"{FABRIC_API_BASE}/workspaces/{ws_id}/items"
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            response = await client.post(url, headers=self._get_headers(), json=payload)
+            response.raise_for_status()
+            data = response.json()
+            self.log.info("item_uploaded", name=item_dir.stem, type=item_type)
+            return ItemInfo(id=data["id"], name=data["displayName"], type=item_type, workspace_id=ws_id)
+
+    async def upsert_item(
+        self,
+        item_dir: Path,
+        item_type: str,
+        workspace_id: str | None = None,
+    ) -> ItemInfo:
+        """Upload an item, replacing it if one with the same name already exists."""
+        ws_id = workspace_id or self.workspace_id
+        existing = await self.get_item_by_name(item_dir.stem, item_type, ws_id)
+        if existing:
+            await self.delete_item(existing.id, workspace_id=ws_id)
+        return await self.upload_item(item_dir, item_type, workspace_id=ws_id)
+
+    async def delete_item(self, item_id: str, workspace_id: str | None = None) -> None:
+        """Delete a Fabric item. Idempotent: returns silently on 404."""
+        ws_id = workspace_id or self.workspace_id
+        url = f"{FABRIC_API_BASE}/workspaces/{ws_id}/items/{item_id}"
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.delete(url, headers=self._get_headers())
+            if response.status_code == 404:
+                return
+            response.raise_for_status()
+
+    # =========================================================================
+    # Lakehouse Files — direct OneLake upload for YAMLs, libs.zip, etc.
+    # =========================================================================
+
+    async def upload_to_lakehouse_files(
+        self,
+        local_path: Path,
+        remote_path: str,
+        lakehouse_id: str | None = None,
+        workspace_id: str | None = None,
+    ) -> None:
+        """Upload a local file to the lakehouse Files/ area via OneLake DFS API.
+
+        Args:
+            local_path: file on disk to upload
+            remote_path: destination path under Files/ (e.g. "inputs/silver/customers.yaml")
+            lakehouse_id: target lakehouse (defaults to self.lakehouse_id)
+            workspace_id: target workspace (defaults to self.workspace_id)
+        """
+        if not local_path.is_file():
+            raise ValueError(f"Local file not found: {local_path}")
+        ws_id = workspace_id or self.workspace_id
+        lh_id = lakehouse_id or self.lakehouse_id
+        if not lh_id:
+            raise ValueError("Lakehouse ID not configured")
+
+        # OneLake URL pattern: /<workspaceId>/<lakehouseId>/Files/<remote_path>
+        clean_remote = remote_path.lstrip("/")
+        url = f"{ONELAKE_API_BASE}/{ws_id}/{lh_id}/Files/{clean_remote}"
+
+        # OneLake uses the storage token, not the Fabric API token
+        storage_token = self.credential.get_token("https://storage.azure.com/.default").token
+        dfs_headers = {"Authorization": f"Bearer {storage_token}"}
+
+        content = local_path.read_bytes()
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            # DFS API: create empty file, then append data, then flush
+            create = await client.put(url, headers=dfs_headers, params={"resource": "file"})
+            create.raise_for_status()
+
+            append_headers = {**dfs_headers, "Content-Type": "application/octet-stream"}
+            append = await client.patch(
+                url,
+                headers=append_headers,
+                params={"action": "append", "position": "0"},
+                content=content,
+            )
+            append.raise_for_status()
+
+            flush = await client.patch(
+                url,
+                headers=dfs_headers,
+                params={"action": "flush", "position": str(len(content))},
+            )
+            flush.raise_for_status()
+
+        self.log.info("file_uploaded", remote=clean_remote, bytes=len(content))
+
+    async def upload_directory_to_lakehouse_files(
+        self,
+        local_dir: Path,
+        remote_prefix: str = "",
+        lakehouse_id: str | None = None,
+        workspace_id: str | None = None,
+    ) -> int:
+        """Recursively upload a directory tree into the lakehouse Files/ area.
+
+        Returns the number of files uploaded. Skips __pycache__ and dotfiles.
+        """
+        if not local_dir.is_dir():
+            raise ValueError(f"Local directory not found: {local_dir}")
+        count = 0
+        for f in local_dir.rglob("*"):
+            if f.is_dir() or "__pycache__" in f.parts or f.name.startswith("."):
+                continue
+            rel = f.relative_to(local_dir).as_posix()
+            remote = f"{remote_prefix.rstrip('/')}/{rel}" if remote_prefix else rel
+            await self.upload_to_lakehouse_files(f, remote, lakehouse_id, workspace_id)
+            count += 1
+        return count
 
 
 # =============================================================================
