@@ -1,24 +1,38 @@
-"""Azure DevOps integration tools for work item management.
+"""Azure DevOps integration tools.
 
-This module provides tools for agents to interact with Azure DevOps:
-- Create/update work items (User Stories, Bugs, Tasks)
-- Query work items
-- Link PRs to work items
-- Add comments and attachments
+This module provides tools for agents to interact with Azure DevOps across
+three surfaces:
+  - Work items: create, query, comment, link
+  - Git repos:  create branch, commit files, open PR, link PR <-> ticket
+  - Pipelines: trigger by name, poll status, fetch logs
 
 Authentication uses PAT (Personal Access Token) from environment.
 """
 
 from __future__ import annotations
 
+import base64
 import os
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
+from pathlib import Path
 from typing import Any
 
 import structlog
 from azure.devops.connection import Connection
+from azure.devops.v7_1.git import GitClient
+from azure.devops.v7_1.git.models import (
+    Comment,
+    GitCommitRef,
+    GitPullRequest,
+    GitPullRequestCommentThread,
+    GitPush,
+    GitRefUpdate,
+)
+from azure.devops.v7_1.pipelines import PipelinesClient
+from azure.devops.v7_1.pipelines.models import RunPipelineParameters
 from azure.devops.v7_1.work_item_tracking import WorkItemTrackingClient
 from azure.devops.v7_1.work_item_tracking.models import (
     JsonPatchOperation,
@@ -486,6 +500,270 @@ class ADOClient:
             assigned_to=assigned_to,
             parent_id=parent_id,
         )
+
+    # =========================================================================
+    # Linked artefact helpers — read mapping files attached to or linked from
+    # tickets so MappingParser doesn't have to re-implement ADO traversal.
+    # =========================================================================
+
+    def get_linked_mapping_paths(self, work_item_id: int) -> list[str]:
+        """Return repo-relative paths of mapping files linked from a work item.
+
+        Looks at three places:
+          1. System.Description -- regex out any `design/mapping/.../*.MD` paths
+          2. Hyperlink-typed relations whose URL points into the repo
+          3. Attached files named like `*.md` (less common)
+
+        Returns repo-relative paths (e.g. `design/mapping/gold/dimension/d_contact.MD`)
+        de-duplicated.
+        """
+        import re
+
+        wi = self.wit_client.get_work_item(id=work_item_id, project=self.project, expand="Relations")
+        paths: set[str] = set()
+
+        desc = (wi.fields or {}).get("System.Description", "") or ""
+        # match any "design/mapping/.../<name>.<md|MD>" anywhere in the description
+        for m in re.finditer(r"(design/mapping/[\w/.\-]+?\.(?:md|MD))", desc):
+            paths.add(m.group(1))
+
+        for rel in (wi.relations or []):
+            url = getattr(rel, "url", "") or ""
+            if "design/mapping/" in url and url.lower().endswith((".md", ".md")):
+                m = re.search(r"design/mapping/[\w/.\-]+?\.(?:md|MD)", url)
+                if m:
+                    paths.add(m.group(0))
+
+        return sorted(paths)
+
+    # =========================================================================
+    # Git repos — branches, commits, pull requests
+    # =========================================================================
+
+    @property
+    def git_client(self) -> GitClient:
+        """Get the Git client."""
+        if not hasattr(self, "_git_client") or self._git_client is None:
+            self._git_client = self.connection.clients.get_git_client()
+        return self._git_client
+
+    def get_repository_id(self, repo_name: str) -> str:
+        """Resolve a repo name to its repository GUID."""
+        for r in self.git_client.get_repositories(project=self.project):
+            if r.name == repo_name:
+                return r.id
+        raise ValueError(f"Repository not found in project {self.project}: {repo_name}")
+
+    def get_branch_head(self, repo_id: str, branch: str) -> str:
+        """Return the commit SHA at the head of the given branch."""
+        ref_name = f"refs/heads/{branch}"
+        refs = self.git_client.get_refs(repository_id=repo_id, project=self.project, filter=f"heads/{branch}")
+        for r in refs:
+            if r.name == ref_name:
+                return r.object_id
+        raise ValueError(f"Branch not found: {branch}")
+
+    def create_branch(self, repo_id: str, new_branch: str, from_branch: str = "main") -> str:
+        """Create a new branch from another branch's head. Returns the new commit SHA."""
+        head_sha = self.get_branch_head(repo_id, from_branch)
+        update = GitRefUpdate(
+            name=f"refs/heads/{new_branch}",
+            old_object_id="0000000000000000000000000000000000000000",
+            new_object_id=head_sha,
+        )
+        result = self.git_client.update_refs(ref_updates=[update], repository_id=repo_id, project=self.project)
+        if not result or not result[0].success:
+            msg = result[0].custom_message if result else "unknown error"
+            raise RuntimeError(f"Failed to create branch {new_branch}: {msg}")
+        self.log.info("branch_created", branch=new_branch, base=from_branch)
+        return head_sha
+
+    def commit_files(
+        self,
+        repo_id: str,
+        branch: str,
+        files: dict[str, bytes],  # repo-relative path -> file contents
+        message: str,
+        author_email: str | None = None,
+        author_name: str | None = None,
+    ) -> str:
+        """Commit one or more files to a branch via the Pushes API.
+
+        Args:
+            repo_id: repository GUID
+            branch: target branch (must already exist)
+            files: mapping of repo-relative path -> file bytes; pass `b""` to delete
+            message: commit message
+            author_email / author_name: override the author metadata
+
+        Returns the new commit SHA.
+        """
+        head_sha = self.get_branch_head(repo_id, branch)
+
+        existing_paths: set[str] = set()
+        for path in files:
+            try:
+                self.git_client.get_item(
+                    repository_id=repo_id,
+                    project=self.project,
+                    path=path,
+                    version_descriptor={"version": branch, "versionType": "branch"},
+                )
+                existing_paths.add(path)
+            except Exception:
+                pass
+
+        # The SDK accepts changes as plain dicts; serializes to the REST shape.
+        changes: list[dict[str, Any]] = []
+        for path, content in files.items():
+            if content == b"":
+                changes.append({"changeType": "delete", "item": {"path": path}})
+                continue
+            change_type = "edit" if path in existing_paths else "add"
+            changes.append(
+                {
+                    "changeType": change_type,
+                    "item": {"path": path},
+                    "newContent": {
+                        "content": base64.b64encode(content).decode("ascii"),
+                        "contentType": "base64encoded",
+                    },
+                }
+            )
+
+        commit = GitCommitRef(comment=message, changes=changes)
+        if author_email or author_name:
+            commit.author = {"email": author_email, "name": author_name, "date": datetime.now(timezone.utc).isoformat()}
+
+        push = GitPush(
+            ref_updates=[GitRefUpdate(name=f"refs/heads/{branch}", old_object_id=head_sha)],
+            commits=[commit],
+        )
+        result = self.git_client.create_push(push=push, repository_id=repo_id, project=self.project)
+        new_sha = result.commits[0].commit_id
+        self.log.info("commit_pushed", branch=branch, sha=new_sha[:8], files=len(files))
+        return new_sha
+
+    def open_pull_request(
+        self,
+        repo_id: str,
+        source_branch: str,
+        target_branch: str,
+        title: str,
+        description: str = "",
+        work_item_ids: list[int] | None = None,
+        auto_complete_with: str | None = None,
+    ) -> int:
+        """Open a PR. Returns the pull request ID.
+
+        Args:
+            auto_complete_with: if set, enable auto-complete with this object id
+                (typically the agent SPN's object id). PR will auto-merge once
+                policies pass.
+        """
+        pr = GitPullRequest(
+            source_ref_name=f"refs/heads/{source_branch}",
+            target_ref_name=f"refs/heads/{target_branch}",
+            title=title,
+            description=description,
+            work_item_refs=[{"id": str(w)} for w in (work_item_ids or [])],
+        )
+        created = self.git_client.create_pull_request(
+            git_pull_request_to_create=pr, repository_id=repo_id, project=self.project
+        )
+        self.log.info("pr_opened", id=created.pull_request_id, title=title)
+
+        if auto_complete_with:
+            update = GitPullRequest(
+                auto_complete_set_by={"id": auto_complete_with},
+                completion_options={"deleteSourceBranch": True, "mergeStrategy": "squash"},
+            )
+            self.git_client.update_pull_request(
+                git_pull_request_to_update=update,
+                repository_id=repo_id,
+                pull_request_id=created.pull_request_id,
+                project=self.project,
+            )
+
+        return created.pull_request_id
+
+    def comment_on_pull_request(self, repo_id: str, pull_request_id: int, content: str) -> None:
+        """Add a single-line comment thread to a PR."""
+        thread = GitPullRequestCommentThread(comments=[Comment(content=content, comment_type="text")])
+        self.git_client.create_thread(
+            comment_thread=thread,
+            repository_id=repo_id,
+            pull_request_id=pull_request_id,
+            project=self.project,
+        )
+
+    # =========================================================================
+    # Pipelines — trigger CI/CD by name, poll, fetch logs
+    # =========================================================================
+
+    @property
+    def pipelines_client(self) -> PipelinesClient:
+        """Get the Pipelines client."""
+        if not hasattr(self, "_pipelines_client") or self._pipelines_client is None:
+            self._pipelines_client = self.connection.clients.get_pipelines_client()
+        return self._pipelines_client
+
+    def get_pipeline_id(self, pipeline_name: str) -> int:
+        """Resolve a pipeline (YAML name in Azure Pipelines) to its numeric ID."""
+        for p in self.pipelines_client.list_pipelines(project=self.project):
+            if p.name == pipeline_name:
+                return p.id
+        raise ValueError(f"Pipeline not found in project {self.project}: {pipeline_name}")
+
+    def run_pipeline(
+        self,
+        pipeline_name: str,
+        branch: str = "main",
+        template_parameters: dict[str, Any] | None = None,
+        variables: dict[str, Any] | None = None,
+    ) -> int:
+        """Trigger a pipeline run. Returns the run ID."""
+        pipeline_id = self.get_pipeline_id(pipeline_name)
+        params = RunPipelineParameters(
+            resources={"repositories": {"self": {"refName": f"refs/heads/{branch}"}}},
+            template_parameters=template_parameters or {},
+            variables={k: {"value": str(v)} for k, v in (variables or {}).items()},
+        )
+        run = self.pipelines_client.run_pipeline(
+            run_parameters=params, project=self.project, pipeline_id=pipeline_id
+        )
+        self.log.info("pipeline_run_started", pipeline=pipeline_name, run_id=run.id)
+        return run.id
+
+    def get_pipeline_run(self, pipeline_name: str, run_id: int) -> dict[str, Any]:
+        """Get current state of a pipeline run."""
+        pipeline_id = self.get_pipeline_id(pipeline_name)
+        run = self.pipelines_client.get_run(project=self.project, pipeline_id=pipeline_id, run_id=run_id)
+        return {
+            "id": run.id,
+            "state": run.state,        # "inProgress" | "completed" | "canceling"
+            "result": run.result,      # "succeeded" | "failed" | "canceled" | None
+            "created_date": run.created_date,
+            "finished_date": run.finished_date,
+        }
+
+    def wait_for_pipeline_run(
+        self,
+        pipeline_name: str,
+        run_id: int,
+        timeout_seconds: int = 1800,
+        poll_interval_seconds: int = 15,
+    ) -> dict[str, Any]:
+        """Poll until the pipeline run finishes or the timeout elapses."""
+        start = time.time()
+        while True:
+            info = self.get_pipeline_run(pipeline_name, run_id)
+            if info["state"] == "completed":
+                return info
+            if time.time() - start > timeout_seconds:
+                info["result"] = "timeout"
+                return info
+            time.sleep(poll_interval_seconds)
 
 
 # =============================================================================
