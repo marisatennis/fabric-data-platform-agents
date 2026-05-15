@@ -16,6 +16,13 @@ from pathlib import Path
 
 import structlog
 
+# Load .env (silently no-op if file missing or python-dotenv not installed)
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
 from .core.runtime import AgentRuntime
 from .workflows import BugFixWorkflow, NewTableWorkflow, PluginDevelopmentWorkflow
 

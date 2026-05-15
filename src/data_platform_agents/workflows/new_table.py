@@ -160,6 +160,14 @@ class NewTableWorkflow(BaseWorkflow):
             iteration = 0
 
             while not validation_passed and iteration < self.max_iterations:
+                # --- Guards: token/wall-clock budget + stall detector ----------
+                guard_reason = self._check_guards(latest_artifact=yaml_config)
+                if guard_reason:
+                    self.log.warning("workflow_aborted_by_guard", reason=guard_reason)
+                    return self._finalize_result(
+                        result, False, f"Aborted by guard: {guard_reason}"
+                    )
+
                 iteration += 1
                 context.iteration = iteration
 

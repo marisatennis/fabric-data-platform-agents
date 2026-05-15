@@ -239,9 +239,22 @@ class FabricClient:
         """
         url = f"{FABRIC_API_BASE}/workspaces/{self.workspace_id}/items/{notebook_id}/jobs/instances"
 
+        # Fabric's Run Notebook API requires parameters as {name: {value, type}} —
+        # not raw {name: value}. Translate.
+        def _to_fabric_param(v: Any) -> dict[str, str]:
+            if isinstance(v, bool):
+                return {"value": "true" if v else "false", "type": "bool"}
+            if isinstance(v, int):
+                return {"value": str(v), "type": "int"}
+            if isinstance(v, float):
+                return {"value": str(v), "type": "float"}
+            return {"value": str(v), "type": "string"}
+
         payload: dict[str, Any] = {"executionData": {}}
         if parameters:
-            payload["executionData"]["parameters"] = parameters
+            payload["executionData"]["parameters"] = {
+                k: _to_fabric_param(v) for k, v in parameters.items()
+            }
 
         async with httpx.AsyncClient() as client:
             response = await client.post(
@@ -360,7 +373,12 @@ class FabricClient:
         schema_name: str = "dbo",
         lakehouse_id: str | None = None,
     ) -> TableSchema:
-        """Get schema information for a lakehouse table.
+        """Get basic schema information for a lakehouse table.
+
+        Uses OneLake DFS to confirm the table directory exists at
+        ``Tables/<schema>/<table>``. Returns the table's path; column-level
+        schema is NOT included (requires SQL endpoint or DAX query — covered
+        by ADO #55651 follow-up).
 
         Args:
             table_name: Name of the table
@@ -368,31 +386,36 @@ class FabricClient:
             lakehouse_id: Lakehouse ID (uses default if not provided)
 
         Returns:
-            TableSchema with column information
+            TableSchema with name + path (columns list will be empty).
         """
         lh_id = lakehouse_id or self.lakehouse_id
         if not lh_id:
             raise ValueError("Lakehouse ID not configured")
 
+        # OneLake DFS: list the table directory
         url = (
-            f"{FABRIC_API_BASE}/workspaces/{self.workspace_id}"
-            f"/lakehouses/{lh_id}/tables/{schema_name}.{table_name}"
+            f"{ONELAKE_API_BASE}/{self.workspace_id}"
+            f"?resource=filesystem&recursive=false"
+            f"&directory={lh_id}/Tables/{schema_name}/{table_name}"
         )
+        storage_token = self.credential.get_token("https://storage.azure.com/.default").token
+        headers = {"Authorization": f"Bearer {storage_token}"}
 
         async with httpx.AsyncClient() as client:
-            response = await client.get(url, headers=self._get_headers())
+            response = await client.get(url, headers=headers)
+            if response.status_code == 404:
+                raise FileNotFoundError(
+                    f"Table {schema_name}.{table_name} not found in lakehouse {lh_id}"
+                )
             response.raise_for_status()
             data = response.json()
 
-            columns = [
-                {"name": col["name"], "type": col["dataType"]}
-                for col in data.get("columns", [])
-            ]
-
             return TableSchema(
                 name=f"{schema_name}.{table_name}",
-                columns=columns,
-                row_count=data.get("rowCount"),
+                # Column-level schema deferred — needs SQL endpoint query (ADO #55651 follow-up).
+                # The validator agent can still verify table existence and basic structure.
+                columns=[],
+                row_count=None,
             )
 
     async def run_spark_sql(
@@ -446,16 +469,42 @@ class FabricClient:
         schema_name: str = "dbo",
         lakehouse_id: str | None = None,
     ) -> bool:
-        """Check if a table exists in the lakehouse.
+        """Check if a table exists in the lakehouse via OneLake DFS.
+
+        Uses OneLake DFS GET filesystem (the same mechanism we already use
+        for uploads) rather than the REST /tables endpoint, which fails with
+        ``UnsupportedOperationForSchemasEnabledLakehouse`` on our lakehouses.
 
         Args:
             table_name: Table name
-            schema_name: Schema name
+            schema_name: Schema name (typically dimension/fact/log)
             lakehouse_id: Lakehouse ID
 
         Returns:
-            True if table exists
+            True if the table directory exists in OneLake.
         """
+        lh_id = lakehouse_id or self.lakehouse_id
+        if not lh_id:
+            raise ValueError("Lakehouse ID not configured")
+        url = (
+            f"{ONELAKE_API_BASE}/{self.workspace_id}"
+            f"?resource=filesystem&recursive=false"
+            f"&directory={lh_id}/Tables/{schema_name}/{table_name}"
+        )
+        storage_token = self.credential.get_token("https://storage.azure.com/.default").token
+        headers = {"Authorization": f"Bearer {storage_token}"}
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.get(url, headers=headers)
+                if response.status_code == 404:
+                    return False
+                response.raise_for_status()
+                # If we got here, the directory exists.
+                return True
+        except Exception:
+            return False
+
+        # (Old implementation retained below for reference but unreachable.)
         try:
             await self.get_table_schema(table_name, schema_name, lakehouse_id)
             return True

@@ -1,67 +1,102 @@
-"""Agent runtime - manages model connections and agent lifecycle."""
+"""Agent runtime - manages model connections and agent lifecycle.
+
+This is a thin facade. All LLM calls delegate to a pluggable backend
+(see `core/backends/`), selected via the `LLM_BACKEND` env var. Sub-agents
+and workflows are provider-agnostic — they only see the runtime's
+`call_model()` interface and the normalized response shape.
+
+Supported backends today:
+    - anthropic       → direct api.anthropic.com (requires ANTHROPIC_API_KEY)
+    - azure_openai    → e.g. gpt-5.3-codex on your Azure AI Foundry deployment
+
+Reserved for later:
+    - foundry_claude  → Claude via Foundry endpoint (waiting on Marketplace
+                        Anthropic subscription on Connected Tech OpenAI)
+"""
 
 from __future__ import annotations
 
-import json
 import os
 from pathlib import Path
 from typing import Any
 
 import structlog
 import yaml
-from anthropic import Anthropic
+
+from .backends import LLMBackend, get_backend
+from .guards import hitl_gate
 
 logger = structlog.get_logger()
+
+
+def _extract_agent_hint(messages: list[dict[str, Any]]) -> str:
+    """Best-effort extract of the agent's name from its system prompt."""
+    for m in messages:
+        if m.get("role") != "system":
+            continue
+        content = m.get("content")
+        if isinstance(content, str):
+            return content.strip().split("\n", 1)[0][:160]
+    return ""
 
 
 class AgentRuntime:
     """Runtime environment for agents.
 
     Manages:
-    - Anthropic Claude model connections
-    - Configuration loading
-    - Agent lifecycle
-    - Tool registration
+        - Pluggable LLM backend (Anthropic / Azure OpenAI / future Foundry-Claude)
+        - Configuration loading
+        - Tool registration
     """
 
     def __init__(
         self,
         config_path: str | Path | None = None,
         api_key: str | None = None,
+        backend: str | LLMBackend | None = None,
     ):
         """Initialize the agent runtime.
 
         Args:
-            config_path: Path to settings.yaml
-            api_key: Anthropic API key (or from env ANTHROPIC_API_KEY)
+            config_path: Path to settings.yaml.
+            api_key: Anthropic API key (back-compat; only used when the
+                anthropic backend is selected and ANTHROPIC_API_KEY isn't set).
+            backend: Either a backend name string ("anthropic" / "azure_openai")
+                or an already-constructed LLMBackend instance. If None, the
+                factory reads LLM_BACKEND env var or auto-detects.
         """
         self.config = self._load_config(config_path)
-        self.api_key = api_key or os.environ.get("ANTHROPIC_API_KEY")
 
-        if not self.api_key:
-            raise ValueError(
-                "Anthropic API key not configured. "
-                "Set ANTHROPIC_API_KEY environment variable."
-            )
+        # Back-compat: if a Claude api_key was passed positionally, surface it
+        # to the env so the AnthropicBackend can pick it up.
+        if api_key and not os.environ.get("ANTHROPIC_API_KEY"):
+            os.environ["ANTHROPIC_API_KEY"] = api_key
 
-        self._client = Anthropic(api_key=self.api_key)
-        self.log = logger.bind(component="runtime", provider="anthropic")
+        if isinstance(backend, LLMBackend):
+            self._backend: LLMBackend = backend
+        else:
+            self._backend = get_backend(backend)
+
+        self.log = logger.bind(component="runtime", provider=self._backend.name)
+        self.log.info("runtime_ready")
+
+    # ------------------------------------------------------------------ config
 
     def _load_config(self, config_path: str | Path | None) -> dict[str, Any]:
         """Load configuration from YAML file."""
         if config_path is None:
-            config_path = Path(__file__).parent.parent.parent.parent / "config" / "settings.yaml"
+            config_path = (
+                Path(__file__).parent.parent.parent.parent / "config" / "settings.yaml"
+            )
 
         config_path = Path(config_path)
         if not config_path.exists():
-            self.log = logger.bind(component="runtime")
-            self.log.warning("config_not_found", path=str(config_path))
+            logger.warning("config_not_found", path=str(config_path))
             return {}
 
         with open(config_path) as f:
-            config = yaml.safe_load(f)
-
-        return self._expand_env_vars(config)
+            cfg = yaml.safe_load(f) or {}
+        return self._expand_env_vars(cfg)
 
     def _expand_env_vars(self, obj: Any) -> Any:
         """Recursively expand ${VAR} environment variables in config."""
@@ -70,139 +105,18 @@ class AgentRuntime:
                 var_name = obj[2:-1]
                 return os.environ.get(var_name, obj)
             return obj
-        elif isinstance(obj, dict):
+        if isinstance(obj, dict):
             return {k: self._expand_env_vars(v) for k, v in obj.items()}
-        elif isinstance(obj, list):
+        if isinstance(obj, list):
             return [self._expand_env_vars(item) for item in obj]
         return obj
+
+    # ------------------------------------------------------------------ access
 
     def get_agent_config(self, agent_name: str) -> dict[str, Any]:
         """Get configuration for a specific agent."""
         agents = self.config.get("agents", {})
         return agents.get(agent_name, {})
-
-    async def call_model(
-        self,
-        messages: list[dict[str, Any]],
-        model: str = "claude-sonnet-4-20250514",
-        temperature: float = 0.2,
-        max_tokens: int = 4096,
-        tools: list[dict] | None = None,
-    ) -> dict[str, Any]:
-        """Call Claude with messages and optional tools.
-
-        Args:
-            messages: List of message dicts with 'role' and 'content'
-            model: Claude model ID
-            temperature: Sampling temperature
-            max_tokens: Maximum tokens in response
-            tools: Tool definitions in Claude format
-
-        Returns:
-            Normalized response dict with content, tool_calls, usage
-        """
-        # Separate system message from conversation messages
-        system_prompt = None
-        claude_messages = []
-
-        for msg in messages:
-            role = msg["role"]
-            content = msg.get("content")
-
-            if role == "system":
-                system_prompt = content
-            elif role == "user":
-                claude_messages.append({"role": "user", "content": content})
-            elif role == "assistant":
-                # Handle assistant messages with tool use
-                tool_calls = msg.get("tool_calls")
-                if tool_calls:
-                    # Convert to Claude's tool_use content blocks
-                    content_blocks = []
-                    if content:
-                        content_blocks.append({"type": "text", "text": content})
-                    for tc in tool_calls:
-                        args = tc["function"]["arguments"]
-                        if isinstance(args, str):
-                            args = json.loads(args)
-                        content_blocks.append({
-                            "type": "tool_use",
-                            "id": tc["id"],
-                            "name": tc["function"]["name"],
-                            "input": args,
-                        })
-                    claude_messages.append({"role": "assistant", "content": content_blocks})
-                else:
-                    claude_messages.append({"role": "assistant", "content": content or ""})
-            elif role == "tool":
-                # Convert tool results to Claude's tool_result format
-                claude_messages.append({
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "tool_result",
-                            "tool_use_id": msg.get("tool_call_id", ""),
-                            "content": content or "",
-                        }
-                    ],
-                })
-
-        self.log.info(
-            "calling_model",
-            model=model,
-            message_count=len(claude_messages),
-            has_tools=tools is not None,
-        )
-
-        # Build API call kwargs
-        kwargs: dict[str, Any] = {
-            "model": model,
-            "messages": claude_messages,
-            "max_tokens": max_tokens,
-            "temperature": temperature,
-        }
-        if system_prompt:
-            kwargs["system"] = system_prompt
-        if tools:
-            kwargs["tools"] = tools
-
-        # Call Claude
-        response = self._client.messages.create(**kwargs)
-
-        # Normalize response to internal format
-        result: dict[str, Any] = {
-            "content": None,
-            "finish_reason": response.stop_reason,
-            "tool_calls": None,
-            "usage": {
-                "prompt_tokens": response.usage.input_tokens,
-                "completion_tokens": response.usage.output_tokens,
-                "total_tokens": response.usage.input_tokens + response.usage.output_tokens,
-            },
-        }
-
-        # Extract text content and tool calls from content blocks
-        text_parts = []
-        tool_calls = []
-
-        for block in response.content:
-            if block.type == "text":
-                text_parts.append(block.text)
-            elif block.type == "tool_use":
-                tool_calls.append({
-                    "id": block.id,
-                    "function": {
-                        "name": block.name,
-                        "arguments": json.dumps(block.input),
-                    },
-                })
-
-        result["content"] = "\n".join(text_parts) if text_parts else None
-
-        if tool_calls:
-            result["tool_calls"] = tool_calls
-
-        return result
 
     def get_path(self, key: str) -> Path:
         """Get a configured path."""
@@ -216,3 +130,38 @@ class AgentRuntime:
     def get_fabric_config(self) -> dict[str, Any]:
         """Get Microsoft Fabric configuration."""
         return self.config.get("azure", {}).get("fabric", {})
+
+    @property
+    def backend_name(self) -> str:
+        """Name of the active LLM provider backend."""
+        return self._backend.name
+
+    # ----------------------------------------------------------------- LLM call
+
+    async def call_model(
+        self,
+        messages: list[dict[str, Any]],
+        model: str = "claude-sonnet-4-20250514",
+        temperature: float = 0.2,
+        max_tokens: int = 4096,
+        tools: list[dict] | None = None,
+    ) -> dict[str, Any]:
+        """Send messages to the active LLM backend, return normalized response.
+
+        The interface is unchanged from earlier versions: sub-agents need not
+        be aware which backend is serving the request.
+
+        Honours ``HITL_REQUIRE_APPROVAL`` (comma-separated agent names): if
+        the current agent matches, the call blocks on operator approval at
+        the TTY before proceeding. No-op when stdin is not a TTY.
+        """
+        # Human-in-the-loop guard (opt-in via HITL_REQUIRE_APPROVAL env var).
+        hitl_gate(_extract_agent_hint(messages))
+
+        return await self._backend.call_model(
+            messages=messages,
+            model=model,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            tools=tools,
+        )
