@@ -35,6 +35,15 @@ logger = structlog.get_logger()
 
 # Fabric API base URL
 FABRIC_API_BASE = "https://api.fabric.microsoft.com/v1"
+SQL_COPT_SS_ACCESS_TOKEN = 1256  # pyodbc connection attribute for AAD access token
+SQL_TOKEN_RESOURCE = "https://database.windows.net/.default"
+
+
+def _coerce(value: Any) -> Any:
+    """Make a pyodbc row value JSON-serialisable."""
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    return str(value)
 # OneLake (Fabric storage) base — for direct file uploads to lakehouse Files/
 ONELAKE_API_BASE = "https://onelake.dfs.fabric.microsoft.com"
 
@@ -418,50 +427,111 @@ class FabricClient:
                 row_count=None,
             )
 
+    async def execute_sql_query(
+        self,
+        sql: str,
+        database: str | None = None,
+        server: str | None = None,
+        max_rows: int = 1000,
+    ) -> dict[str, Any]:
+        """Run a T-SQL query against the Fabric SQL endpoint (#55663).
+
+        Connects via pyodbc + ODBC Driver 18 + AAD access token. This is the
+        canonical way to query lakehouse / warehouse data — works for both
+        DDL-style introspection (INFORMATION_SCHEMA) and data queries
+        (SELECT, COUNT, joins).
+
+        Args:
+            sql: T-SQL query (read-only is recommended)
+            database: SQL endpoint database name (default: FABRIC_SQL_DATABASE
+                env var, or the lakehouse name resolved at runtime)
+            server: SQL endpoint hostname (default: FABRIC_SQL_ENDPOINT_SERVER)
+            max_rows: Hard cap on rows returned
+
+        Returns:
+            {columns: [str], rows: [[Any]], row_count: int, truncated: bool}
+            or {error: str} on failure.
+        """
+        server = server or os.environ.get("FABRIC_SQL_ENDPOINT_SERVER")
+        database = (
+            database
+            or os.environ.get("FABRIC_SQL_ENDPOINT_DATABASE")
+            or os.environ.get("FABRIC_SQL_DATABASE")
+        )
+        if not server:
+            return {"error": "FABRIC_SQL_ENDPOINT_SERVER not configured"}
+        if not database:
+            return {"error": "FABRIC_SQL_ENDPOINT_DATABASE not configured (lakehouse name)"}
+
+        self.log.info("executing_sql_query", sql_length=len(sql), database=database)
+
+        try:
+            import pyodbc  # local import — keeps the rest of the module usable without ODBC
+        except ImportError:
+            return {"error": "pyodbc not installed; cannot reach SQL endpoint"}
+
+        # Build the connection in a worker thread (pyodbc is sync).
+        def _run() -> dict[str, Any]:
+            import struct as _struct
+
+            token = self.credential.get_token(SQL_TOKEN_RESOURCE).token
+            token_bytes = token.encode("UTF-16-LE")
+            token_struct = _struct.pack(
+                f"=i{len(token_bytes)}s", len(token_bytes), token_bytes
+            )
+            conn_str = (
+                "Driver={ODBC Driver 18 for SQL Server};"
+                f"Server={server},1433;"
+                f"Database={database};"
+                "Encrypt=Yes;TrustServerCertificate=No;"
+            )
+            with pyodbc.connect(
+                conn_str,
+                attrs_before={SQL_COPT_SS_ACCESS_TOKEN: token_struct},
+                timeout=30,
+            ) as conn:
+                cur = conn.cursor()
+                cur.execute(sql)
+                if cur.description is None:
+                    # DDL or no resultset
+                    return {"columns": [], "rows": [], "row_count": 0, "truncated": False}
+                cols = [c[0] for c in cur.description]
+                rows: list[list[Any]] = []
+                for i, row in enumerate(cur):
+                    if i >= max_rows:
+                        return {
+                            "columns": cols,
+                            "rows": rows,
+                            "row_count": len(rows),
+                            "truncated": True,
+                        }
+                    rows.append([_coerce(v) for v in row])
+                return {
+                    "columns": cols,
+                    "rows": rows,
+                    "row_count": len(rows),
+                    "truncated": False,
+                }
+
+        try:
+            return await asyncio.to_thread(_run)
+        except Exception as e:
+            return {"error": f"{type(e).__name__}: {e}"}
+
     async def run_spark_sql(
         self,
         sql: str,
         lakehouse_id: str | None = None,
         max_rows: int = 100,
     ) -> dict[str, Any]:
-        """Run a Spark SQL query against a lakehouse.
+        """Back-compat shim. Delegates to execute_sql_query (#55663).
 
-        Note: This requires a running Spark session. For testing purposes,
-        this method creates a notebook with the SQL and executes it.
-
-        Args:
-            sql: SQL query to execute
-            lakehouse_id: Lakehouse ID
-            max_rows: Maximum rows to return
-
-        Returns:
-            Query result with columns and rows
+        The legacy implementation POSTed to a Fabric REST endpoint that does
+        not exist. Most agent queries are read-only SELECT / COUNT / joins
+        which are identical in T-SQL and Spark SQL, so delegation works.
         """
-        self.log.info("running_spark_sql", sql_length=len(sql))
-
-        # For now, we'll use the SQL Analytics endpoint if available
-        # This is a simplified implementation - full implementation would
-        # create a temporary notebook or use Livy
-        lh_id = lakehouse_id or self.lakehouse_id
-        if not lh_id:
-            raise ValueError("Lakehouse ID not configured")
-
-        # Use the SQL endpoint for read queries
-        url = (
-            f"{FABRIC_API_BASE}/workspaces/{self.workspace_id}"
-            f"/lakehouses/{lh_id}/queries"
-        )
-
-        payload = {"query": sql, "maxRows": max_rows}
-
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            response = await client.post(url, headers=self._get_headers(), json=payload)
-
-            if response.status_code == 400:
-                return {"error": "Query failed", "details": response.text}
-
-            response.raise_for_status()
-            return response.json()
+        # lakehouse_id is ignored — SQL endpoint uses database name
+        return await self.execute_sql_query(sql=sql, max_rows=max_rows)
 
     async def validate_table_exists(
         self,
@@ -852,20 +922,38 @@ async def get_table_schema(
 
 
 @tool(
+    name="execute_sql_query",
+    description="""Run a T-SQL query against the Fabric SQL endpoint.
+    Use this for data validation against lakehouse / warehouse tables:
+    - SELECT COUNT(*) FROM <schema>.<table>          — row count checks
+    - SELECT TOP N * FROM <schema>.<table>           — sample data
+    - SELECT COUNT(DISTINCT col) FROM ...            — uniqueness
+    - SELECT * FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME='...'
+    - Joins across schemas to verify referential integrity
+    Returns {columns, rows, row_count, truncated} or {error}.""",
+)
+async def execute_sql_query(
+    sql: str,
+    database: str | None = None,
+    max_rows: int = 1000,
+) -> dict[str, Any]:
+    """Execute T-SQL via Fabric SQL endpoint."""
+    client = _get_client()
+    return await client.execute_sql_query(sql=sql, database=database, max_rows=max_rows)
+
+
+@tool(
     name="run_spark_sql",
-    description="""Run a Spark SQL query against the lakehouse.
-    Use for data validation queries like:
-    - COUNT(*) for row counts
-    - SELECT DISTINCT for value checks
-    - Schema queries (DESCRIBE TABLE)
-    Returns query results as rows and columns.""",
+    description="""(Legacy name — prefer execute_sql_query.) Runs a SQL query
+    against the lakehouse via the Fabric SQL endpoint. Same behaviour as
+    execute_sql_query for SELECT/COUNT/joins.""",
 )
 async def run_spark_sql(
     sql: str,
     lakehouse_id: str | None = None,
     max_rows: int = 100,
 ) -> dict[str, Any]:
-    """Run Spark SQL query."""
+    """Delegate to execute_sql_query via the SQL endpoint."""
     client = _get_client()
     return await client.run_spark_sql(sql, lakehouse_id, max_rows)
 
