@@ -4,6 +4,7 @@ Usage:
     dp-agents new-table --mapping-file design/mapping/gold/dimension/D_Contact.MD
     dp-agents fix-bug --ticket-id 12345 --error "Column not found"
     dp-agents create-plugin --name dedupe_by_date --type stage
+    dp-agents process-ticket 55670 --table d_contact --layer gold
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -24,7 +26,12 @@ except ImportError:
     pass
 
 from .core.runtime import AgentRuntime
-from .workflows import BugFixWorkflow, NewTableWorkflow, PluginDevelopmentWorkflow
+from .workflows import (
+    BugFixWorkflow,
+    EndToEndTableWorkflow,
+    NewTableWorkflow,
+    PluginDevelopmentWorkflow,
+)
 
 # Configure structured logging
 structlog.configure(
@@ -175,6 +182,50 @@ def create_parser() -> argparse.ArgumentParser:
         help="Start interactive mode",
     )
 
+    # Process-ticket: end-to-end workflow against a real ADO ticket (#55670).
+    # Manual counterpart to the Foundry webhook entry-point — same dispatch,
+    # no Foundry roundtrip. Useful for local trial + debugging.
+    pt_parser = subparsers.add_parser(
+        "process-ticket",
+        help="Run EndToEndTableWorkflow against an ADO ticket (manual trigger)",
+    )
+    pt_parser.add_argument(
+        "ticket_id",
+        type=str,
+        help="ADO work item ID (numeric)",
+    )
+    pt_parser.add_argument(
+        "--table", "-T",
+        dest="table_name",
+        type=str,
+        required=True,
+        help="Target table name (e.g. d_contact)",
+    )
+    pt_parser.add_argument(
+        "--layer", "-L",
+        choices=["silver", "gold"],
+        required=True,
+        help="Medallion layer the table lives in",
+    )
+    pt_parser.add_argument(
+        "--repo-path",
+        type=str,
+        default=None,
+        help="Path to the data-platform repo on disk (default: $REPO_PATH)",
+    )
+    pt_parser.add_argument(
+        "--run-files",
+        type=str,
+        nargs="*",
+        default=None,
+        help="Optional list of YAML filenames to scope the orchestrator run",
+    )
+    pt_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Resolve inputs and exit without invoking the workflow",
+    )
+
     return parser
 
 
@@ -286,6 +337,70 @@ async def run_create_plugin(args: argparse.Namespace, runtime: AgentRuntime) -> 
             print("Use --output to save to a file.")
     else:
         print(f"\nError: {result.error}")
+
+    return 0 if result.success else 1
+
+
+async def run_process_ticket(args: argparse.Namespace, runtime: AgentRuntime) -> int:
+    """Run the end-to-end workflow against an ADO ticket."""
+    repo_path = args.repo_path or os.environ.get("REPO_PATH")
+    if not repo_path:
+        print("Error: --repo-path not given and REPO_PATH env var not set.")
+        return 2
+    if not Path(repo_path).is_dir():
+        print(f"Error: repo path does not exist: {repo_path}")
+        return 2
+
+    logger.info(
+        "starting_process_ticket",
+        ticket_id=args.ticket_id,
+        table=args.table_name,
+        layer=args.layer,
+        repo_path=repo_path,
+    )
+
+    if args.dry_run:
+        print("\nDry run — resolved inputs:")
+        print(f"  ticket_id : {args.ticket_id}")
+        print(f"  table     : {args.table_name}")
+        print(f"  layer     : {args.layer}")
+        print(f"  repo_path : {repo_path}")
+        print(f"  run_files : {args.run_files or '(all)'}")
+        return 0
+
+    workflow = EndToEndTableWorkflow(runtime)
+    result = await workflow.execute(
+        request=f"Process ticket {args.ticket_id}: {args.table_name} ({args.layer})",
+        ticket_id=args.ticket_id,
+        repo_path=repo_path,
+        table_name=args.table_name,
+        layer=args.layer,
+        run_files=args.run_files or [],
+    )
+
+    print("\n" + "=" * 60)
+    print("END-TO-END WORKFLOW RESULT")
+    print("=" * 60)
+    print(f"Ticket   : {args.ticket_id}")
+    print(f"Table    : {args.table_name} ({args.layer})")
+    print(f"Status   : {result.status.value}")
+    print(f"Duration : {result.total_duration_ms}ms")
+
+    if not result.success:
+        print(f"\nFailed at: {result.error}")
+
+    print("\nSteps:")
+    for step in result.steps:
+        status_icon = "✓" if step.status.value == "completed" else "✗"
+        print(f"  {status_icon} {step.name} ({step.agent}) — {step.duration_ms}ms")
+        if step.error:
+            err_short = step.error if len(step.error) < 200 else step.error[:200] + "…"
+            print(f"      error: {err_short}")
+
+    if result.artifacts:
+        print("\nArtifacts produced:")
+        for k in result.artifacts:
+            print(f"  - {k}")
 
     return 0 if result.success else 1
 
@@ -405,6 +520,8 @@ def main() -> int:
         return asyncio.run(run_create_plugin(args, runtime))
     elif args.command == "interactive":
         return asyncio.run(run_interactive(args, runtime))
+    elif args.command == "process-ticket":
+        return asyncio.run(run_process_ticket(args, runtime))
     else:
         parser.print_help()
         return 1
