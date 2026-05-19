@@ -836,10 +836,19 @@ async def get_table_schema(
     schema_name: str = "dbo",
     lakehouse_id: str | None = None,
 ) -> dict[str, Any]:
-    """Get table schema."""
+    """Get table schema. Returns a structured "not found" response on 404
+    instead of raising — lets agents treat missing tables as a finding."""
     client = _get_client()
-    result = await client.get_table_schema(table_name, schema_name, lakehouse_id)
-    return result.to_dict()
+    try:
+        result = await client.get_table_schema(table_name, schema_name, lakehouse_id)
+        return result.to_dict()
+    except FileNotFoundError as e:
+        return {
+            "exists": False,
+            "name": f"{schema_name}.{table_name}",
+            "columns": [],
+            "error": str(e),
+        }
 
 
 @tool(
