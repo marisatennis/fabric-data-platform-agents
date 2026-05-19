@@ -222,6 +222,42 @@ def create_parser() -> argparse.ArgumentParser:
         help="Skip git init + first commit (for use in test harnesses)",
     )
 
+    # dp-agents discovery add-reference (#55781)
+    ref_parser = discovery_sub.add_parser(
+        "add-reference",
+        help="Add a reference doc (data dictionary, ERD, etc.) to an engagement",
+    )
+    ref_parser.add_argument(
+        "--engagement",
+        required=True,
+        help="Engagement repo root (the directory scaffolded by `discovery init`)",
+    )
+    ref_parser.add_argument(
+        "--file", required=True, help="Path to the reference doc to add"
+    )
+    ref_parser.add_argument(
+        "--title", required=True, help="Short human-readable title"
+    )
+    ref_parser.add_argument(
+        "--description",
+        required=True,
+        help="1-2 sentences describing what's in the doc (the extractor reads this)",
+    )
+    ref_parser.add_argument(
+        "--added-by",
+        default="dp-agents (CLI)",
+        help="Who added it (consultant name + org)",
+    )
+    ref_parser.add_argument(
+        "--source",
+        help="Where the doc came from (e.g. 'Lisa via email 2026-05-22')",
+    )
+    ref_parser.add_argument(
+        "--classification",
+        choices=["public", "internal", "confidential", "restricted"],
+        help="Data classification (default: none)",
+    )
+
     return parser
 
 
@@ -472,6 +508,36 @@ def run_discovery_init(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_discovery_add_reference(args: argparse.Namespace) -> int:
+    """Copy a reference doc into the engagement and write its sidecar."""
+    from pathlib import Path as _Path
+
+    from .discovery.repo import EngagementRepo, EngagementRepoError
+
+    try:
+        repo = EngagementRepo(args.engagement)
+        entry = repo.add_reference(
+            _Path(args.file),
+            title=args.title,
+            description=args.description,
+            added_by=args.added_by,
+            source=args.source,
+            classification=args.classification,
+        )
+    except (EngagementRepoError, ValueError) as e:
+        print(f"Error: {e}")
+        return 1
+
+    print(f"\nReference added: {entry.id}")
+    print(f"  title         : {entry.title}")
+    print(f"  content_type  : {entry.content_type}")
+    print(f"  classification: {entry.classification or '(none)'}")
+    print(f"  hash_sha256   : {entry.hash_sha256[:12]}…")
+    print(f"  source        : {entry.source or '(unspecified)'}")
+    print(f"\nThe extractor sub-agent will now see this doc in list_references().")
+    return 0
+
+
 def main() -> int:
     """Main entry point."""
     parser = create_parser()
@@ -490,6 +556,8 @@ def main() -> int:
             return 1
         if args.discovery_command == "init":
             return run_discovery_init(args)
+        if args.discovery_command == "add-reference":
+            return run_discovery_add_reference(args)
         parser.print_help()
         return 1
 

@@ -30,6 +30,11 @@ dependencies = [
     "mistune>=3.0.0",                # Markdown parser
     "tabulate>=0.9.0",
 
+    # Reference-document readers (discovery agent — #55781)
+    "python-docx>=1.1.0",            # .docx parser
+    "openpyxl>=3.1.0",               # .xlsx parser
+    "pypdf>=4.0.0",                  # .pdf text extraction (no OCR)
+
     # Testing
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.0",

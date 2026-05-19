@@ -104,9 +104,32 @@ class EmailCitation(_CitationBase):
     quote: str = Field(min_length=1)
 
 
+class ReferenceCitation(_CitationBase):
+    """Citation to a client-supplied reference document (data dictionary,
+    ERD, architecture diagram, schema dump). Use when extracting catalog
+    content from one of the docs in ``06-references/`` rather than a
+    transcript or email — e.g. mapping a business term to its canonical
+    field name from the client's data dictionary."""
+
+    type: Literal["reference"] = "reference"
+    document_id: str = Field(
+        min_length=1, description="Filename stem of the doc under 06-references/"
+    )
+    section: str | None = Field(
+        default=None,
+        description="Page number, heading, sheet name, or CSV row — caller chooses",
+    )
+    quote: str = Field(min_length=1)
+
+
 SourceCitation = Annotated[
-    Union[QuestionnaireCitation, TranscriptCitation, EmailCitation],
+    Union[
+        QuestionnaireCitation,
+        TranscriptCitation,
+        EmailCitation,
+        ReferenceCitation,
+    ],
     Field(discriminator="type"),
 ]
-"""Discriminated union of the three citation forms. Use this type wherever
-the catalog asks for a source citation."""
+"""Discriminated union of citation forms. Use this type wherever the catalog
+asks for a source citation."""
