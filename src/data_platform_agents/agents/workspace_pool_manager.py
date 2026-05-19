@@ -19,6 +19,7 @@ This agent is deterministic -- it does not call the LLM.
 
 from __future__ import annotations
 
+import os
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
 
@@ -81,6 +82,38 @@ class WorkspacePoolManager(BaseAgent):
                 error="lease requires context.ticket_id",
             )
 
+        # Bypass mode: when AGENT_USE_CURRENT_WORKSPACE=1 (or no pool table is
+        # set up yet) skip the SQL pool and synthesise a pool that points at
+        # the current FABRIC_WORKSPACE_ID for every layer. Lets solo demos and
+        # single-workspace clients run the end-to-end workflow without
+        # provisioning a real pool.
+        if os.environ.get("AGENT_USE_CURRENT_WORKSPACE") in ("1", "true", "True", "yes"):
+            ws_id = os.environ.get("FABRIC_WORKSPACE_ID")
+            if not ws_id:
+                return AgentResult(
+                    agent_name=self.name,
+                    status=AgentStatus.FAILED,
+                    error="AGENT_USE_CURRENT_WORKSPACE set but FABRIC_WORKSPACE_ID missing",
+                )
+            now = datetime.now(timezone.utc).isoformat()
+            pool = {
+                "pool_id": f"current-workspace-{ws_id[:8]}",
+                "bronze_ws_id": ws_id,
+                "silver_ws_id": ws_id,
+                "gold_ws_id": ws_id,
+                "log_ws_id": ws_id,
+                "reporting_ws_id": ws_id,
+                "leased_at": now,
+                "bypass": True,
+            }
+            self.log.info("pool_bypass_lease", workspace_id=ws_id, ticket=ticket_id)
+            return AgentResult(
+                agent_name=self.name,
+                status=AgentStatus.COMPLETED,
+                output=pool,
+                artifacts={"workspace_pool": pool},
+            )
+
         now = datetime.now(timezone.utc).isoformat()
         with lh._connect() as conn:
             cur = conn.cursor()
@@ -126,6 +159,16 @@ class WorkspacePoolManager(BaseAgent):
                 agent_name=self.name,
                 status=AgentStatus.FAILED,
                 error="release requires context.artifacts['workspace_pool']",
+            )
+
+        # Bypass mode: nothing to release on a synthetic pool.
+        if pool.get("bypass"):
+            now = datetime.now(timezone.utc).isoformat()
+            self.log.info("pool_bypass_release", pool_id=pool["pool_id"])
+            return AgentResult(
+                agent_name=self.name,
+                status=AgentStatus.COMPLETED,
+                output={"pool_id": pool["pool_id"], "released_at": now, "bypass": True},
             )
 
         now = datetime.now(timezone.utc).isoformat()
