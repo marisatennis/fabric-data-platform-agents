@@ -27,6 +27,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from ..guards import WriteMetadataPolicy
 from ..schemas import (
     DecisionRecord,
     QuestionnaireResponse,
@@ -55,13 +56,24 @@ class EngagementRepoError(ValueError):
 
 
 class EngagementRepo:
-    """Read/write the four engagement artifact types in a single repo."""
+    """Read/write the four engagement artifact types in a single repo.
 
-    def __init__(self, root: Path | str) -> None:
+    Pass ``write_policy=WriteMetadataPolicy()`` to require every write to
+    declare ``prompt_version``, ``model``, and ``input_hashes``. Sub-agents
+    in production should always wire this in; tests usually don't.
+    """
+
+    def __init__(
+        self,
+        root: Path | str,
+        *,
+        write_policy: WriteMetadataPolicy | None = None,
+    ) -> None:
         self.root = Path(root).resolve()
         if not self.root.exists():
             raise EngagementRepoError(f"Repo root does not exist: {self.root}")
         self.writelog = WriteLog(self.root)
+        self._write_policy = write_policy
 
     # ---- paths ----------------------------------------------------------
 
@@ -171,6 +183,10 @@ class EngagementRepo:
         input_hashes: list[str] | None = None,
         note: str | None = None,
     ) -> Path:
+        self._check_policy(
+            writer=writer, prompt_version=prompt_version,
+            model=model, input_hashes=input_hashes,
+        )
         path = self.catalog_path()
         path.parent.mkdir(parents=True, exist_ok=True)
         _serde_catalog.dump_file(path, catalog)
@@ -190,6 +206,10 @@ class EngagementRepo:
         input_hashes: list[str] | None = None,
         note: str | None = None,
     ) -> Path:
+        self._check_policy(
+            writer=writer, prompt_version=prompt_version,
+            model=model, input_hashes=input_hashes,
+        )
         path = self.decision_path(decision.id, title=decision.title)
         path.parent.mkdir(parents=True, exist_ok=True)
         _serde_decision.dump_file(path, decision, body)
@@ -209,6 +229,10 @@ class EngagementRepo:
         input_hashes: list[str] | None = None,
         note: str | None = None,
     ) -> Path:
+        self._check_policy(
+            writer=writer, prompt_version=prompt_version,
+            model=model, input_hashes=input_hashes,
+        )
         path = self.signoff_path(pack.signoff_id)
         path.parent.mkdir(parents=True, exist_ok=True)
         _serde_signoff.dump_file(path, pack, body)
@@ -229,6 +253,10 @@ class EngagementRepo:
         input_hashes: list[str] | None = None,
         note: str | None = None,
     ) -> Path:
+        self._check_policy(
+            writer=writer, prompt_version=prompt_version,
+            model=model, input_hashes=input_hashes,
+        )
         path = self.questionnaire_path(name)
         path.parent.mkdir(parents=True, exist_ok=True)
         _serde_questionnaire.dump_file(path, response, body)
@@ -238,6 +266,27 @@ class EngagementRepo:
         return path
 
     # ---- internal -------------------------------------------------------
+
+    def _check_policy(
+        self,
+        *,
+        writer: str,
+        prompt_version: str | None,
+        model: str | None,
+        input_hashes: list[str] | None,
+    ) -> None:
+        """Run the WriteMetadataPolicy (if configured) before touching disk.
+
+        Raises GuardViolation if metadata is missing; the file is not written
+        and the log is not updated.
+        """
+        if self._write_policy is not None:
+            self._write_policy.check(
+                writer=writer,
+                prompt_version=prompt_version,
+                model=model,
+                input_hashes=input_hashes,
+            )
 
     def _log_write(
         self,
