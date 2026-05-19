@@ -21,6 +21,10 @@ fills_into: 02-requirements/requirements-catalog.md
 - **Q1.5** Named **technical approver** for design decisions (one person who can say yes):
 - **Q1.6** Named **business approver** for scope and definitions (one person who can say yes):
 - **Q1.7** Escalation path if the named approver is unavailable for >5 working days:
+- **Q1.8** For each business area expected to be in scope (e.g. sales, ops, finance, compliance), name the senior business contact who will own and validate user stories from that area. These contacts become the per-story owners in the requirements catalog:
+    - Area: __________  Contact (name, role, email): __________
+    - Area: __________  Contact (name, role, email): __________
+    - Area: __________  Contact (name, role, email): __________
 
 ## 2. Business context
 
