@@ -89,6 +89,11 @@ class BaseWorkflow(ABC):
 
     A workflow orchestrates multiple agents to complete a complex task.
     It manages the flow of data between agents and handles retries.
+
+    Guard rails (all opt-in, off by default unless env vars are set):
+        - BudgetTracker  : token + wall-clock budget (AGENT_MAX_TOKENS / AGENT_MAX_SECONDS)
+        - StallDetector  : abort if successive iterations propose the same artifact
+        - HITLGate       : pause for operator approval before listed agents (HITL_REQUIRE_APPROVAL)
     """
 
     name: str = "BaseWorkflow"
@@ -101,8 +106,31 @@ class BaseWorkflow(ABC):
         Args:
             runtime: The agent runtime
         """
+        from ..core.guards import BudgetTracker, StallDetector
+
         self.runtime = runtime
         self.log = logger.bind(workflow=self.name)
+        # Fresh guards per workflow execution.
+        self._budget = BudgetTracker()
+        self._stall = StallDetector(window=3)
+
+    def _check_guards(self, latest_artifact: str | None = None) -> str | None:
+        """Run all guards. Return abort reason if any tripped, else None.
+
+        Args:
+            latest_artifact: Canonical form of the latest iteration's output
+                (e.g. regenerated YAML) for stall detection.
+        """
+        reason = self._budget.reason_to_abort()
+        if reason:
+            return reason
+        if latest_artifact and self._stall.push(latest_artifact):
+            return "stall detected: latest iteration is structurally identical to a recent one"
+        return None
+
+    def _record_step_tokens(self, step_tokens: int) -> None:
+        """Add tokens used by a completed step to the budget tracker."""
+        self._budget.add_tokens(step_tokens)
 
     @abstractmethod
     async def execute(

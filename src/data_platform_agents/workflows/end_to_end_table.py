@@ -1,0 +1,227 @@
+"""End-to-end table workflow.
+
+Drives a ticket from creation to a merged PR via the state machine in
+docs/PRODUCTIONIZATION_PLAN.md:
+
+    parse_mapping -> generate_yaml -> validate_schema -> ensure_workspace
+      -> upload_yaml -> run_silver -> run_gold -> observe -> reconcile
+      -> open_pr -> done
+
+Transitions:
+  - parse_mapping / generate_yaml / validate_schema failures -> debug_engineer,
+    bounded retry (max_debug_iterations).
+  - run_silver / run_gold failures -> debug_engineer with observer report,
+    same bounded retry.
+  - reconcile failure -> debug_engineer (treat as a data bug), retry from
+    generate_yaml.
+  - Any state exhausted past max_debug_iterations -> escalate (ADO comment +
+    Teams notification + open agent-failure bug). The escalation channels
+    themselves are wired by the ADOIntegrator.
+
+State transition / retry / timeout policy is intentionally explicit here
+rather than in YAML for the first cut; once it stabilises move it to
+config/workflow.yaml.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import TYPE_CHECKING, Any
+
+from ..agents import (
+    ADOIntegrator,
+    ConfigGenerator,
+    DebugEngineer,
+    Executor,
+    FabricUploader,
+    MappingParser,
+    Observer,
+    PipelineValidator,
+    Reconciler,
+    WorkspacePoolManager,
+)
+from ..core.base_agent import AgentContext
+from .base import BaseWorkflow, WorkflowResult, WorkflowStatus
+
+if TYPE_CHECKING:
+    from ..core.runtime import AgentRuntime
+
+
+class EndToEndTableWorkflow(BaseWorkflow):
+    """One-shot ticket-to-PR workflow for new-table or table-change requests."""
+
+    name = "EndToEndTableWorkflow"
+    description = (
+        "Drives a ticket from mapping file through Fabric execution, "
+        "reconciliation, and PR merge."
+    )
+    max_debug_iterations: int = 3
+
+    async def execute(
+        self,
+        request: str,
+        ticket_id: str | None = None,
+        **kwargs: Any,
+    ) -> WorkflowResult:
+        """Run the full state machine.
+
+        Required kwargs:
+          - repo_path:    absolute path to the data-platform repo on disk
+          - table_name:   target table (e.g. "d_contact")
+          - layer:        "silver" or "gold" -- which orchestrator to run
+        Optional:
+          - run_files:    list of YAML filenames the orchestrator should scope to
+        """
+        result = self._create_result("end_to_end_table")
+        result.status = WorkflowStatus.RUNNING
+
+        repo_path = kwargs["repo_path"]
+        table_name = kwargs["table_name"]
+        layer = kwargs["layer"]
+
+        context = AgentContext(
+            workflow_id=result.workflow_id,
+            ticket_id=ticket_id,
+            artifacts={
+                "repo_path": repo_path,
+                "table_name": table_name,
+                "layer": layer,
+                "run_files": kwargs.get("run_files", []),
+            },
+        )
+
+        agents = {
+            "MappingParser": MappingParser(self.runtime),
+            "ConfigGenerator": ConfigGenerator(self.runtime),
+            "PipelineValidator": PipelineValidator(self.runtime),
+            "DebugEngineer": DebugEngineer(self.runtime),
+            "WorkspacePoolManager": WorkspacePoolManager(self.runtime),
+            "FabricUploader": FabricUploader(self.runtime),
+            "Executor": Executor(self.runtime),
+            "Observer": Observer(self.runtime),
+            "Reconciler": Reconciler(self.runtime),
+            "ADOIntegrator": ADOIntegrator(self.runtime),
+        }
+
+        # ---- 1. parse_mapping ----
+        if not await self._run_step(result, context, agents["MappingParser"],
+                                    "parse_mapping",
+                                    task=f"Parse the mapping file for {table_name} linked to ticket {ticket_id}"):
+            return self._escalate(result, context, agents, "parse_mapping_failed")
+
+        # ---- 2. generate_yaml + 3. validate_schema (with debug loop) ----
+        for attempt in range(self.max_debug_iterations + 1):
+            if await self._run_step(result, context, agents["ConfigGenerator"],
+                                    f"generate_yaml_attempt_{attempt + 1}",
+                                    task="Generate the delta-gen YAML config from the parsed mapping spec"):
+                if await self._run_step(result, context, agents["PipelineValidator"],
+                                        f"validate_schema_attempt_{attempt + 1}",
+                                        task="Validate the generated YAML config against the delta-gen schema"):
+                    break
+            if attempt < self.max_debug_iterations:
+                await self._run_step(result, context, agents["DebugEngineer"],
+                                     f"debug_yaml_attempt_{attempt + 1}",
+                                     task="Identify the YAML generation or validation error and propose a fix")
+        else:
+            return self._escalate(result, context, agents, "yaml_validation_failed")
+
+        # ---- 4. ensure_workspace (lease a pool) ----
+        if not await self._run_step(result, context, agents["WorkspacePoolManager"],
+                                    "lease_pool", task="lease"):
+            return self._escalate(result, context, agents, "no_pool_available")
+
+        try:
+            # ---- 5. upload_yaml ----
+            if not await self._run_step(result, context, agents["FabricUploader"],
+                                        "upload_yaml",
+                                        task="Upload generated YAMLs to the leased pool's lakehouse Files/"):
+                return self._escalate(result, context, agents, "upload_failed")
+
+            # ---- 6. run_silver / 7. run_gold + observe + debug loop ----
+            for attempt in range(self.max_debug_iterations + 1):
+                if not await self._run_step(result, context, agents["Executor"],
+                                            f"run_{layer}_attempt_{attempt + 1}",
+                                            task=f"Run the {layer}-orchestrator notebook"):
+                    await self._run_step(result, context, agents["Observer"],
+                                         f"observe_{layer}_attempt_{attempt + 1}",
+                                         task="Read the failed run's metrics and DQ violations")
+                    if attempt < self.max_debug_iterations:
+                        await self._run_step(result, context, agents["DebugEngineer"],
+                                             f"debug_run_attempt_{attempt + 1}",
+                                             task="Interpret the observation report and propose a YAML or notebook fix")
+                        continue
+                    return self._escalate(result, context, agents, f"{layer}_run_failed")
+
+                # Run succeeded -- observe it
+                if not await self._run_step(result, context, agents["Observer"],
+                                            f"observe_{layer}_attempt_{attempt + 1}",
+                                            task="Read the run metrics and DQ violations for the successful run"):
+                    return self._escalate(result, context, agents, "observation_failed")
+                obs = context.artifacts.get("observation_report") or {}
+                if obs.get("verdict") == "pass":
+                    break
+                if attempt < self.max_debug_iterations:
+                    await self._run_step(result, context, agents["DebugEngineer"],
+                                         f"debug_dq_attempt_{attempt + 1}",
+                                         task="Interpret DQ violations and propose a YAML fix")
+                    continue
+                return self._escalate(result, context, agents, "dq_threshold_exceeded")
+
+            # ---- 8. reconcile (gold only -- silver runs don't reconcile against a business spec) ----
+            if layer == "gold":
+                if not await self._run_step(result, context, agents["Reconciler"],
+                                            "reconcile",
+                                            task="Run the reconciliation spec against the gold table"):
+                    return self._escalate(result, context, agents, "reconcile_failed")
+
+            # ---- 9. open_pr (auto-merge to main per locked policy) ----
+            if not await self._run_step(result, context, agents["ADOIntegrator"],
+                                        "open_pr",
+                                        task="Commit YAMLs to a feature branch, open PR to main with auto-complete enabled, link to ticket"):
+                return self._escalate(result, context, agents, "pr_open_failed")
+
+        finally:
+            # Always release the pool, even on failure
+            await self._run_step(result, context, agents["WorkspacePoolManager"],
+                                 "release_pool", task="release")
+
+        return self._finalize_result(result, success=True)
+
+    # =========================================================================
+    # Internals
+    # =========================================================================
+
+    async def _run_step(self, result, context, agent, step_name: str, task: str) -> bool:
+        """Run one agent step and record its outcome. Returns True on success."""
+        step = self._add_step(result, step_name, agent.name)
+        try:
+            agent_result = await agent.execute(task=task, context=context)
+        except Exception as e:
+            agent_result = type(
+                "Err", (),
+                {"success": False, "status": None, "error": str(e), "output": None, "artifacts": {}},
+            )()
+        self._complete_step(step, agent_result)
+        if getattr(agent_result, "artifacts", None):
+            # Merge artifacts back into the context so downstream agents can read them
+            for k, v in agent_result.artifacts.items():
+                context.artifacts[k] = v
+                result.artifacts[k] = v
+        return bool(getattr(agent_result, "success", False))
+
+    def _escalate(self, result, context, agents, reason: str) -> WorkflowResult:
+        """Run the three-channel escalation when the workflow gives up."""
+        self.log.warning("workflow_escalation", reason=reason, ticket=context.ticket_id)
+        # Fire-and-forget escalation (ADO comment, Teams, agent-failure bug).
+        # ADOIntegrator does the real work; failures here don't block the
+        # workflow's failed status.
+        try:
+            import asyncio
+            asyncio.get_event_loop().create_task(
+                agents["ADOIntegrator"].execute(
+                    task=f"Escalate workflow failure: {reason}", context=context
+                )
+            )
+        except Exception:
+            pass
+        return self._finalize_result(result, success=False, error=reason)

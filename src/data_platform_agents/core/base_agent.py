@@ -143,7 +143,7 @@ class BaseAgent(ABC):
         config = self.runtime.get_agent_config(self.name.lower())
         return await self.runtime.call_model(
             messages=messages,
-            model=config.get("model", "gpt-4o"),
+            model=config.get("model", "claude-sonnet-4-20250514"),
             temperature=config.get("temperature", 0.2),
             max_tokens=config.get("max_tokens", 4096),
             tools=tools,
@@ -167,5 +167,5 @@ class BaseAgent(ABC):
         raise ValueError(f"Tool not found: {tool_name}")
 
     def _build_tool_definitions(self) -> list[dict]:
-        """Build tool definitions for the model."""
-        return [tool.to_openai_schema() for tool in self._tools]
+        """Build tool definitions for the model (Claude format)."""
+        return [tool.to_claude_schema() for tool in self._tools]

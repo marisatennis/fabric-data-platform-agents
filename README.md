@@ -231,3 +231,57 @@ async def my_tool(param: str) -> dict:
 ## License
 
 MIT
+
+---
+
+## Multi-provider runtime (added 2026-05-15)
+
+The runtime supports two LLM backends today and a reserved third for the future:
+
+```bash
+LLM_BACKEND=azure_openai   # use a deployed Foundry model (e.g. gpt-5.4, gpt-5.1, gpt-4o)
+LLM_BACKEND=anthropic      # use api.anthropic.com directly
+LLM_BACKEND=foundry_claude # reserved — for when Foundry Anthropic Marketplace lands
+```
+
+Required env vars per backend:
+
+**`azure_openai`** (recommended — uses Foundry, no personal API key):
+```bash
+AZURE_OPENAI_ENDPOINT=https://<your-foundry-account>.openai.azure.com/
+AZURE_OPENAI_API_KEY=<from your AIServices account>
+AZURE_OPENAI_DEPLOYMENT=gpt-5.4         # or gpt-5.1, gpt-4o, etc.
+AZURE_OPENAI_API_VERSION=2024-12-01-preview
+```
+
+**`anthropic`**:
+```bash
+ANTHROPIC_API_KEY=sk-ant-…
+ANTHROPIC_DEFAULT_MODEL=claude-sonnet-4-20250514   # optional
+```
+
+Sub-agents are provider-agnostic — `runtime.call_model()` is the single abstraction
+point. Adding a new backend = drop a new class under `core/backends/` and register it
+in `get_backend()`.
+
+## Conversation tracing
+
+Set `CLAUDE_TRACE_DIR=/path/to/dir` to get one JSONL line per LLM call:
+
+```jsonl
+{"ts": …, "provider": "azure_openai", "model": "gpt-5.4", "agent": "…",
+ "messages": […], "response": {…}, "usage": {…}}
+```
+
+Tail it live with `tail -f $CLAUDE_TRACE_DIR/trace-*.jsonl | jq`.
+
+## Guard rails (`core/guards.py`)
+
+Three opt-in safety nets — all off by default unless env vars are set:
+
+| Guard | Env var | Purpose |
+|---|---|---|
+| `BudgetTracker` | `AGENT_MAX_TOKENS` (2,000,000), `AGENT_MAX_SECONDS` (1,800) | Abort workflow if cumulative token or wall-clock budget exceeded |
+| `StallDetector` | (always on, window=3) | Abort if two iterations propose structurally identical artefacts |
+| `HITLGate` | `HITL_REQUIRE_APPROVAL=ADOIntegrator,Executor` | Pause for operator approval before listed agents (TTY only — production HITL uses Foundry threads) |
+

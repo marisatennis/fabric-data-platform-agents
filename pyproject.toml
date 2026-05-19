@@ -7,14 +7,13 @@ requires-python = ">=3.11"
 license = { text = "MIT" }
 
 dependencies = [
-    # Azure AI Foundry / Agent SDK
-    "azure-ai-projects>=1.0.0b1",
-    "azure-ai-inference>=1.0.0b1",
-    "azure-identity>=1.15.0",
+    # Anthropic Claude SDK
+    "anthropic>=0.52.0",
 
-    # Azure DevOps integration
+    # Azure DevOps integration (optional - for ticket management)
     "azure-devops>=7.1.0b4",
     "msrest>=0.7.1",
+    "azure-identity>=1.15.0",
 
     # Microsoft Fabric integration
     "semantic-link>=0.7.0",          # Fabric Python SDK
@@ -49,6 +48,14 @@ dev = [
 azure = [
     "azure-functions>=1.17.0",       # Azure Functions runtime
     "azure-mgmt-containerinstance>=10.0.0",
+]
+
+# For the Foundry coordinator + ADO webhook entry-point
+foundry = [
+    "azure-ai-projects>=1.0.0",      # Foundry agent SDK
+    "fastapi>=0.110.0",              # webhook receiver
+    "uvicorn[standard]>=0.27.0",     # ASGI server
+    "pyodbc>=5.0.0",                 # SQL endpoint for LakehouseQuery
 ]
 
 [project.scripts]

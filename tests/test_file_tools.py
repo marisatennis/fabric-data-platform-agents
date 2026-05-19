@@ -3,7 +3,7 @@
 import pytest
 from pathlib import Path
 
-from bm_agents.tools.file_tools import (
+from data_platform_agents.tools.file_tools import (
     parse_mapping_file,
     validate_yaml,
     _parse_mapping_content,
