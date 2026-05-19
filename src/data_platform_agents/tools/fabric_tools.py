@@ -886,13 +886,34 @@ async def get_notebook_output(run_id: str) -> dict[str, Any]:
 @tool(
     name="list_lakehouse_tables",
     description="""List all tables in a Fabric lakehouse.
-    Returns table names, schemas, and row counts.
-    Use to verify table creation or find existing tables.""",
+    Returns a list of {schema, name} entries.
+    Falls back to the SQL endpoint when the REST API rejects the request
+    (e.g. schema-enabled lakehouses where /lakehouses/{lh}/tables returns 400).""",
 )
-async def list_lakehouse_tables(lakehouse_id: str | None = None) -> list[dict[str, Any]]:
-    """List lakehouse tables."""
+async def list_lakehouse_tables(lakehouse_id: str | None = None) -> dict[str, Any]:
+    """List lakehouse tables. Resilient to REST 400 / 404 — falls back to SQL."""
     client = _get_client()
-    return await client.list_lakehouse_tables(lakehouse_id)
+    try:
+        rows = await client.list_lakehouse_tables(lakehouse_id)
+        return {"tables": rows, "source": "rest"}
+    except (httpx.HTTPStatusError, FileNotFoundError) as e:
+        # Schema-enabled lakehouses reject /tables. Use INFORMATION_SCHEMA instead.
+        sql = (
+            "SELECT TABLE_SCHEMA AS [schema], TABLE_NAME AS [name] "
+            "FROM INFORMATION_SCHEMA.TABLES "
+            "WHERE TABLE_TYPE = 'BASE TABLE' "
+            "ORDER BY TABLE_SCHEMA, TABLE_NAME"
+        )
+        try:
+            sql_result = await client.execute_sql_query(sql=sql, max_rows=5000)
+        except Exception as inner:
+            return {"tables": [], "source": "rest_then_sql_failed",
+                    "error": f"REST: {e}; SQL fallback: {inner}"}
+        rows = [
+            {"schema": r[0], "name": r[1]}
+            for r in (sql_result.get("rows") or [])
+        ]
+        return {"tables": rows, "source": "sql_endpoint"}
 
 
 @tool(
