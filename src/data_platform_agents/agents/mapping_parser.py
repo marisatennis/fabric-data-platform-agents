@@ -230,6 +230,26 @@ If you find issues, include them in an "errors" array in the output.
         except (json.JSONDecodeError, ValueError):
             pass
 
+        # Treat an explicitly-flagged "not found" output as a hard failure
+        # rather than passing an empty spec downstream. ConfigGenerator was
+        # receiving these and either producing garbage or tripping content
+        # filters because the prompt looked degenerate.
+        if isinstance(output, dict):
+            if output.get("not_found") is True:
+                return AgentResult(
+                    agent_name=self.name,
+                    status=AgentStatus.FAILED,
+                    error=f"Mapping file not found. Parser reported: {output.get('errors', [])}",
+                    output=output,
+                )
+            if not output.get("fields") and output.get("errors"):
+                return AgentResult(
+                    agent_name=self.name,
+                    status=AgentStatus.FAILED,
+                    error=f"Empty mapping spec with errors: {output.get('errors')}",
+                    output=output,
+                )
+
         return AgentResult(
             agent_name=self.name,
             status=AgentStatus.COMPLETED,
@@ -249,10 +269,32 @@ If you find issues, include them in an "errors" array in the output.
         if "mapping_content" in context.artifacts:
             prompt += f"## Mapping File Content\n```markdown\n{context.artifacts['mapping_content']}\n```\n\n"
 
+        # If the workflow passed repo_path / table_name / layer, surface them
+        # so the LLM knows where to look. Without this hint the parser was
+        # blind to the repo root and silently produced an empty spec.
+        repo_path = context.artifacts.get("repo_path")
+        table_name = context.artifacts.get("table_name")
+        layer = context.artifacts.get("layer")
+        if repo_path and "mapping_content" not in context.artifacts:
+            prompt += "## Where to look\n"
+            prompt += f"Repository root: `{repo_path}`\n"
+            if table_name:
+                prompt += f"Target table: `{table_name}`\n"
+            if layer:
+                prompt += f"Layer: `{layer}`\n"
+            prompt += (
+                "Mapping markdown files live under "
+                "`<repo>/<client-subdir>/design/mapping/<layer>/<schema>/<table>.md` "
+                "(or `.MD`). Use `list_files` with a recursive glob to locate the file "
+                "(e.g. `list_files(pattern='**/design/mapping/**/" + (table_name or "*") + ".*', root_path='" + repo_path + "')`), "
+                "then read it with `read_file`.\n\n"
+            )
+
         prompt += """
 Please parse this mapping file and output a structured JSON specification.
 Use the tools to read the file if needed.
 Ensure the output can be used to generate a delta-gen YAML configuration.
+If you cannot locate the mapping file, set the top-level field `not_found` to `true` and explain in `errors`.
 """
         return prompt
 
