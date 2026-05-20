@@ -407,10 +407,22 @@ class ADOClient:
         """
         self.log.info("adding_comment", work_item_id=work_item_id)
 
-        # Comments are added via the discussion field or the Comments API
-        # Using the add_comment method from the client
+        # ADO comments render as HTML — markdown (## headers, - bullets,
+        # - [x] checkboxes, ```code```) shows up as raw text. Agents author
+        # comments in markdown, so convert to HTML here. If the text already
+        # looks like HTML (has tags) we leave it alone.
+        text = comment
+        if "<" not in comment or ">" not in comment:
+            try:
+                import mistune
+
+                text = mistune.html(comment)
+            except Exception:
+                # Fallback: at least preserve line breaks.
+                text = comment.replace("\n", "<br>")
+
         result = self.wit_client.add_comment(
-            request={"text": comment},
+            request={"text": text},
             project=self.project,
             work_item_id=work_item_id,
         )

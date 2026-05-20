@@ -158,7 +158,7 @@ class EndToEndTableWorkflow(BaseWorkflow):
                                             task="Read the run metrics and DQ violations for the successful run"):
                     return self._escalate(result, context, agents, "observation_failed")
                 obs = context.artifacts.get("observation_report") or {}
-                if obs.get("verdict") == "pass":
+                if obs.get("verdict") in ("pass", "pass_no_metrics"):
                     break
                 if attempt < self.max_debug_iterations:
                     await self._run_step(result, context, agents["DebugEngineer"],

@@ -477,6 +477,13 @@ class FabricClient:
         if not database:
             return {"error": "FABRIC_SQL_ENDPOINT_DATABASE not configured (lakehouse name)"}
 
+        # LLM tool callers sometimes pass max_rows as a string ("1000"); coerce
+        # so the `i >= max_rows` comparison in the fetch loop doesn't TypeError.
+        try:
+            max_rows = int(max_rows)
+        except (TypeError, ValueError):
+            max_rows = 1000
+
         self.log.info("executing_sql_query", sql_length=len(sql), database=database)
 
         try:
