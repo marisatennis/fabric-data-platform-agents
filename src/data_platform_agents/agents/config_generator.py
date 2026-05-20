@@ -218,6 +218,31 @@ Use `${...}` for defaults:
 - `${defaults.dq.rejected_table}` → logging table
 - `${defaults.dq.log_sample_size}` → 100
 
+## Column Expression Rules (CRITICAL — these cause runtime PlanBuilderError if wrong)
+
+The transformation stage projects directly from the SOURCE columns. The engine
+resolves every expression against the SOURCE schema only — it CANNOT see other
+target/output columns defined in the same stage.
+
+1. Expressions MUST reference SOURCE columns (e.g. `src.account_id`), never the
+   TARGET column names you are creating in the same stage.
+2. If a mapping describes a derived column in terms of another TARGET column
+   (e.g. "AccountID = hash(AccountNaturalID)"), you MUST resolve it back to the
+   underlying SOURCE column. AccountNaturalID maps from `src.account_id`, so the
+   surrogate key expression is `hash(src.account_id)` — NOT `hash(AccountNaturalID)`.
+3. Surrogate keys: always hash the SOURCE natural-key column(s), e.g.
+   `hash(src.account_id)`.
+4. Every bare column identifier in an expression must be a real source column.
+   Before emitting, check each expression's column refs against the source
+   table's columns from the mapping spec.
+
+## Merge / SCD Rules
+
+- If `merge_strategy: update_changed` (or any SCD strategy), you MUST add
+  `hash_columns:` under `policies.optimisation` listing the columns used for
+  change detection (typically the non-key business columns). Without it the
+  engine errors at runtime.
+
 ## Validation Rules
 
 Before outputting YAML:
@@ -225,8 +250,8 @@ Before outputting YAML:
 2. Data types are valid (string, integer, long, double, decimal, boolean, date, timestamp)
 3. Stage order is correct (transform before dedupe before DQ)
 4. Natural keys are marked correctly
-5. Merge strategy matches SCD columns
-6. Expressions use correct column references
+5. Merge strategy matches SCD columns AND hash_columns is set when required
+6. Every expression references SOURCE columns only (see Column Expression Rules)
 
 ## Output Format
 

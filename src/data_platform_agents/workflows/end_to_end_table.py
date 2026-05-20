@@ -110,6 +110,12 @@ class EndToEndTableWorkflow(BaseWorkflow):
             return self._escalate(result, context, agents, "parse_mapping_failed")
 
         # ---- 2. generate_yaml + 3. validate_schema (with debug loop) ----
+        # The LLM validator can give false passes (it may paraphrase expressions
+        # into working SQL). So after it passes we ALSO run a deterministic
+        # expression linter that resolves every expression's column refs against
+        # the real source schema — catching e.g. hash(TargetAlias) which the
+        # engine cannot resolve. A lint failure is treated like a validation
+        # failure and fed back to the DebugEngineer.
         for attempt in range(self.max_debug_iterations + 1):
             if await self._run_step(result, context, agents["ConfigGenerator"],
                                     f"generate_yaml_attempt_{attempt + 1}",
@@ -117,7 +123,19 @@ class EndToEndTableWorkflow(BaseWorkflow):
                 if await self._run_step(result, context, agents["PipelineValidator"],
                                         f"validate_schema_attempt_{attempt + 1}",
                                         task="Validate the generated YAML config against the delta-gen schema"):
-                    break
+                    lint_problems = await self._lint_expressions(context)
+                    step = self._add_step(result, f"lint_expressions_attempt_{attempt + 1}", "ExprLint")
+                    self._complete_step(
+                        step,
+                        type("R", (), {"success": not lint_problems, "status": None,
+                                       "error": None if not lint_problems else "; ".join(lint_problems),
+                                       "output": lint_problems, "artifacts": {}})(),
+                    )
+                    if not lint_problems:
+                        break
+                    # feed the deterministic errors to the debugger
+                    context.artifacts["validation_errors"] = lint_problems
+                    self.log.warning("expr_lint_failed", problems=lint_problems)
             if attempt < self.max_debug_iterations:
                 await self._run_step(result, context, agents["DebugEngineer"],
                                      f"debug_yaml_attempt_{attempt + 1}",
@@ -207,6 +225,43 @@ class EndToEndTableWorkflow(BaseWorkflow):
     # =========================================================================
     # Internals
     # =========================================================================
+
+    async def _lint_expressions(self, context: AgentContext) -> list[str]:
+        """Deterministically check the generated YAML's expressions against the
+        real source schema. Returns a list of problems (empty = clean)."""
+        yaml_config = context.artifacts.get("yaml_config")
+        if not yaml_config:
+            return []
+        try:
+            import yaml as _yaml
+
+            from ..tools.expr_lint import lint_yaml_expressions
+            from ..tools.fabric_tools import execute_sql_query
+
+            doc = _yaml.safe_load(yaml_config) or {}
+            sources = doc.get("sources") or []
+            if not sources:
+                return []
+            src = sources[0]
+            schema = src.get("schema")
+            table = src.get("table")
+            alias = src.get("name", "src")
+            if not schema or not table:
+                return []
+            r = await execute_sql_query.func(
+                sql=(
+                    "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS "
+                    f"WHERE TABLE_SCHEMA = '{schema}' AND TABLE_NAME = '{table}'"
+                )
+            )
+            if r.get("error") or not r.get("rows"):
+                # can't resolve source columns -> skip (don't false-fail)
+                return []
+            source_columns = [row[0] for row in r["rows"]]
+            return lint_yaml_expressions(yaml_config, source_columns, source_alias=alias)
+        except Exception as e:
+            self.log.warning("expr_lint_error", error=str(e))
+            return []
 
     async def _assert_table_built(self, table_name: str, schema: str = "dimension") -> tuple[bool, str]:
         """Confirm the target table exists in OneLake AND has rows.
