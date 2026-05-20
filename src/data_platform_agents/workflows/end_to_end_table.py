@@ -167,6 +167,23 @@ class EndToEndTableWorkflow(BaseWorkflow):
                     continue
                 return self._escalate(result, context, agents, "dq_threshold_exceeded")
 
+            # ---- 7b. existence gate: the orchestrator "completing" does NOT mean
+            # our table was built. Confirm the target table exists and has rows
+            # before we claim success. This catches false successes where the
+            # notebook ran the existing layer but never picked up the new YAML.
+            built_ok, built_detail = await self._assert_table_built(table_name)
+            step = self._add_step(result, "verify_table_built", "FabricClient")
+            self._complete_step(
+                step,
+                type("R", (), {"success": built_ok, "status": None,
+                               "error": None if built_ok else built_detail,
+                               "output": built_detail, "artifacts": {}})(),
+            )
+            context.artifacts["table_build_check"] = built_detail
+            if not built_ok:
+                self.log.error("table_not_built", detail=built_detail)
+                return self._escalate(result, context, agents, f"table_not_built: {built_detail}")
+
             # ---- 8. reconcile (gold only -- silver runs don't reconcile against a business spec) ----
             if layer == "gold":
                 if not await self._run_step(result, context, agents["Reconciler"],
@@ -190,6 +207,35 @@ class EndToEndTableWorkflow(BaseWorkflow):
     # =========================================================================
     # Internals
     # =========================================================================
+
+    async def _assert_table_built(self, table_name: str, schema: str = "dimension") -> tuple[bool, str]:
+        """Confirm the target table exists in OneLake AND has rows.
+
+        Returns (ok, detail). The SQL endpoint metadata can lag the lakehouse,
+        so existence is checked against OneLake DFS (ground truth); the row
+        count is best-effort via the SQL endpoint.
+        """
+        from ..tools.fabric_tools import FabricClient, execute_sql_query
+
+        client = FabricClient()
+        try:
+            exists = await client.validate_table_exists(table_name, schema_name=schema)
+        except Exception as e:
+            return False, f"existence check error: {e}"
+        if not exists:
+            return False, f"{schema}.{table_name} does not exist in the lakehouse after run"
+
+        # Best-effort row count (endpoint may lag; don't fail solely on a count error).
+        try:
+            r = await execute_sql_query.func(sql=f"SELECT COUNT(*) AS n FROM {schema}.{table_name}")
+            if not r.get("error") and r.get("rows"):
+                n = r["rows"][0][0]
+                if isinstance(n, int) and n <= 0:
+                    return False, f"{schema}.{table_name} exists but is empty (0 rows)"
+                return True, f"{schema}.{table_name} exists with {n} rows"
+        except Exception:
+            pass
+        return True, f"{schema}.{table_name} exists (row count unavailable — endpoint may be syncing)"
 
     async def _run_step(self, result, context, agent, step_name: str, task: str) -> bool:
         """Run one agent step and record its outcome. Returns True on success."""
