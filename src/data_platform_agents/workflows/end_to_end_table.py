@@ -79,6 +79,12 @@ class EndToEndTableWorkflow(BaseWorkflow):
         table_name = kwargs["table_name"]
         layer = kwargs["layer"]
 
+        # Scope the orchestrator run to just this ticket's table by default, so
+        # one ticket builds one table (not the whole layer). An explicit
+        # run_files kwarg overrides. The Executor passes this to the notebook,
+        # which scopes resolve_yaml_paths to the named file.
+        run_files = kwargs.get("run_files") or [f"{table_name}.yaml"]
+
         context = AgentContext(
             workflow_id=result.workflow_id,
             ticket_id=ticket_id,
@@ -86,7 +92,7 @@ class EndToEndTableWorkflow(BaseWorkflow):
                 "repo_path": repo_path,
                 "table_name": table_name,
                 "layer": layer,
-                "run_files": kwargs.get("run_files", []),
+                "run_files": run_files,
             },
         )
 
