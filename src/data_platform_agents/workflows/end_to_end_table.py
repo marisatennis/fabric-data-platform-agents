@@ -214,7 +214,9 @@ class EndToEndTableWorkflow(BaseWorkflow):
             # our table was built. Confirm the target table exists and has rows
             # before we claim success. This catches false successes where the
             # notebook ran the existing layer but never picked up the new YAML.
-            built_ok, built_detail = await self._assert_table_built(table_name)
+            built_ok, built_detail = await self._assert_table_built(
+                table_name, schema=self._target_schema(context)
+            )
             step = self._add_step(result, "verify_table_built", "FabricClient")
             self._complete_step(
                 step,
@@ -333,6 +335,18 @@ class EndToEndTableWorkflow(BaseWorkflow):
         except Exception as e:
             self.log.warning("expr_lint_error", error=str(e))
             return []
+
+    def _target_schema(self, context: AgentContext) -> str:
+        """Derive the target schema (dimension/fact) from the generated YAML,
+        falling back to the table-name prefix (f_ -> fact, else dimension)."""
+        yaml_config = context.artifacts.get("yaml_config", "") or ""
+        for line in yaml_config.splitlines():
+            if line.strip().startswith("target_schema:"):
+                val = line.split(":", 1)[1].strip().strip("\"'")
+                if val:
+                    return val
+        table_name = context.artifacts.get("table_name", "") or ""
+        return "fact" if table_name.startswith("f_") else "dimension"
 
     async def _assert_table_built(self, table_name: str, schema: str = "dimension") -> tuple[bool, str]:
         """Confirm the target table exists in OneLake AND has rows.
