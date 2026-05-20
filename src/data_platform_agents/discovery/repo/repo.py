@@ -27,6 +27,15 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from ..guards import WriteMetadataPolicy
+from ..references import (
+    ReferenceManifestEntry,
+    detect_content_type,
+    read_sidecar,
+    readers,
+    sidecar_path,
+    write_sidecar,
+)
 from ..schemas import (
     DecisionRecord,
     QuestionnaireResponse,
@@ -42,6 +51,7 @@ CATALOG_RELPATH = Path("02-requirements") / "requirements-catalog.yaml"
 DECISIONS_DIR = Path("03-decisions") / "records"
 SIGNOFFS_DIR = Path("05-signoffs")
 QUESTIONNAIRE_DIR = Path("00-intake") / "responses"
+REFERENCES_DIR = Path("06-references")
 
 
 def _slugify(text: str) -> str:
@@ -55,13 +65,24 @@ class EngagementRepoError(ValueError):
 
 
 class EngagementRepo:
-    """Read/write the four engagement artifact types in a single repo."""
+    """Read/write the four engagement artifact types in a single repo.
 
-    def __init__(self, root: Path | str) -> None:
+    Pass ``write_policy=WriteMetadataPolicy()`` to require every write to
+    declare ``prompt_version``, ``model``, and ``input_hashes``. Sub-agents
+    in production should always wire this in; tests usually don't.
+    """
+
+    def __init__(
+        self,
+        root: Path | str,
+        *,
+        write_policy: WriteMetadataPolicy | None = None,
+    ) -> None:
         self.root = Path(root).resolve()
         if not self.root.exists():
             raise EngagementRepoError(f"Repo root does not exist: {self.root}")
         self.writelog = WriteLog(self.root)
+        self._write_policy = write_policy
 
     # ---- paths ----------------------------------------------------------
 
@@ -159,6 +180,99 @@ class EngagementRepo:
             packs.append(pack)
         return packs
 
+    # ---- reference documents (#55781) ----------------------------------
+
+    def references_dir(self) -> Path:
+        return self.root / REFERENCES_DIR
+
+    def list_references(self) -> list[ReferenceManifestEntry]:
+        """All reference docs with sidecar manifests, sorted by id.
+
+        Docs without a sidecar are ignored — the extractor sub-agent only
+        sees properly catalogued references, never raw drops.
+        """
+        directory = self.references_dir()
+        if not directory.exists():
+            return []
+        entries: list[ReferenceManifestEntry] = []
+        for sidecar in sorted(directory.glob("*.meta.yaml")):
+            # The doc file is the sidecar minus '.meta.yaml'
+            doc_path = sidecar.with_name(sidecar.name[: -len(".meta.yaml")])
+            if not doc_path.exists():
+                continue  # orphan sidecar; skip
+            entries.append(read_sidecar(doc_path))
+        return entries
+
+    def _find_reference_path(self, doc_id: str) -> Path:
+        directory = self.references_dir()
+        if directory.exists():
+            # Doc_id is the filename stem; match against any supported extension.
+            for sidecar in directory.glob(f"{doc_id}.*.meta.yaml"):
+                doc_path = sidecar.with_name(sidecar.name[: -len(".meta.yaml")])
+                if doc_path.exists():
+                    return doc_path
+        raise EngagementRepoError(f"Reference {doc_id!r} not found")
+
+    def read_reference(self, doc_id: str) -> str:
+        """Return the extracted text for ``doc_id``.
+
+        The agent gets plain text — the original binary lives on disk; this
+        method does not return it. PDFs come back with ``## Page N`` markers
+        so :class:`ReferenceCitation.section` can name pages.
+        """
+        doc_path = self._find_reference_path(doc_id)
+        entry = read_sidecar(doc_path)
+        return readers.read(doc_path, entry.content_type)
+
+    def add_reference(
+        self,
+        source_file: Path | str,
+        *,
+        title: str,
+        description: str,
+        added_by: str,
+        source: str | None = None,
+        classification: str | None = None,
+    ) -> ReferenceManifestEntry:
+        """Copy a file into 06-references/ and write its manifest sidecar.
+
+        ``doc_id`` is the filename stem (e.g. 'data-dictionary-v3.docx' →
+        'data-dictionary-v3'). Returns the manifest entry that was written.
+        """
+        import hashlib
+        import shutil
+
+        src = Path(source_file)
+        if not src.exists():
+            raise EngagementRepoError(f"Reference file not found: {src}")
+        content_type = detect_content_type(src)
+        doc_id = src.stem
+
+        directory = self.references_dir()
+        directory.mkdir(parents=True, exist_ok=True)
+        target = directory / src.name
+        if target.exists():
+            raise EngagementRepoError(
+                f"Reference {target.name} already exists. "
+                f"Use a different filename or remove the existing entry first."
+            )
+        shutil.copy2(src, target)
+        digest = hashlib.sha256(target.read_bytes()).hexdigest()
+
+        entry = ReferenceManifestEntry(
+            id=doc_id,
+            title=title,
+            description=description,
+            content_type=content_type,
+            classification=classification,
+            hash_sha256=digest,
+            added_at=now_utc(),
+            added_by=added_by,
+            source=source,
+        )
+        write_sidecar(target, entry)
+        return entry
+
     # ---- writes (routed through the write log) --------------------------
 
     def write_catalog(
@@ -171,6 +285,10 @@ class EngagementRepo:
         input_hashes: list[str] | None = None,
         note: str | None = None,
     ) -> Path:
+        self._check_policy(
+            writer=writer, prompt_version=prompt_version,
+            model=model, input_hashes=input_hashes,
+        )
         path = self.catalog_path()
         path.parent.mkdir(parents=True, exist_ok=True)
         _serde_catalog.dump_file(path, catalog)
@@ -190,6 +308,10 @@ class EngagementRepo:
         input_hashes: list[str] | None = None,
         note: str | None = None,
     ) -> Path:
+        self._check_policy(
+            writer=writer, prompt_version=prompt_version,
+            model=model, input_hashes=input_hashes,
+        )
         path = self.decision_path(decision.id, title=decision.title)
         path.parent.mkdir(parents=True, exist_ok=True)
         _serde_decision.dump_file(path, decision, body)
@@ -209,6 +331,10 @@ class EngagementRepo:
         input_hashes: list[str] | None = None,
         note: str | None = None,
     ) -> Path:
+        self._check_policy(
+            writer=writer, prompt_version=prompt_version,
+            model=model, input_hashes=input_hashes,
+        )
         path = self.signoff_path(pack.signoff_id)
         path.parent.mkdir(parents=True, exist_ok=True)
         _serde_signoff.dump_file(path, pack, body)
@@ -229,6 +355,10 @@ class EngagementRepo:
         input_hashes: list[str] | None = None,
         note: str | None = None,
     ) -> Path:
+        self._check_policy(
+            writer=writer, prompt_version=prompt_version,
+            model=model, input_hashes=input_hashes,
+        )
         path = self.questionnaire_path(name)
         path.parent.mkdir(parents=True, exist_ok=True)
         _serde_questionnaire.dump_file(path, response, body)
@@ -238,6 +368,27 @@ class EngagementRepo:
         return path
 
     # ---- internal -------------------------------------------------------
+
+    def _check_policy(
+        self,
+        *,
+        writer: str,
+        prompt_version: str | None,
+        model: str | None,
+        input_hashes: list[str] | None,
+    ) -> None:
+        """Run the WriteMetadataPolicy (if configured) before touching disk.
+
+        Raises GuardViolation if metadata is missing; the file is not written
+        and the log is not updated.
+        """
+        if self._write_policy is not None:
+            self._write_policy.check(
+                writer=writer,
+                prompt_version=prompt_version,
+                model=model,
+                input_hashes=input_hashes,
+            )
 
     def _log_write(
         self,

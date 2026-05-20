@@ -226,6 +226,89 @@ def create_parser() -> argparse.ArgumentParser:
         help="Resolve inputs and exit without invoking the workflow",
     )
 
+    # Discovery agent — pre-build engagement intake (#55674 epic).
+    # Subcommands live under `dp-agents discovery <subcommand>`.
+    discovery_parser = subparsers.add_parser(
+        "discovery",
+        help="Discovery agent: pre-build engagement intake",
+    )
+    discovery_sub = discovery_parser.add_subparsers(
+        dest="discovery_command", help="Discovery subcommands"
+    )
+
+    init_parser = discovery_sub.add_parser(
+        "init",
+        help="Scaffold a new engagement repo from the templates",
+    )
+    init_parser.add_argument(
+        "--client", required=True, help="Client name (e.g. 'Acme Corp')"
+    )
+    init_parser.add_argument(
+        "--project", required=True, help="Project name within the client"
+    )
+    init_parser.add_argument(
+        "--target-dir",
+        required=True,
+        help="Where to scaffold the engagement (must be empty / not exist)",
+    )
+    init_parser.add_argument(
+        "--start-date",
+        help="Engagement start date YYYY-MM-DD (default: today)",
+    )
+    init_parser.add_argument(
+        "--ado-org",
+        help="(optional) ADO org for the printed push command",
+    )
+    init_parser.add_argument(
+        "--ado-project",
+        help="(optional) ADO project for the printed push command",
+    )
+    init_parser.add_argument(
+        "--ado-repo",
+        help="(optional) ADO repo name; defaults to '<client>-<project>' slugified",
+    )
+    init_parser.add_argument(
+        "--no-git",
+        action="store_true",
+        help="Skip git init + first commit (for use in test harnesses)",
+    )
+
+    # dp-agents discovery add-reference (#55781)
+    ref_parser = discovery_sub.add_parser(
+        "add-reference",
+        help="Add a reference doc (data dictionary, ERD, etc.) to an engagement",
+    )
+    ref_parser.add_argument(
+        "--engagement",
+        required=True,
+        help="Engagement repo root (the directory scaffolded by `discovery init`)",
+    )
+    ref_parser.add_argument(
+        "--file", required=True, help="Path to the reference doc to add"
+    )
+    ref_parser.add_argument(
+        "--title", required=True, help="Short human-readable title"
+    )
+    ref_parser.add_argument(
+        "--description",
+        required=True,
+        help="1-2 sentences describing what's in the doc (the extractor reads this)",
+    )
+    ref_parser.add_argument(
+        "--added-by",
+        default="dp-agents (CLI)",
+        help="Who added it (consultant name + org)",
+    )
+    ref_parser.add_argument(
+        "--source",
+        help="Where the doc came from (e.g. 'Lisa via email 2026-05-22')",
+    )
+    ref_parser.add_argument(
+        "--classification",
+        choices=["public", "internal", "confidential", "restricted"],
+        help="Data classification (default: none)",
+    )
+
     return parser
 
 
@@ -489,12 +572,107 @@ async def run_interactive(args: argparse.Namespace, runtime: AgentRuntime) -> in
             print("Type 'help' for available commands.")
 
 
+def run_discovery_init(args: argparse.Namespace) -> int:
+    """Scaffold a new engagement repo. Pure file ops — no agent runtime needed."""
+    from datetime import date as _date
+
+    from .discovery.scaffolder import (
+        ScaffolderError,
+        push_command,
+        scaffold_engagement,
+    )
+
+    start_date: _date | None = None
+    if args.start_date:
+        try:
+            start_date = _date.fromisoformat(args.start_date)
+        except ValueError:
+            print(f"Error: --start-date must be YYYY-MM-DD, got {args.start_date!r}")
+            return 1
+
+    try:
+        target = scaffold_engagement(
+            target_dir=args.target_dir,
+            client=args.client,
+            project=args.project,
+            start_date=start_date,
+            git_init=not args.no_git,
+        )
+    except ScaffolderError as e:
+        print(f"Error: {e}")
+        return 1
+
+    print(f"\nEngagement scaffolded at: {target}")
+    print(f"  client : {args.client}")
+    print(f"  project: {args.project}")
+    print(f"  phase  : use_case")
+    print(f"  catalog: {target}/02-requirements/requirements-catalog.yaml")
+
+    if args.ado_org and args.ado_project:
+        repo_name = args.ado_repo or f"{args.client}-{args.project}".lower().replace(
+            " ", "-"
+        )
+        cmd = push_command(target, args.ado_org, args.ado_project, repo_name)
+        print(f"\nTo push to ADO (after `az login`):")
+        print(f"  {cmd}")
+    else:
+        print(
+            "\nNo --ado-org/--ado-project given; add a remote + push when ready."
+        )
+
+    return 0
+
+
+def run_discovery_add_reference(args: argparse.Namespace) -> int:
+    """Copy a reference doc into the engagement and write its sidecar."""
+    from pathlib import Path as _Path
+
+    from .discovery.repo import EngagementRepo, EngagementRepoError
+
+    try:
+        repo = EngagementRepo(args.engagement)
+        entry = repo.add_reference(
+            _Path(args.file),
+            title=args.title,
+            description=args.description,
+            added_by=args.added_by,
+            source=args.source,
+            classification=args.classification,
+        )
+    except (EngagementRepoError, ValueError) as e:
+        print(f"Error: {e}")
+        return 1
+
+    print(f"\nReference added: {entry.id}")
+    print(f"  title         : {entry.title}")
+    print(f"  content_type  : {entry.content_type}")
+    print(f"  classification: {entry.classification or '(none)'}")
+    print(f"  hash_sha256   : {entry.hash_sha256[:12]}…")
+    print(f"  source        : {entry.source or '(unspecified)'}")
+    print(f"\nThe extractor sub-agent will now see this doc in list_references().")
+    return 0
+
+
 def main() -> int:
     """Main entry point."""
     parser = create_parser()
     args = parser.parse_args()
 
     if not args.command:
+        parser.print_help()
+        return 1
+
+    # Discovery commands don't need the agent runtime — they're file ops.
+    # Dispatch them before runtime initialisation so the scaffolder works
+    # without ANTHROPIC_API_KEY etc. being set.
+    if args.command == "discovery":
+        if not getattr(args, "discovery_command", None):
+            parser.parse_args([args.command, "--help"])  # show subcommand help
+            return 1
+        if args.discovery_command == "init":
+            return run_discovery_init(args)
+        if args.discovery_command == "add-reference":
+            return run_discovery_add_reference(args)
         parser.print_help()
         return 1
 
