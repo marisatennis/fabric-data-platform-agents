@@ -208,6 +208,15 @@ When executing actions, report:
         """
         self.log.info("executing_ado", task=task[:100])
 
+        # The open_pr step is deterministic — committing a file and opening a PR
+        # is too important to leave to LLM tool-call orchestration. Route it to
+        # a dedicated method that drives the ADOClient git APIs directly.
+        tl = task.lower()
+        if ("open pr" in tl or "open_pr" in tl or "open a pr" in tl
+                or ("commit" in tl and "pull request" in tl)
+                or ("commit yaml" in tl)):
+            return await self._open_pr_deterministic(context)
+
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": self.system_prompt},
             {"role": "user", "content": self._build_ado_prompt(task, context)},
@@ -265,6 +274,139 @@ When executing actions, report:
             artifacts={"actions": actions_taken},
             tokens_used=response.get("usage", {}).get("total_tokens", 0),
         )
+
+    async def _open_pr_deterministic(self, context: AgentContext) -> AgentResult:
+        """Commit the generated YAML to a feature branch and open a PR.
+
+        Deterministic — drives the ADOClient git APIs directly rather than
+        relying on LLM tool orchestration. Targets the data-platform repo
+        (AGENT_TARGET_REPO env, default 'fabric-data-platform-demos').
+
+        Reads from context.artifacts:
+          - yaml_config   : the generated YAML (required)
+          - table_name    : e.g. 'd_contact' (required)
+          - layer         : 'silver' | 'gold' (required)
+          - subdir        : repo subdir holding the platform tree
+                            (default 'asset-management')
+        """
+        import os
+
+        from ..tools.ado_tools import _get_client
+
+        yaml_config = context.artifacts.get("yaml_config")
+        table_name = context.artifacts.get("table_name")
+        layer = context.artifacts.get("layer")
+        ticket_id = context.ticket_id
+
+        if not yaml_config or not table_name or not layer:
+            return AgentResult(
+                agent_name=self.name,
+                status=AgentStatus.FAILED,
+                error="open_pr needs yaml_config, table_name, and layer in context",
+            )
+
+        # Derive the schema (dimension/fact) from the YAML, else from the prefix.
+        schema = "dimension"
+        for line in yaml_config.splitlines():
+            if line.strip().startswith("target_schema:"):
+                schema = line.split(":", 1)[1].strip().strip("\"'") or schema
+                break
+        else:
+            if table_name.startswith("f_"):
+                schema = "fact"
+
+        repo_name = os.environ.get("AGENT_TARGET_REPO", "fabric-data-platform-demos")
+        subdir = context.artifacts.get("subdir") or os.environ.get(
+            "AGENT_TARGET_SUBDIR", "asset-management"
+        )
+        repo_path = f"{subdir}/datalake/inputs/{layer}/{schema}/{table_name}.yaml"
+        branch = f"agents/{table_name}-{ticket_id or 'manual'}"
+
+        # Run YAML-derived DQ tests against the built table and capture the
+        # markdown so the PR carries real evidence (#55664). Best-effort —
+        # a test-harness error must not block opening the PR.
+        test_md = ""
+        tests_passed: bool | None = None
+        try:
+            from ..tools.fabric_tools import execute_sql_query
+            from ..tools.yaml_tests import compile_checks, format_markdown, run_checks, wait_for_table
+
+            checks = compile_checks(yaml_config, schema, table_name)
+            if checks:
+                # The SQL endpoint syncs new tables on a delay; wait until the
+                # table is queryable so the DQ results reflect data, not lag.
+                await wait_for_table(execute_sql_query, f"{schema}.{table_name}", timeout_s=300)
+                results, tests_passed = await run_checks(checks, execute_sql_query)
+                test_md = format_markdown(results, f"{schema}.{table_name}")
+        except Exception as e:
+            self.log.warning("pr_tests_error", error=str(e))
+
+        try:
+            client = _get_client()
+            repo_id = client.get_repository_id(repo_name)
+
+            # Create the feature branch (ignore "already exists" on re-runs).
+            try:
+                client.create_branch(repo_id, branch, from_branch="main")
+            except Exception as e:
+                if "already exists" not in str(e).lower():
+                    self.log.warning("branch_create_warning", error=str(e))
+
+            commit_sha = client.commit_files(
+                repo_id=repo_id,
+                branch=branch,
+                files={repo_path: yaml_config.encode("utf-8")},
+                message=f"Add {layer} config for {table_name} (agent, ticket {ticket_id})",
+            )
+
+            test_banner = ""
+            if tests_passed is True:
+                test_banner = "\n\n**✅ All agent DQ tests passed.**\n"
+            elif tests_passed is False:
+                test_banner = "\n\n**❌ Some agent DQ tests failed — review before merge.**\n"
+
+            description = (
+                f"Auto-generated by the data-platform agent for ticket "
+                f"#{ticket_id}.\n\n- Table: `{schema}.{table_name}`\n"
+                f"- Layer: {layer}\n- Config: `{repo_path}`\n"
+                f"{test_banner}\n{test_md}"
+            )
+
+            pr_id = client.open_pull_request(
+                repo_id=repo_id,
+                source_branch=branch,
+                target_branch="main",
+                title=f"[agent] Add {table_name} ({layer})",
+                description=description,
+                work_item_ids=[int(ticket_id)] if ticket_id and str(ticket_id).isdigit() else None,
+            )
+
+            org = os.environ.get("AZURE_DEVOPS_ORG_URL", "").rstrip("/")
+            project = os.environ.get("AZURE_DEVOPS_PROJECT", "")
+            pr_url = f"{org}/{project}/_git/{repo_name}/pullrequest/{pr_id}" if org else str(pr_id)
+
+            out = {
+                "pr_id": pr_id,
+                "pr_url": pr_url,
+                "repo": repo_name,
+                "branch": branch,
+                "path": repo_path,
+                "commit": commit_sha,
+            }
+            self.log.info("open_pr_complete", **out)
+            return AgentResult(
+                agent_name=self.name,
+                status=AgentStatus.COMPLETED,
+                output=out,
+                artifacts={"pull_request": out},
+            )
+        except Exception as e:
+            self.log.error("open_pr_failed", error=str(e), exc_info=True)
+            return AgentResult(
+                agent_name=self.name,
+                status=AgentStatus.FAILED,
+                error=f"open_pr failed: {e}",
+            )
 
     def _build_ado_prompt(self, task: str, context: AgentContext) -> str:
         """Build the ADO prompt."""

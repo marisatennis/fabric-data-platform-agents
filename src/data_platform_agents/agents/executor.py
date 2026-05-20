@@ -11,7 +11,7 @@ This agent is deterministic -- it does not call the LLM.
 from __future__ import annotations
 
 import uuid
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ..core.base_agent import AgentContext, AgentResult, AgentStatus, BaseAgent
 
@@ -66,10 +66,14 @@ class Executor(BaseAgent):
 
         client = FabricClient()
         ws_id = pool[f"{layer}_ws_id"]
+        table_name = context.artifacts.get("table_name")
 
-        # Locate the orchestrator notebook by name
+        # Build ONE table by calling the per-table template directly (the same
+        # notebook the orchestrator invokes per table, with a FILE_PATH param).
+        # This avoids a whole-layer orchestrator run — a sibling table's failure
+        # can't fail this build, and there's no run_files string-scoping issue.
         items = await client.list_items(workspace_id=ws_id, item_type="Notebook")
-        notebook_name = f"{layer}-orchestrator"
+        notebook_name = f"{layer}-template"
         notebook = next((it for it in items if it.name == notebook_name), None)
         if notebook is None:
             return AgentResult(
@@ -78,15 +82,28 @@ class Executor(BaseAgent):
                 error=f"Notebook '{notebook_name}' not found in workspace {ws_id}",
             )
 
+        # Derive the schema (dimension/fact) for the FILE_PATH from the YAML.
+        yaml_config = context.artifacts.get("yaml_config", "") or ""
+        schema = "dimension"
+        for line in yaml_config.splitlines():
+            if line.strip().startswith("target_schema:"):
+                schema = line.split(":", 1)[1].strip().strip("\"'") or schema
+                break
+        else:
+            if (table_name or "").startswith("f_"):
+                schema = "fact"
+
+        file_path = f"/lakehouse/default/Files/inputs/{layer}/{schema}/{table_name}.yaml"
+
         load_id = str(uuid.uuid4())
-        parameters = {
-            "ORCHESTRATION_ID": load_id,
-            "run_schedule": context.artifacts.get("run_schedule", "all"),
-            "run_files": context.artifacts.get("run_files", []),
-            "full_load": context.artifacts.get("full_load", False),
-            "debug": False,
+        parameters: dict[str, Any] = {
+            "FILE_PATH": file_path,
+            "FULL_LOAD": bool(context.artifacts.get("full_load", True)),
+            "DEBUG": False,
+            "RUN_ID": load_id,
         }
         timeout = int(context.artifacts.get("timeout_seconds", 1800))
+        self.log.info("running_template", notebook=notebook_name, file_path=file_path)
 
         result = await client.execute_notebook(
             notebook_id=notebook.id,
@@ -109,5 +126,7 @@ class Executor(BaseAgent):
             status=AgentStatus.COMPLETED if success else AgentStatus.FAILED,
             output=out,
             error=None if success else result.error_message,
-            artifacts={f"{layer}_run": out},
+            # Surface load_id / run_id at the top level too — the Observer reads
+            # context.artifacts['load_id'] directly, not the nested {layer}_run.
+            artifacts={f"{layer}_run": out, "load_id": load_id, "run_id": result.run_id},
         )

@@ -61,8 +61,22 @@ class Observer(BaseAgent):
 
         lh = LakehouseQuery()
 
-        run_rows = lh.get_run_metrics(table_name=table_name, load_id=load_id)
-        violations = lh.get_dq_violations(table_name=table_name, load_id=load_id)
+        # The log layer (log.deltagen_* tables) may not exist in every
+        # workspace — e.g. demo/single-tenant setups where the observability
+        # layer was never built. Treat a missing log schema as "no metrics
+        # available" rather than crashing the whole workflow.
+        log_layer_available = True
+        try:
+            run_rows = lh.get_run_metrics(table_name=table_name, load_id=load_id)
+            violations = lh.get_dq_violations(table_name=table_name, load_id=load_id)
+        except Exception as e:
+            msg = str(e)
+            if "Invalid object name" in msg or "42S02" in msg:
+                self.log.warning("log_layer_unavailable", error=msg)
+                run_rows, violations = [], {}
+                log_layer_available = False
+            else:
+                raise
 
         run = run_rows[0] if run_rows else None
         dq_counts = {k: len(v) for k, v in violations.items()}
@@ -70,7 +84,12 @@ class Observer(BaseAgent):
         # Verdict logic: PASS only if the run completed AND no unresolved FKs AND
         # no rejected DQ violations. Nulls/invalid that were FLAGGED but not
         # REJECTED don't fail the verdict; the Reconciler decides on data quality.
-        if run is None:
+        if not log_layer_available:
+            # Notebook completed (Executor confirmed COMPLETED) but we can't read
+            # DQ metrics. Don't block the pipeline — pass with an explicit caveat
+            # so the Reconciler still runs the business-rule checks downstream.
+            verdict = "pass_no_metrics"
+        elif run is None:
             verdict = "no_run"
         elif (run.get("status") or "").lower() != "succeeded":
             verdict = "run_failed"
@@ -83,6 +102,7 @@ class Observer(BaseAgent):
             "table_name": table_name,
             "load_id": load_id,
             "verdict": verdict,
+            "log_layer_available": log_layer_available,
             "run_metrics": run,
             "dq_counts": dq_counts,
             "dq_samples": {

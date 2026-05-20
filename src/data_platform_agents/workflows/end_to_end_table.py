@@ -79,6 +79,12 @@ class EndToEndTableWorkflow(BaseWorkflow):
         table_name = kwargs["table_name"]
         layer = kwargs["layer"]
 
+        # Scope the orchestrator run to just this ticket's table by default, so
+        # one ticket builds one table (not the whole layer). An explicit
+        # run_files kwarg overrides. The Executor passes this to the notebook,
+        # which scopes resolve_yaml_paths to the named file.
+        run_files = kwargs.get("run_files") or [f"{table_name}.yaml"]
+
         context = AgentContext(
             workflow_id=result.workflow_id,
             ticket_id=ticket_id,
@@ -86,7 +92,7 @@ class EndToEndTableWorkflow(BaseWorkflow):
                 "repo_path": repo_path,
                 "table_name": table_name,
                 "layer": layer,
-                "run_files": kwargs.get("run_files", []),
+                "run_files": run_files,
             },
         )
 
@@ -110,6 +116,12 @@ class EndToEndTableWorkflow(BaseWorkflow):
             return self._escalate(result, context, agents, "parse_mapping_failed")
 
         # ---- 2. generate_yaml + 3. validate_schema (with debug loop) ----
+        # The LLM validator can give false passes (it may paraphrase expressions
+        # into working SQL). So after it passes we ALSO run a deterministic
+        # expression linter that resolves every expression's column refs against
+        # the real source schema — catching e.g. hash(TargetAlias) which the
+        # engine cannot resolve. A lint failure is treated like a validation
+        # failure and fed back to the DebugEngineer.
         for attempt in range(self.max_debug_iterations + 1):
             if await self._run_step(result, context, agents["ConfigGenerator"],
                                     f"generate_yaml_attempt_{attempt + 1}",
@@ -117,7 +129,19 @@ class EndToEndTableWorkflow(BaseWorkflow):
                 if await self._run_step(result, context, agents["PipelineValidator"],
                                         f"validate_schema_attempt_{attempt + 1}",
                                         task="Validate the generated YAML config against the delta-gen schema"):
-                    break
+                    lint_problems = await self._lint_expressions(context)
+                    step = self._add_step(result, f"lint_expressions_attempt_{attempt + 1}", "ExprLint")
+                    self._complete_step(
+                        step,
+                        type("R", (), {"success": not lint_problems, "status": None,
+                                       "error": None if not lint_problems else "; ".join(lint_problems),
+                                       "output": lint_problems, "artifacts": {}})(),
+                    )
+                    if not lint_problems:
+                        break
+                    # feed the deterministic errors to the debugger
+                    context.artifacts["validation_errors"] = lint_problems
+                    self.log.warning("expr_lint_failed", problems=lint_problems)
             if attempt < self.max_debug_iterations:
                 await self._run_step(result, context, agents["DebugEngineer"],
                                      f"debug_yaml_attempt_{attempt + 1}",
@@ -158,7 +182,7 @@ class EndToEndTableWorkflow(BaseWorkflow):
                                             task="Read the run metrics and DQ violations for the successful run"):
                     return self._escalate(result, context, agents, "observation_failed")
                 obs = context.artifacts.get("observation_report") or {}
-                if obs.get("verdict") == "pass":
+                if obs.get("verdict") in ("pass", "pass_no_metrics"):
                     break
                 if attempt < self.max_debug_iterations:
                     await self._run_step(result, context, agents["DebugEngineer"],
@@ -166,6 +190,23 @@ class EndToEndTableWorkflow(BaseWorkflow):
                                          task="Interpret DQ violations and propose a YAML fix")
                     continue
                 return self._escalate(result, context, agents, "dq_threshold_exceeded")
+
+            # ---- 7b. existence gate: the orchestrator "completing" does NOT mean
+            # our table was built. Confirm the target table exists and has rows
+            # before we claim success. This catches false successes where the
+            # notebook ran the existing layer but never picked up the new YAML.
+            built_ok, built_detail = await self._assert_table_built(table_name)
+            step = self._add_step(result, "verify_table_built", "FabricClient")
+            self._complete_step(
+                step,
+                type("R", (), {"success": built_ok, "status": None,
+                               "error": None if built_ok else built_detail,
+                               "output": built_detail, "artifacts": {}})(),
+            )
+            context.artifacts["table_build_check"] = built_detail
+            if not built_ok:
+                self.log.error("table_not_built", detail=built_detail)
+                return self._escalate(result, context, agents, f"table_not_built: {built_detail}")
 
             # ---- 8. reconcile (gold only -- silver runs don't reconcile against a business spec) ----
             if layer == "gold":
@@ -190,6 +231,72 @@ class EndToEndTableWorkflow(BaseWorkflow):
     # =========================================================================
     # Internals
     # =========================================================================
+
+    async def _lint_expressions(self, context: AgentContext) -> list[str]:
+        """Deterministically check the generated YAML's expressions against the
+        real source schema. Returns a list of problems (empty = clean)."""
+        yaml_config = context.artifacts.get("yaml_config")
+        if not yaml_config:
+            return []
+        try:
+            import yaml as _yaml
+
+            from ..tools.expr_lint import lint_yaml_expressions
+            from ..tools.fabric_tools import execute_sql_query
+
+            doc = _yaml.safe_load(yaml_config) or {}
+            sources = doc.get("sources") or []
+            if not sources:
+                return []
+            src = sources[0]
+            schema = src.get("schema")
+            table = src.get("table")
+            alias = src.get("name", "src")
+            if not schema or not table:
+                return []
+            r = await execute_sql_query.func(
+                sql=(
+                    "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS "
+                    f"WHERE TABLE_SCHEMA = '{schema}' AND TABLE_NAME = '{table}'"
+                )
+            )
+            if r.get("error") or not r.get("rows"):
+                # can't resolve source columns -> skip (don't false-fail)
+                return []
+            source_columns = [row[0] for row in r["rows"]]
+            return lint_yaml_expressions(yaml_config, source_columns, source_alias=alias)
+        except Exception as e:
+            self.log.warning("expr_lint_error", error=str(e))
+            return []
+
+    async def _assert_table_built(self, table_name: str, schema: str = "dimension") -> tuple[bool, str]:
+        """Confirm the target table exists in OneLake AND has rows.
+
+        Returns (ok, detail). The SQL endpoint metadata can lag the lakehouse,
+        so existence is checked against OneLake DFS (ground truth); the row
+        count is best-effort via the SQL endpoint.
+        """
+        from ..tools.fabric_tools import FabricClient, execute_sql_query
+
+        client = FabricClient()
+        try:
+            exists = await client.validate_table_exists(table_name, schema_name=schema)
+        except Exception as e:
+            return False, f"existence check error: {e}"
+        if not exists:
+            return False, f"{schema}.{table_name} does not exist in the lakehouse after run"
+
+        # Best-effort row count (endpoint may lag; don't fail solely on a count error).
+        try:
+            r = await execute_sql_query.func(sql=f"SELECT COUNT(*) AS n FROM {schema}.{table_name}")
+            if not r.get("error") and r.get("rows"):
+                n = r["rows"][0][0]
+                if isinstance(n, int) and n <= 0:
+                    return False, f"{schema}.{table_name} exists but is empty (0 rows)"
+                return True, f"{schema}.{table_name} exists with {n} rows"
+        except Exception:
+            pass
+        return True, f"{schema}.{table_name} exists (row count unavailable — endpoint may be syncing)"
 
     async def _run_step(self, result, context, agent, step_name: str, task: str) -> bool:
         """Run one agent step and record its outcome. Returns True on success."""

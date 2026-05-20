@@ -204,7 +204,7 @@ class FabricClient:
         # Poll for completion
         start_time = time.time()
         while True:
-            result = await self._get_notebook_run_status(run_id)
+            result = await self._get_notebook_run_status(run_id, notebook_id=notebook_id)
 
             if result.status in (
                 NotebookRunStatus.COMPLETED,
@@ -284,17 +284,31 @@ class FabricClient:
             data = response.json()
             return data.get("id", "unknown")
 
-    async def _get_notebook_run_status(self, run_id: str) -> NotebookRunResult:
+    async def _get_notebook_run_status(
+        self, run_id: str, notebook_id: str | None = None
+    ) -> NotebookRunResult:
         """Get the status of a notebook run.
 
         Args:
             run_id: Run ID from execute_notebook
+            notebook_id: The notebook item ID. Required — the Fabric job
+                instance endpoint is scoped to the item:
+                /workspaces/{ws}/items/{itemId}/jobs/instances/{runId}.
+                Without it the URL 404s and the run never appears to complete.
 
         Returns:
             NotebookRunResult with current status
         """
-        # Use the Job Scheduler API to get run status
-        url = f"{FABRIC_API_BASE}/workspaces/{self.workspace_id}/items/jobs/instances/{run_id}"
+        # Job instance status is scoped to the notebook item. Omitting the
+        # itemId yields a 404 which the poller would misread as NOT_STARTED,
+        # causing it to spin until timeout even though the run had finished.
+        if notebook_id:
+            url = (
+                f"{FABRIC_API_BASE}/workspaces/{self.workspace_id}"
+                f"/items/{notebook_id}/jobs/instances/{run_id}"
+            )
+        else:
+            url = f"{FABRIC_API_BASE}/workspaces/{self.workspace_id}/items/jobs/instances/{run_id}"
 
         async with httpx.AsyncClient() as client:
             response = await client.get(url, headers=self._get_headers())
@@ -462,6 +476,13 @@ class FabricClient:
             return {"error": "FABRIC_SQL_ENDPOINT_SERVER not configured"}
         if not database:
             return {"error": "FABRIC_SQL_ENDPOINT_DATABASE not configured (lakehouse name)"}
+
+        # LLM tool callers sometimes pass max_rows as a string ("1000"); coerce
+        # so the `i >= max_rows` comparison in the fetch loop doesn't TypeError.
+        try:
+            max_rows = int(max_rows)
+        except (TypeError, ValueError):
+            max_rows = 1000
 
         self.log.info("executing_sql_query", sql_length=len(sql), database=database)
 

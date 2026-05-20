@@ -61,8 +61,45 @@ class FabricUploader(BaseAgent):
 
         client = FabricClient()
 
-        yaml_uploads = context.artifacts.get("yaml_uploads", [])
+        yaml_uploads = list(context.artifacts.get("yaml_uploads", []))
         item_uploads = context.artifacts.get("item_uploads", [])
+
+        # If the workflow didn't pre-build yaml_uploads but a YAML was generated
+        # in-memory (yaml_config), materialise it to a temp file and queue the
+        # upload to inputs/{layer}/{schema}/{table}.yaml. Without this the
+        # uploader was a silent no-op and the orchestrator never saw the new
+        # config, so the table was never built (false success).
+        if not yaml_uploads and context.artifacts.get("yaml_config"):
+            import tempfile
+
+            yaml_config = context.artifacts["yaml_config"]
+            table_name = context.artifacts.get("table_name")
+            layer = context.artifacts.get("layer")
+            if not table_name or not layer:
+                return AgentResult(
+                    agent_name=self.name,
+                    status=AgentStatus.FAILED,
+                    error="yaml_config present but table_name/layer missing for upload",
+                )
+            schema = "dimension"
+            for line in yaml_config.splitlines():
+                if line.strip().startswith("target_schema:"):
+                    schema = line.split(":", 1)[1].strip().strip("\"'") or schema
+                    break
+            else:
+                if table_name.startswith("f_"):
+                    schema = "fact"
+
+            tmp = Path(tempfile.gettempdir()) / f"{table_name}.yaml"
+            tmp.write_text(yaml_config)
+            yaml_uploads = [
+                {
+                    "local_path": str(tmp),
+                    "layer": layer,
+                    "remote_path": f"inputs/{layer}/{schema}/{table_name}.yaml",
+                }
+            ]
+            self.log.info("yaml_upload_synthesised", remote_path=yaml_uploads[0]["remote_path"])
 
         # YAMLs go into the lakehouse Files/ area of the targeted layer
         for spec in yaml_uploads:

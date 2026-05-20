@@ -39,7 +39,7 @@ from azure.devops.v7_1.work_item_tracking.models import (
     Wiql,
     WorkItem,
 )
-from msrest.authentication import BasicAuthentication
+from msrest.authentication import BasicAuthentication, BasicTokenAuthentication
 
 from ..core.tools import Tool, ToolParameter, tool
 
@@ -147,10 +147,12 @@ class ADOClient:
         self.project = project or os.environ.get("AZURE_DEVOPS_PROJECT")
         self.pat = pat or os.environ.get("AZURE_DEVOPS_PAT")
 
-        if not all([self.organization_url, self.project, self.pat]):
+        # PAT is optional now: if it's absent we fall back to an AAD token via
+        # DefaultAzureCredential (#55790). Only org_url + project are mandatory.
+        if not all([self.organization_url, self.project]):
             raise ValueError(
-                "ADO configuration incomplete. Set AZURE_DEVOPS_ORG_URL, "
-                "AZURE_DEVOPS_PROJECT, and AZURE_DEVOPS_PAT environment variables."
+                "ADO configuration incomplete. Set AZURE_DEVOPS_ORG_URL and "
+                "AZURE_DEVOPS_PROJECT (AZURE_DEVOPS_PAT optional — AAD used if absent)."
             )
 
         self.log = logger.bind(component="ado_client", project=self.project)
@@ -161,11 +163,22 @@ class ADOClient:
     def connection(self) -> Connection:
         """Get or create ADO connection."""
         if self._connection is None:
-            credentials = BasicAuthentication("", self.pat)
+            if self.pat:
+                credentials = BasicAuthentication("", self.pat)
+                self.log.info("connecting_to_ado", auth="pat")
+            else:
+                # AAD fallback (#55790): mint a token for the ADO resource and
+                # use Bearer auth. Resource GUID is the Azure DevOps app ID.
+                from azure.identity import DefaultAzureCredential
+
+                token = DefaultAzureCredential().get_token(
+                    "499b84ac-1321-427f-aa17-267ca6975798/.default"
+                ).token
+                credentials = BasicTokenAuthentication({"access_token": token})
+                self.log.info("connecting_to_ado", auth="aad")
             self._connection = Connection(
                 base_url=self.organization_url, creds=credentials
             )
-            self.log.info("connected_to_ado")
         return self._connection
 
     @property
@@ -394,10 +407,22 @@ class ADOClient:
         """
         self.log.info("adding_comment", work_item_id=work_item_id)
 
-        # Comments are added via the discussion field or the Comments API
-        # Using the add_comment method from the client
+        # ADO comments render as HTML — markdown (## headers, - bullets,
+        # - [x] checkboxes, ```code```) shows up as raw text. Agents author
+        # comments in markdown, so convert to HTML here. If the text already
+        # looks like HTML (has tags) we leave it alone.
+        text = comment
+        if "<" not in comment or ">" not in comment:
+            try:
+                import mistune
+
+                text = mistune.html(comment)
+            except Exception:
+                # Fallback: at least preserve line breaks.
+                text = comment.replace("\n", "<br>")
+
         result = self.wit_client.add_comment(
-            request={"text": comment},
+            request={"text": text},
             project=self.project,
             work_item_id=work_item_id,
         )
