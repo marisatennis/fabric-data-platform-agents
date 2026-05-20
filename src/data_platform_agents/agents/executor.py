@@ -11,7 +11,7 @@ This agent is deterministic -- it does not call the LLM.
 from __future__ import annotations
 
 import uuid
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ..core.base_agent import AgentContext, AgentResult, AgentStatus, BaseAgent
 
@@ -79,13 +79,22 @@ class Executor(BaseAgent):
             )
 
         load_id = str(uuid.uuid4())
-        parameters = {
+        parameters: dict[str, Any] = {
             "ORCHESTRATION_ID": load_id,
             "run_schedule": context.artifacts.get("run_schedule", "all"),
-            "run_files": context.artifacts.get("run_files", []),
             "full_load": context.artifacts.get("full_load", False),
             "debug": False,
         }
+        # run_files MUST NOT be passed as an empty list: Fabric stringifies it to
+        # "[]", which the orchestrator parses as list("[]") == ['[', ']'] and then
+        # scopes the run to nothing (zero tables built, clean exit = false success).
+        # Only pass run_files when scoping to specific files; otherwise omit it so
+        # the notebook keeps its `run_files = []` default (= run the whole layer).
+        run_files = context.artifacts.get("run_files") or []
+        if run_files:
+            import json as _json
+
+            parameters["run_files"] = _json.dumps(run_files)  # notebook must json.loads
         timeout = int(context.artifacts.get("timeout_seconds", 1800))
 
         result = await client.execute_notebook(
