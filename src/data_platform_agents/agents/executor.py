@@ -109,5 +109,7 @@ class Executor(BaseAgent):
             status=AgentStatus.COMPLETED if success else AgentStatus.FAILED,
             output=out,
             error=None if success else result.error_message,
-            artifacts={f"{layer}_run": out},
+            # Surface load_id / run_id at the top level too — the Observer reads
+            # context.artifacts['load_id'] directly, not the nested {layer}_run.
+            artifacts={f"{layer}_run": out, "load_id": load_id, "run_id": result.run_id},
         )
