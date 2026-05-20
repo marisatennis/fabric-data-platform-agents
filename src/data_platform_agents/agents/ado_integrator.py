@@ -329,10 +329,13 @@ When executing actions, report:
         tests_passed: bool | None = None
         try:
             from ..tools.fabric_tools import execute_sql_query
-            from ..tools.yaml_tests import compile_checks, format_markdown, run_checks
+            from ..tools.yaml_tests import compile_checks, format_markdown, run_checks, wait_for_table
 
             checks = compile_checks(yaml_config, schema, table_name)
             if checks:
+                # The SQL endpoint syncs new tables on a delay; wait until the
+                # table is queryable so the DQ results reflect data, not lag.
+                await wait_for_table(execute_sql_query, f"{schema}.{table_name}", timeout_s=300)
                 results, tests_passed = await run_checks(checks, execute_sql_query)
                 test_md = format_markdown(results, f"{schema}.{table_name}")
         except Exception as e:

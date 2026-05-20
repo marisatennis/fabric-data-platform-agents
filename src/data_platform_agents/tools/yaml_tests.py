@@ -126,6 +126,31 @@ def compile_checks(yaml_config: str, schema: str, table_name: str) -> list[TestC
     return checks
 
 
+async def wait_for_table(execute_sql_query, fq: str, timeout_s: int = 300, interval_s: int = 15) -> bool:
+    """Poll the SQL endpoint until the table is queryable.
+
+    A freshly-built table exists in OneLake immediately but the SQL analytics
+    endpoint syncs its metadata on a delay — so DQ queries can transiently fail
+    with 42S02 'Invalid object name'. Wait that out so the test results reflect
+    real data, not lag. Returns True once queryable, False on timeout.
+    """
+    import asyncio
+    import time
+
+    deadline = time.monotonic() + timeout_s
+    while True:
+        r = await execute_sql_query.func(sql=f"SELECT TOP 1 1 AS ok FROM {fq}")
+        err = str(r.get("error") or "")
+        if not r.get("error"):
+            return True
+        if "Invalid object name" not in err and "42S02" not in err:
+            # a different error (perms, syntax) — don't spin
+            return False
+        if time.monotonic() >= deadline:
+            return False
+        await asyncio.sleep(interval_s)
+
+
 async def run_checks(checks: list[TestCheck], execute_sql_query) -> tuple[list[dict], bool]:
     """Run each check via the execute_sql_query tool. Returns (results, all_passed)."""
     results: list[dict] = []
