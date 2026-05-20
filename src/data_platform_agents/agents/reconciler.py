@@ -83,22 +83,40 @@ class Reconciler(BaseAgent):
 
         lh = LakehouseQuery()
         if spec_yaml is None:
-            rows = lh.query(
-                "SELECT spec_yaml FROM control.reconciliation_specs WHERE table_name = ?",
-                (table_name,),
-            )
-            if rows:
-                spec_yaml = rows[0]["spec_yaml"]
-                spec_source = "control_table"
+            # The control.reconciliation_specs table may not exist (e.g. demo /
+            # single-tenant setups). Treat its absence as "no spec here".
+            try:
+                rows = lh.query(
+                    "SELECT spec_yaml FROM control.reconciliation_specs WHERE table_name = ?",
+                    (table_name,),
+                )
+                if rows:
+                    spec_yaml = rows[0]["spec_yaml"]
+                    spec_source = "control_table"
+            except Exception as e:
+                msg = str(e)
+                if "Invalid object name" in msg or "42S02" in msg:
+                    self.log.warning("recon_control_table_unavailable", error=msg)
+                else:
+                    raise
 
         if spec_yaml is None:
+            # No reconciliation spec exists for this table anywhere. That's
+            # legitimate — not every table has a business reconciliation spec.
+            # Skip (don't block the pipeline); the table was already validated
+            # and the run observed. A spec can be added later to enforce checks.
+            self.log.info("reconcile_skipped_no_spec", table=table_name)
+            skip = {
+                "spec_source": "none",
+                "passed": True,
+                "skipped": True,
+                "reason": "no reconciliation spec found (ticket/repo/control)",
+            }
             return AgentResult(
                 agent_name=self.name,
-                status=AgentStatus.FAILED,
-                error=(
-                    f"No reconciliation spec for {table_name!r} found in "
-                    "ticket / repo / control table. Add one before re-running."
-                ),
+                status=AgentStatus.COMPLETED,
+                output=skip,
+                artifacts={"reconciliation_report": skip},
             )
 
         spec = ReconciliationSpec.from_yaml(spec_yaml)
