@@ -149,6 +149,25 @@ class EndToEndTableWorkflow(BaseWorkflow):
         else:
             return self._escalate(result, context, agents, "yaml_validation_failed")
 
+        # ---- 3b. dependency gate: a table that joins to other gold tables
+        # (e.g. a fact referencing dimensions) needs those built FIRST. Verify
+        # every gold dependency exists before building the target; fail fast
+        # with an actionable message if any are missing. (Auto-building the
+        # missing chain is a follow-up; verifying unblocks facts whose dims
+        # already exist — the common case.)
+        deps_ok, deps_detail = await self._resolve_dependencies(context)
+        step = self._add_step(result, "resolve_dependencies", "FabricClient")
+        self._complete_step(
+            step,
+            type("R", (), {"success": deps_ok, "status": None,
+                           "error": None if deps_ok else deps_detail,
+                           "output": deps_detail, "artifacts": {}})(),
+        )
+        context.artifacts["dependency_check"] = deps_detail
+        if not deps_ok:
+            self.log.warning("missing_dependencies", detail=deps_detail)
+            return self._escalate(result, context, agents, f"missing_dependencies: {deps_detail}")
+
         # ---- 4. ensure_workspace (lease a pool) ----
         if not await self._run_step(result, context, agents["WorkspacePoolManager"],
                                     "lease_pool", task="lease"):
@@ -231,6 +250,52 @@ class EndToEndTableWorkflow(BaseWorkflow):
     # =========================================================================
     # Internals
     # =========================================================================
+
+    async def _resolve_dependencies(self, context: AgentContext) -> tuple[bool, str]:
+        """Verify every gold dependency of the target table exists.
+
+        Gold dependencies are the YAML `sources` whose schema is a gold output
+        schema (dimension/fact) — e.g. a fact's join sources to d_adviser,
+        d_date. The primary silver source (schema silver_*) is upstream and
+        assumed present. Returns (ok, human-readable detail).
+        """
+        yaml_config = context.artifacts.get("yaml_config")
+        if not yaml_config:
+            return True, "no yaml to resolve"
+        try:
+            import yaml as _yaml
+
+            from ..tools.fabric_tools import FabricClient
+
+            doc = _yaml.safe_load(yaml_config) or {}
+            deps: list[tuple[str, str]] = []
+            for src in doc.get("sources", []) or []:
+                schema = (src.get("schema") or "").lower()
+                table = src.get("table")
+                if table and schema in ("dimension", "fact"):
+                    deps.append((schema, table))
+            if not deps:
+                return True, "no gold dependencies"
+
+            client = FabricClient()
+            missing = []
+            present = []
+            for schema, table in deps:
+                try:
+                    exists = await client.validate_table_exists(table, schema_name=schema)
+                except Exception as e:
+                    exists = False
+                    self.log.warning("dep_check_error", dep=f"{schema}.{table}", error=str(e))
+                (present if exists else missing).append(f"{schema}.{table}")
+            if missing:
+                return False, (
+                    f"missing upstream gold tables: {missing}. Build these first "
+                    f"(present: {present or 'none'})"
+                )
+            return True, f"all {len(present)} gold dependencies present: {present}"
+        except Exception as e:
+            self.log.warning("resolve_dependencies_error", error=str(e))
+            return True, f"dependency check skipped (error: {e})"
 
     async def _lint_expressions(self, context: AgentContext) -> list[str]:
         """Deterministically check the generated YAML's expressions against the
