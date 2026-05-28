@@ -55,11 +55,21 @@ class TestCheck:
 # YAML walkers
 # ---------------------------------------------------------------------------
 
+# A FK column whose sentinel rate exceeds this is treated as a failed join,
+# not a healthy fallback. 0.50 is a generous bar; in practice a clean build
+# is near 0%, and we saw 100% in the wild on f_aum_snapshot.FK_ProductID.
+_SENTINEL_FAIL_FRACTION = 0.50
+
 _FK_PREFIX = "FK_"
+# Two FK expression shapes are valid in the wild:
+#   1. BM style:    COALESCE(d_alias.dim_pk, 'SENTINEL')     - sentinel in expr
+#   2. Agent style: d_alias.dim_pk                            - sentinel via the
+#                                                              column's default
 _SENTINEL_EXPR_RE = re.compile(
     r"COALESCE\(\s*([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s*,\s*'([^']+)'",
     re.IGNORECASE,
 )
+_BARE_REF_RE = re.compile(r"^\s*([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s*$")
 _JOIN_RIGHT_RE = re.compile(r"^([A-Za-z_]\w*)\.([A-Za-z_]\w*)$")
 
 
@@ -130,15 +140,35 @@ def _extract_fks(doc: dict) -> list[dict]:
         fk_col = col["name"]
         if not fk_col.startswith(_FK_PREFIX):
             continue
+        col_default = col.get("default")  # agent style stores the sentinel here
         for inp in col.get("inputs", []) or []:
             expr = inp.get("expression") or ""
+            dim_alias = dim_pk = sentinel = None
+
             m = _SENTINEL_EXPR_RE.search(expr)
-            if not m:
+            if m:
+                dim_alias, dim_pk, sentinel = m.group(1), m.group(2), m.group(3)
+            else:
+                # Bare alias.pk reference; sentinel comes from the column
+                # default. Skip ${defaults.*} placeholders — the engine
+                # substitutes them at runtime, so the literal text would not
+                # match any row and every fact row would falsely count as an
+                # orphan.
+                m2 = _BARE_REF_RE.match(expr)
+                if (
+                    m2
+                    and isinstance(col_default, str)
+                    and not col_default.startswith("${")
+                ):
+                    dim_alias, dim_pk = m2.group(1), m2.group(2)
+                    sentinel = col_default
+
+            if not dim_alias:
                 continue
-            dim_alias, dim_pk, sentinel = m.group(1), m.group(2), m.group(3)
-            # Sanity: the expression should reference an aliased dim PK that we
-            # also saw in a join. If joins disagree, prefer the expression — it
-            # is what the engine actually emits.
+
+            # The expression should reference an aliased dim PK that we also
+            # saw in a join. If joins disagree, prefer the expression — it is
+            # what the engine actually emits.
             join_pk.setdefault(dim_alias, dim_pk)
             if dim_alias.startswith("f_"):
                 dim_schema = "fact"
@@ -169,16 +199,27 @@ def _q(s: str) -> str:
     return s.replace("'", "''")
 
 
-def _zero_rows_sql(violation_expr: str, from_clause: str) -> str:
+def _zero_rows_sql(
+    violation_expr: str,
+    from_clause: str,
+    sample_filter: str | None = None,
+) -> str:
     """Emit a SELECT that returns (violations, sampled) in one round-trip.
 
     `from_clause` is the FROM/JOIN body (without the leading FROM keyword).
     `violation_expr` is the per-row boolean expression that counts as a
-    violation. Sampled is the row count of the FROM body.
+    violation. `sample_filter`, when given, restricts the sampled-rows count
+    to rows where the check actually applies — used for checks that skip
+    NULLs (e.g. domain checks on nullable columns), so an all-NULL column
+    surfaces as vacuous instead of silently passing (#55916).
     """
+    if sample_filter is None:
+        sampled = "COUNT(*)"
+    else:
+        sampled = f"SUM(CASE WHEN {sample_filter} THEN 1 ELSE 0 END)"
     return (
         f"SELECT SUM(CASE WHEN {violation_expr} THEN 1 ELSE 0 END) AS violations, "
-        f"COUNT(*) AS sampled FROM {from_clause}"
+        f"{sampled} AS sampled FROM {from_clause}"
     )
 
 
@@ -252,17 +293,30 @@ def compile_checks(yaml_config: str, schema: str, table_name: str) -> list[TestC
         if allowed and isinstance(allowed, list):
             vals = list(allowed)
             default = col.get("default")
-            if default is not None and default not in vals:
+            # The engine substitutes ${defaults.*} at runtime — adding the
+            # literal placeholder text as an allowed value would mask real
+            # violations on BM-shaped YAMLs.
+            if (
+                default is not None
+                and not (isinstance(default, str) and default.startswith("${"))
+                and default not in vals
+            ):
                 vals.append(default)
             in_list = ", ".join("'" + _q(str(v)) + "'" for v in vals)
-            # NULL is NOT counted as a violation here (NULL NOT IN (...) is
-            # unknown). A separate not-null check exists for non-nullable
-            # columns; for nullable columns NULL is intentionally allowed.
+            # NULL is NOT counted as a violation (NULL NOT IN (...) is
+            # unknown). For nullable columns we also restrict `sampled` to
+            # non-NULL rows so an all-NULL column surfaces as vacuous
+            # instead of silently passing (#55916). For non-nullable columns
+            # the separate not-null check catches the NULL case directly.
+            is_nullable = col.get("nullable") is not False and not is_not_null
+            sample_filter = f"{name} IS NOT NULL" if is_nullable else None
             checks.append(
                 TestCheck(
                     name=f"{name} domain ⊆ {{{', '.join(map(str, vals))}}}",
                     sql=_zero_rows_sql(
-                        f"{name} IS NOT NULL AND {name} NOT IN ({in_list})", fq
+                        f"{name} IS NOT NULL AND {name} NOT IN ({in_list})",
+                        fq,
+                        sample_filter=sample_filter,
                     ),
                     kind="zero_rows",
                     detail="all non-null values within allowed set",
@@ -282,8 +336,13 @@ def compile_checks(yaml_config: str, schema: str, table_name: str) -> list[TestC
             )
         )
 
-    # FK referential integrity — one check per FK_* column on a fact.
-    for fk in _extract_fks(doc):
+    # FK referential integrity + sentinel-rate guardrail — one pair per
+    # FK_* column on a fact. The orphan check confirms non-sentinel FKs
+    # resolve to a dim PK; the sentinel-rate check catches the *opposite*
+    # failure mode: a join that is silently 100% mis-aligned and falls
+    # through to the sentinel on every row.
+    fks = _extract_fks(doc)
+    for fk in fks:
         dim_fq = f"{fk['dim_schema']}.{fk['dim_table']}"
         checks.append(
             TestCheck(
@@ -291,6 +350,19 @@ def compile_checks(yaml_config: str, schema: str, table_name: str) -> list[TestC
                 sql=_fk_orphan_sql(fq, fk),
                 kind="zero_rows",
                 detail="every non-sentinel FK resolves to a dim PK",
+            )
+        )
+        sent = _q(fk["sentinel"])
+        checks.append(
+            TestCheck(
+                name=f"{fk['fk_col']} sentinel rate < {int(_SENTINEL_FAIL_FRACTION * 100)}% (join healthy)",
+                sql=_zero_rows_sql(f"{fk['fk_col']} = '{sent}'", fq),
+                kind="sentinel_rate",
+                detail=(
+                    f"reports {fk['sentinel']!r} count; fails if it exceeds "
+                    f"{int(_SENTINEL_FAIL_FRACTION * 100)}% of sampled rows "
+                    "(silent mis-aligned join)"
+                ),
             )
         )
 
@@ -346,7 +418,7 @@ async def wait_for_table(
 
 def _interpret_row(c: TestCheck, row: list) -> dict:
     """Interpret a result row given the check's kind."""
-    if c.kind == "zero_rows":
+    if c.kind in ("zero_rows", "sentinel_rate"):
         # 2-col: (violations, sampled). Tolerate a 1-col legacy row.
         if row is None:
             return {"violations": None, "sampled": None, "passed": None}
@@ -412,6 +484,26 @@ async def run_checks(
                     "vacuous": vacuous,
                 }
             )
+        elif c.kind == "sentinel_rate":
+            # 2-col result: (sentinel_count, sampled).
+            violations = interp["violations"]  # = sentinel_count
+            sampled = interp["sampled"]
+            vacuous = sampled is not None and sampled == 0
+            rate = (violations / sampled) if sampled else 0.0
+            passed = (rate < _SENTINEL_FAIL_FRACTION) and not vacuous
+            if not passed and not vacuous:
+                all_passed = False
+            results.append(
+                {
+                    "name": c.name,
+                    "kind": c.kind,
+                    "violations": violations,
+                    "sampled": sampled,
+                    "rate": rate,
+                    "passed": False if not passed and not vacuous else (True if passed else None),
+                    "vacuous": vacuous,
+                }
+            )
         else:
             # nonzero_count / present
             n = interp.get("_n")
@@ -468,6 +560,11 @@ def format_markdown(results: list[dict], fq: str) -> str:
             v = "0" if r["violations"] == 0 else str(r["violations"])
             s = "—" if r["sampled"] is None else str(r["sampled"])
             lines.append(f"| {name} | {v} | {s} | {status} |")
+        elif r["kind"] == "sentinel_rate":
+            v = "0" if r["violations"] == 0 else str(r["violations"])
+            s = "—" if r["sampled"] is None else str(r["sampled"])
+            rate_pct = f" ({r.get('rate', 0) * 100:.0f}%)" if r.get("sampled") else ""
+            lines.append(f"| {name} | {v}{rate_pct} | {s} | {status} |")
         else:
             n = "—" if r["sampled"] is None else str(r["sampled"])
             lines.append(f"| {name} | — | {n} | {status} |")

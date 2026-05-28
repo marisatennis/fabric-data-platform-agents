@@ -192,6 +192,183 @@ class TestExtractFks:
         assert fks[0]["dim_schema"] == "fact"
         assert fks[0]["dim_table"] == "f_order"
 
+    def test_bare_ref_expr_with_column_default_is_recognised(self):
+        # The agent emits this shape, not BM's COALESCE shape. The sentinel
+        # lives on the column's `default:` field instead of inside the expr.
+        # Real example from f_aum_snapshot (PR #26369).
+        doc = {
+            "stages": [{
+                "columns": [{
+                    "name": "FK_AdviserID",
+                    "default": "NO_ADVISER",
+                    "inputs": [{"expression": "d_adviser.AdviserID"}],
+                }],
+            }]
+        }
+        fks = _extract_fks(doc)
+        assert len(fks) == 1
+        assert fks[0] == {
+            "fk_col": "FK_AdviserID",
+            "dim_schema": "dimension",
+            "dim_table": "d_adviser",
+            "dim_pk": "AdviserID",
+            "sentinel": "NO_ADVISER",
+        }
+
+    def test_bare_ref_without_default_is_not_an_fk(self):
+        # No sentinel → we can't construct a meaningful orphan check.
+        doc = {
+            "stages": [{
+                "columns": [{
+                    "name": "FK_X",
+                    "inputs": [{"expression": "d_x.X"}],
+                }],
+            }]
+        }
+        assert _extract_fks(doc) == []
+
+    def test_bare_ref_with_variable_default_is_not_an_fk(self):
+        # BM-shaped default ${...} is a runtime placeholder, NOT a real
+        # sentinel string. Using it would make every fact row falsely count
+        # as an orphan (the literal text never matches a real row).
+        doc = {
+            "stages": [{
+                "columns": [{
+                    "name": "FK_X",
+                    "default": "${defaults.columns.default_string}",
+                    "inputs": [{"expression": "d_x.X"}],
+                }],
+            }]
+        }
+        assert _extract_fks(doc) == []
+
+
+# ---------------------------------------------------------------------------
+# Critical fixes — pre-merge issues caught in review
+# ---------------------------------------------------------------------------
+
+class TestDefaultPlaceholderNotPolluted:
+    """The BM-shape `default: ${defaults.columns.default_string}` must NOT
+    leak into the domain check's allowed-values list."""
+
+    def test_variable_default_is_skipped_from_allowed_values(self):
+        yaml_text = textwrap.dedent("""
+            name: t
+            target_schema: dimension
+            stages:
+              - name: s
+                columns:
+                  - name: Segment
+                    data_type: string
+                    nullable: true
+                    default: "${defaults.columns.default_string}"
+                    extensions:
+                      in_set: [Key, Strategic, Core]
+                    inputs:
+                      - source: src
+                        column: seg
+        """)
+        checks = compile_checks(yaml_text, "dimension", "t")
+        dom = next(c for c in checks if c.name.startswith("Segment domain"))
+        # The allowed-values label should be EXACTLY the in_set; the
+        # placeholder text should NOT appear.
+        assert "${defaults" not in dom.name
+        assert "${" not in dom.sql
+        assert dom.name == "Segment domain ⊆ {Key, Strategic, Core}"
+
+    def test_real_string_default_is_still_added(self):
+        # The agent's d_account uses a literal default like 'Unknown' — keep
+        # the existing behavior of widening allowed-values by it.
+        yaml_text = textwrap.dedent("""
+            name: t
+            target_schema: dimension
+            stages:
+              - name: s
+                columns:
+                  - name: Segment
+                    nullable: true
+                    default: "Unknown"
+                    extensions:
+                      in_set: [Key, Strategic, Core]
+                    inputs:
+                      - source: src
+                        column: seg
+        """)
+        checks = compile_checks(yaml_text, "dimension", "t")
+        dom = next(c for c in checks if c.name.startswith("Segment domain"))
+        assert "Unknown" in dom.name
+
+
+class TestAllNullColumnIsVacuous:
+    """A column that is 100% NULL on a populated table must surface as
+    ⚠ vacuous on its (NULL-skipping) domain check — exactly the case
+    #55916 called out from the d_account review."""
+
+    def test_domain_check_on_nullable_uses_non_null_sample(self):
+        yaml_text = textwrap.dedent("""
+            name: t
+            stages:
+              - name: s
+                columns:
+                  - name: Market
+                    nullable: true
+                    extensions:
+                      in_set: [Wholesale, Retail]
+                    inputs:
+                      - source: src
+                        column: market
+        """)
+        checks = compile_checks(yaml_text, "dimension", "t")
+        dom = next(c for c in checks if c.name.startswith("Market domain"))
+        # Sampled is non-NULL rows, not table rows.
+        assert "SUM(CASE WHEN Market IS NOT NULL THEN 1 ELSE 0 END)" in dom.sql
+        assert "AS sampled" in dom.sql
+
+    def test_domain_check_on_non_nullable_uses_count_star(self):
+        # For NOT NULL columns the not-null check catches all-NULL directly,
+        # so the domain sampled stays as COUNT(*).
+        yaml_text = textwrap.dedent("""
+            name: t
+            stages:
+              - name: s
+                columns:
+                  - name: Tier
+                    nullable: false
+                    extensions:
+                      in_set: [Gold, Silver, Bronze]
+                    inputs:
+                      - source: src
+                        column: tier
+        """)
+        checks = compile_checks(yaml_text, "dimension", "t")
+        dom = next(c for c in checks if c.name.startswith("Tier domain"))
+        assert "COUNT(*) AS sampled" in dom.sql
+        assert "SUM(CASE WHEN Tier IS NOT NULL THEN 1 ELSE 0 END) AS sampled" not in dom.sql
+
+
+@pytest.mark.asyncio
+class TestAllNullColumnVacuousAtRuntime:
+    """Walks the runtime path end-to-end with a mocked SQL response that
+    simulates an all-NULL nullable column on a populated table."""
+
+    async def test_all_null_nullable_domain_check_flagged_vacuous(self):
+        check = TestCheck(
+            name="Market domain", kind="zero_rows",
+            sql=(
+                "SELECT SUM(CASE WHEN Market IS NOT NULL AND Market NOT IN ('A','B') "
+                "THEN 1 ELSE 0 END) AS violations, "
+                "SUM(CASE WHEN Market IS NOT NULL THEN 1 ELSE 0 END) AS sampled "
+                "FROM t"
+            ),
+        )
+        # 787 table rows, but ALL of them have NULL in Market → sampled = 0
+        fake = FakeExecuteSqlQuery({"FROM t": {"rows": [[0, 0]]}})
+        results, ok = await run_checks([check], fake)
+        # All-NULL column is treated as vacuous, not pass. all_passed stays
+        # True because vacuous is informational, not a hard fail.
+        assert results[0]["vacuous"] is True
+        assert results[0]["passed"] is None
+
 
 # ---------------------------------------------------------------------------
 # compile_checks — end-to-end on a dim
@@ -387,6 +564,96 @@ class TestVacuousDetection:
         assert ok is False
         assert results[0]["error"].startswith("Invalid object name")
         assert results[0]["passed"] is None
+
+
+@pytest.mark.asyncio
+class TestMutation:
+    """Mutation tests: prove each check kind ACTUALLY FIRES on a violation.
+
+    These mock the SQL result so we can simulate a violation deterministically.
+    A real-data version was attempted against the live warehouse but write
+    permissions (CREATE TABLE) are denied for the agent's identity, so an
+    end-to-end inject-then-assert run is not feasible from here. The real-data
+    mutation we DO have is f_aum_snapshot.FK_ProductID = 100% NO_PRODUCT
+    sentinel — verified to FAIL the new sentinel_rate check (see PR notes).
+    """
+
+    async def test_not_null_check_catches_an_injected_null(self):
+        check = TestCheck(
+            name="X not null", kind="zero_rows",
+            sql="SELECT SUM(CASE WHEN X IS NULL THEN 1 ELSE 0 END), COUNT(*) FROM t",
+        )
+        fake = FakeExecuteSqlQuery({"FROM t": {"rows": [[3, 100]]}})  # 3/100 NULL
+        results, ok = await run_checks([check], fake)
+        assert ok is False
+        assert results[0]["passed"] is False
+        assert results[0]["violations"] == 3
+
+    async def test_domain_check_catches_out_of_set_value(self):
+        check = TestCheck(
+            name="Segment domain", kind="zero_rows",
+            sql="SELECT SUM(CASE WHEN Segment IS NOT NULL AND Segment NOT IN ('A','B') THEN 1 ELSE 0 END), COUNT(*) FROM t",
+        )
+        fake = FakeExecuteSqlQuery({"FROM t": {"rows": [[1, 100]]}})  # 1 INVALID
+        results, ok = await run_checks([check], fake)
+        assert ok is False
+        assert results[0]["violations"] == 1
+
+    async def test_grain_unique_catches_duplicates(self):
+        check = TestCheck(
+            name="grain unique", kind="zero_rows",
+            sql="SELECT (SELECT COUNT(*) FROM (SELECT k FROM t GROUP BY k HAVING COUNT(*) > 1) d), (SELECT COUNT(*) FROM t)",
+        )
+        fake = FakeExecuteSqlQuery({"GROUP BY": {"rows": [[2, 100]]}})  # 2 dup groups
+        results, ok = await run_checks([check], fake)
+        assert ok is False
+        assert results[0]["violations"] == 2
+
+    async def test_fk_orphan_catches_non_sentinel_unresolved(self):
+        check = TestCheck(
+            name="FK_X orphans", kind="zero_rows",
+            sql="SELECT SUM(CASE WHEN d.PK IS NULL AND f.FK_X <> 'SENT' THEN 1 ELSE 0 END), COUNT(*) FROM fact f LEFT JOIN dim d ON f.FK_X = d.PK",
+        )
+        fake = FakeExecuteSqlQuery({"LEFT JOIN dim": {"rows": [[5, 200]]}})
+        results, ok = await run_checks([check], fake)
+        assert ok is False
+        assert results[0]["violations"] == 5
+
+    async def test_sentinel_rate_fails_at_or_above_threshold(self):
+        # 100% sentinel — the real-world f_aum_snapshot.FK_ProductID case.
+        check = TestCheck(
+            name="FK_X sentinel rate < 50%", kind="sentinel_rate",
+            sql="SELECT SUM(CASE WHEN FK_X = 'SENT' THEN 1 ELSE 0 END), COUNT(*) FROM t",
+        )
+        fake = FakeExecuteSqlQuery({"FROM t": {"rows": [[787, 787]]}})
+        results, ok = await run_checks([check], fake)
+        assert ok is False
+        assert results[0]["passed"] is False
+        assert results[0]["rate"] == 1.0
+        assert results[0]["violations"] == 787
+
+    async def test_sentinel_rate_passes_below_threshold(self):
+        # 1/6 ≈ 17% sentinel — healthy join.
+        check = TestCheck(
+            name="FK_X sentinel rate < 50%", kind="sentinel_rate",
+            sql="SELECT SUM(CASE WHEN FK_X = 'SENT' THEN 1 ELSE 0 END), COUNT(*) FROM t",
+        )
+        fake = FakeExecuteSqlQuery({"FROM t": {"rows": [[1, 6]]}})
+        results, ok = await run_checks([check], fake)
+        assert ok is True
+        assert results[0]["passed"] is True
+        assert abs(results[0]["rate"] - 1 / 6) < 1e-9
+
+    async def test_sentinel_rate_at_exact_threshold_fails(self):
+        # 50% exactly should fail (the bar is strict <).
+        check = TestCheck(
+            name="FK_X sentinel rate < 50%", kind="sentinel_rate",
+            sql="SELECT SUM(CASE WHEN FK_X = 'SENT' THEN 1 ELSE 0 END), COUNT(*) FROM t",
+        )
+        fake = FakeExecuteSqlQuery({"FROM t": {"rows": [[50, 100]]}})
+        results, ok = await run_checks([check], fake)
+        assert ok is False
+        assert results[0]["passed"] is False
 
 
 # ---------------------------------------------------------------------------
