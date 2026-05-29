@@ -7,13 +7,26 @@ discovery (pre-build) phase.
 
 Present:
   - :class:`DiscoveryExtractor` (#55682) — one artifact in, four cited streams out.
+  - :class:`CatalogMaintainer` (#55684) — extraction in, classified, written to
+    the requirements catalog with high-precision merge discipline.
 
-Planned siblings (not yet built): contradiction finder (#55685), catalog
-maintainer, decision tracker, gap analyst (#55686), approval capture (#55688).
+Planned siblings (not yet built): contradiction finder (#55685), decision
+tracker (#55683), gap analyst (#55686), approval capture (#55688).
 """
 
 from __future__ import annotations
 
+from .catalog_merge import MergeError, apply_proposals
+from .catalog_models import (
+    CatalogProposals,
+    Classification,
+    Contradiction,
+    DecisionProposal,
+    MaintainerReport,
+    OpenQuestionProposal,
+    RequirementProposal,
+    Withdrawal,
+)
 from .extraction import (
     ArtifactKind,
     DroppedItem,
@@ -26,8 +39,10 @@ from .extraction import (
     verify_citation,
 )
 from .extractor import PROMPT_VERSION, DiscoveryExtractor
+from .maintainer import CatalogMaintainer
 
 __all__ = [
+    # extractor (#55682)
     "ArtifactKind",
     "DiscoveryExtractor",
     "DroppedItem",
@@ -39,4 +54,16 @@ __all__ = [
     "NormalizedArtifact",
     "PROMPT_VERSION",
     "verify_citation",
+    # catalog maintainer (#55684)
+    "CatalogMaintainer",
+    "apply_proposals",
+    "MergeError",
+    "CatalogProposals",
+    "Classification",
+    "Contradiction",
+    "Withdrawal",
+    "DecisionProposal",
+    "MaintainerReport",
+    "OpenQuestionProposal",
+    "RequirementProposal",
 ]
