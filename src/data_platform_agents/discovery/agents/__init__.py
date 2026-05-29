@@ -38,6 +38,12 @@ from .extraction import (
     NormalizedArtifact,
     verify_citation,
 )
+from .contradiction_finder import ContradictionFinder
+from .contradiction_models import (
+    ConflictSide,
+    ContradictionFinding,
+    ContradictionReport,
+)
 from .decision_lifecycle import apply_supersession, can_transition, transition
 from .decision_tracker import (
     ApprovalRequest,
@@ -79,4 +85,9 @@ __all__ = [
     "transition",
     "can_transition",
     "apply_supersession",
+    # contradiction finder (#55685)
+    "ContradictionFinder",
+    "ContradictionFinding",
+    "ContradictionReport",
+    "ConflictSide",
 ]
