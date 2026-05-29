@@ -73,6 +73,14 @@ each fixed:
   against the real source schema.
 - SQL-endpoint metadata lag making fresh-table tests transiently fail — fixed by
   waiting for the endpoint to sync before testing.
+- A YAML-derived test suite that ran green but **didn't actually verify the
+  things that matter on a fact** — no FK referential integrity, no composite-
+  grain dedupe, "0 violations" reported as pass even on an empty column.
+  Closed in PR #26409: FK orphan + sentinel-rate + grain-unique generators,
+  and a non-vacuous-pass guard that distinguishes "0 on populated" from "0 on
+  empty". The new sentinel-rate check immediately surfaced a 100%-broken
+  product join on the demo's `f_aum_snapshot` (#56307) — the test suite
+  doing exactly what it should.
 
 The throughline: **an autonomous agent is only as good as its ability to prove
 its own work is correct.** Most of the engineering went into the checks, not the
@@ -80,8 +88,17 @@ generation.
 
 ## Status
 
-The end-to-end chain works on a real ticket today. Remaining work is tracked as
-ADO tickets under one umbrella epic — dependency-aware build ordering (facts
-need their dimensions first), complexity-based routing (a one-column change vs.
-bespoke matching logic), persisting the full decision trail for audit, and
-hosting it as a service.
+The end-to-end chain works on a real ticket today (dim + fact end-to-end). Remaining
+work is tracked across a small number of ADO epics:
+
+- **Silver-layer support** (epic #56291) — source-aligned, transform, bespoke;
+  routing prereq #56292, source-aligned hello-world #56293 next.
+- **Complexity coverage** (#55949) — multi-path facts, full-feature dim/fact,
+  bespoke ETL detect-and-escalate.
+- **Production hardening** (#55956) — workspace-pool concurrency, cost tracking,
+  re-run safety, security.
+- **Test framework hardening** — post-build hard-fail blocks PR auto-merge
+  (#56329 MVP), LLM-driven diagnosis (#56334), bounded auto-retry on safe
+  classes (#56335), configurable sentinel threshold (#56310), incremental
+  delta check (#56311), BM `check_unresolved_fks` plugin (#56308), Spark-
+  notebook real-data mutation harness (#56309).
