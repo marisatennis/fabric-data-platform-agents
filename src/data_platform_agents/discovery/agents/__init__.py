@@ -38,6 +38,12 @@ from .extraction import (
     NormalizedArtifact,
     verify_citation,
 )
+from .decision_lifecycle import apply_supersession, can_transition, transition
+from .decision_tracker import (
+    ApprovalRequest,
+    DecisionTracker,
+    DecisionTrackerReport,
+)
 from .extractor import PROMPT_VERSION, DiscoveryExtractor
 from .maintainer import CatalogMaintainer
 
@@ -66,4 +72,11 @@ __all__ = [
     "MaintainerReport",
     "OpenQuestionProposal",
     "RequirementProposal",
+    # decision tracker (#55683)
+    "DecisionTracker",
+    "DecisionTrackerReport",
+    "ApprovalRequest",
+    "transition",
+    "can_transition",
+    "apply_supersession",
 ]
