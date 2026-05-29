@@ -55,6 +55,15 @@ class _CatalogItem(BaseModel):
 
     model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
 
+    #: When set, this item has been retired in favour of another item or an
+    #: ADR (the value is that item/decision ID). The catalog maintainer
+    #: (#55684) sets this instead of deleting, so a later artifact that refines
+    #: or withdraws a requirement leaves an audit trail rather than a stale
+    #: row. An item with ``superseded_by`` set is "stale/retired" — filter it
+    #: out when reading the *current* catalog. Round-trips via the serde
+    #: (omitted from YAML when None).
+    superseded_by: str | None = None
+
     @model_validator(mode="after")
     def _check_approved_has_citation(self) -> Self:
         _require_citations_when_approved(self)
