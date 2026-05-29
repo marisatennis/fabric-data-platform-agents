@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from ...core.base_agent import AgentContext, AgentResult, AgentStatus, BaseAgent
+from ..guards import GuardViolation
 from ..repo import EngagementRepo
 from ..schemas import (
     ApprovalEvidence,
@@ -97,12 +98,17 @@ class DecisionTracker(BaseAgent):
     def system_prompt(self) -> str:
         return """You are the Decision Tracker for a Fabric data-platform engagement.
 
-You are given decisions detected in a source artifact. For EACH, draft a clean
-Architecture Decision Record. Return ONLY JSON:
-{"drafts":[{"index":0,"title":"<short imperative title>","body":"<markdown: ## Context / ## Decision / ## Consequences>"}]}
+You are given decisions detected in a source artifact, plus the titles of ADRs
+that ALREADY exist. For EACH input decision, draft a clean Architecture
+Decision Record. Return ONLY JSON:
+{"drafts":[{"index":0,"title":"<short imperative title>","body":"<markdown: ## Context / ## Decision / ## Consequences>","duplicate_of":null}]}
 
 - `index` matches the input decision's position.
 - `title` is concise and specific (e.g. "Use the CRM as system of record for client-adviser relationship").
+- `duplicate_of`: if this decision is the SAME decision as one of the existing
+  ADRs listed below (even if worded differently), set this to that existing
+  ADR's exact title; otherwise null. This prevents duplicate ADRs across
+  repeated ingests of the same meeting.
 - `body` is short, factual markdown grounded ONLY in the decision text given —
   do not invent options or consequences that weren't stated; note where the
   decision is tentative. Keep it to a few sentences per section.
@@ -119,15 +125,25 @@ Architecture Decision Record. Return ONLY JSON:
         *,
         repo: EngagementRepo,
         today: date,
+        affects_by_summary: dict[str, list[str]] | None = None,
         prompt_version: str = PROMPT_VERSION,
         write: bool = True,
     ) -> DecisionTrackerReport:
-        """Create proposed ADRs for the extraction's decisions (idempotent)."""
+        """Create proposed ADRs for the extraction's decisions (idempotent).
+
+        Dedup is robust to the LLM rewording the summary into a different
+        title: a decision is skipped if the model flags it ``duplicate_of`` an
+        existing ADR, OR its *drafted title* matches an existing title, OR its
+        raw summary does. ``affects_by_summary`` lets the caller (the workflow,
+        which knows the catalog) link each ADR to the requirement IDs it
+        affects.
+        """
         report = DecisionTrackerReport()
         existing = repo.list_decisions()
         existing_titles = {_norm(d.title) for d in existing}
+        affects_by_summary = affects_by_summary or {}
 
-        # Decisions not already tracked (by title).
+        # Cheap pre-filter: exact summary already a known title.
         todo: list[ExtractedDecision] = []
         for dec in extraction.decisions:
             if _norm(dec.summary) in existing_titles:
@@ -138,12 +154,19 @@ Architecture Decision Record. Return ONLY JSON:
             return report
 
         model = self.runtime.get_agent_config(self.name.lower()).get("model", _DEFAULT_MODEL)
-        drafts = await self._draft_bodies(todo, model)
+        drafts = await self._draft_bodies(todo, model, existing_titles=sorted(existing_titles))
 
         next_n = _next_decision_id(existing)
         for i, dec in enumerate(todo):
             d = drafts.get(i, {})
             title = (d.get("title") or dec.summary).strip()
+            ntitle = _norm(title)
+            dup_flag = _norm(d.get("duplicate_of") or "")
+            # Post-draft dedup — catches the cross-run case where the LLM title
+            # differs from the original summary but matches an existing ADR.
+            if (dup_flag and dup_flag in existing_titles) or ntitle in existing_titles:
+                report.skipped.append(dec.summary)
+                continue
             body = d.get("body") or self._fallback_body(dec)
             record = DecisionRecord(
                 id=f"D-{next_n:04d}",
@@ -153,6 +176,7 @@ Architecture Decision Record. Return ONLY JSON:
                 date_proposed=today,
                 proposer=Owner(name=(dec.decided_by or "TBD"), role="proposer"),
                 approver=_PLACEHOLDER_APPROVER,
+                affects_requirements=affects_by_summary.get(dec.summary, []),
             )
             next_n += 1
             if write:
@@ -161,6 +185,7 @@ Architecture Decision Record. Return ONLY JSON:
                     model=model, input_hashes=[self._hash(extraction)],
                     note=f"proposed from extraction {extraction.artifact_ref}",
                 )
+            existing_titles.add(ntitle)  # dedup repeats within this same batch
             report.proposed.append(record.id)
         return report
 
@@ -174,6 +199,13 @@ Architecture Decision Record. Return ONLY JSON:
         record, body = repo.read_decision(decision_id)
         if approver is not None:
             record = record.model_copy(update={"approver": approver})
+        # Defensibility: an approved ADR must name a real approver, not the
+        # proposed-state placeholder — "who approved this?" is the point.
+        if record.approver.name == _PLACEHOLDER_APPROVER.name:
+            raise GuardViolation(
+                f"Decision {decision_id}: cannot approve with a placeholder "
+                f"approver — pass the real DecisionApprover who signed off"
+            )
         record = transition(record, "approved", date_decided=date_decided,
                             approval_evidence=list(approval_evidence))
         self._persist(repo, record, body, prompt_version, note="approved")
@@ -230,13 +262,18 @@ Architecture Decision Record. Return ONLY JSON:
 
     # --------------------------------------------------------------- internals
 
-    async def _draft_bodies(self, decisions: list[ExtractedDecision], model: str) -> dict[int, dict]:
+    async def _draft_bodies(
+        self, decisions: list[ExtractedDecision], model: str,
+        *, existing_titles: list[str] | None = None,
+    ) -> dict[int, dict]:
         payload = [{"index": i, "summary": d.summary, "chosen": d.chosen,
                     "options_considered": d.options_considered, "decided_by": d.decided_by}
                    for i, d in enumerate(decisions)]
+        user = "Existing ADR titles:\n" + json.dumps(existing_titles or [], indent=2)
+        user += "\n\nDraft ADRs for these decisions:\n" + json.dumps(payload, indent=2)
         messages = [
             {"role": "system", "content": self.system_prompt},
-            {"role": "user", "content": "Draft ADRs for these decisions:\n" + json.dumps(payload, indent=2)},
+            {"role": "user", "content": user},
         ]
         try:
             resp = await self.runtime.call_model(messages=messages, model=model,
