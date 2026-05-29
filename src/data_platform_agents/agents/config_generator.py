@@ -218,6 +218,43 @@ Use `${...}` for defaults:
 - `${defaults.dq.rejected_table}` → logging table
 - `${defaults.dq.log_sample_size}` → 100
 
+## Silver-Layer Shape (when layer == "silver")
+
+Silver tables are simpler than gold and are routed by `source_system`. When the
+mapping spec says `layer: silver`, generate YAML with:
+
+- `target_schema: <source_system>` (e.g. `salesforce`, NOT `dimension`/`fact`)
+- `extensions.source_system: <source_system>` — REQUIRED; must be one of
+  `salesforce`, `sharepoint`, `adls`, `mapping`, `transform`
+- `extensions.design_mapping: design/mapping/silver/<source_system>/<Name>.MD`
+- `policies.creation.notebook_name: silver-template` (not `gold-template`)
+- `policies.optimisation.merge_strategy: update_changed` by default
+  (no SCD2 on silver — those columns live in gold)
+- `sources[0].catalog: silver` and `sources[0].schema: bronze_<source_system>`
+- Stage chain is typically `base` (transformation) → optional `dedupe` →
+  optional `check_duplicates`. No `scd_history` stage.
+
+Example silver shape (Salesforce account):
+```yaml
+name: account
+layer: silver
+target_schema: salesforce
+extensions:
+  design_mapping: design/mapping/silver/salesforce/account.MD
+  source_system: salesforce
+policies:
+  creation:
+    notebook_name: silver-template
+  optimisation:
+    load_mode: merge
+    merge_strategy: update_changed
+sources:
+  - name: src
+    catalog: silver
+    schema: bronze_salesforce
+    table: account
+```
+
 ## Column Expression Rules (CRITICAL — these cause runtime PlanBuilderError if wrong)
 
 The transformation stage projects directly from the SOURCE columns. The engine

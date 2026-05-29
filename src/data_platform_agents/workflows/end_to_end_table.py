@@ -174,6 +174,21 @@ class EndToEndTableWorkflow(BaseWorkflow):
             return self._escalate(result, context, agents, "no_pool_available")
 
         try:
+            # ---- 4b. route YAML to the right local + remote path -----------------
+            # Silver YAMLs live under datalake/inputs/silver/{source_system}/{name}.yaml;
+            # gold under datalake/inputs/gold/{dimension|fact}/{name}.yaml. Done in
+            # code (not in the LLM) so the routing rule is auditable and uniform.
+            route_ok, route_detail = self._route_yaml_for_upload(context)
+            step = self._add_step(result, "route_yaml", "SilverRouter")
+            self._complete_step(
+                step,
+                type("R", (), {"success": route_ok, "status": None,
+                               "error": None if route_ok else route_detail,
+                               "output": route_detail, "artifacts": {}})(),
+            )
+            if not route_ok:
+                return self._escalate(result, context, agents, f"yaml_routing_failed: {route_detail}")
+
             # ---- 5. upload_yaml ----
             if not await self._run_step(result, context, agents["FabricUploader"],
                                         "upload_yaml",
@@ -347,6 +362,73 @@ class EndToEndTableWorkflow(BaseWorkflow):
                     return val
         table_name = context.artifacts.get("table_name", "") or ""
         return "fact" if table_name.startswith("f_") else "dimension"
+
+    def _route_yaml_for_upload(self, context: AgentContext) -> tuple[bool, str]:
+        """Write the generated YAML to its layered local path and populate
+        ``yaml_uploads`` with the matching Files/-relative remote path.
+
+        Silver routing (the focus of ADO #56292) uses ``extensions.source_system``
+        validated against the allowed set in ``silver_routing``. Gold falls back
+        to ``target_schema`` (dimension/fact). Returns ``(ok, detail)``.
+        """
+        import yaml as _yaml
+
+        from ..tools.silver_routing import (
+            InvalidSourceSystemError,
+            compute_silver_local_path,
+            compute_silver_remote_path,
+        )
+
+        yaml_config = context.artifacts.get("yaml_config")
+        if not yaml_config or not isinstance(yaml_config, str):
+            return False, "missing yaml_config artifact"
+
+        try:
+            parsed = _yaml.safe_load(yaml_config) or {}
+        except _yaml.YAMLError as e:
+            return False, f"yaml_config is not valid YAML: {e}"
+
+        if not isinstance(parsed, dict):
+            return False, "yaml_config did not parse to a mapping"
+
+        name = parsed.get("name") or context.artifacts.get("table_name")
+        layer = parsed.get("layer") or context.artifacts.get("layer")
+        if not name or not layer:
+            return False, f"yaml_config missing name/layer (name={name!r}, layer={layer!r})"
+
+        repo_path = context.artifacts.get("repo_path")
+        if not repo_path:
+            return False, "repo_path artifact is required to route YAML"
+
+        if layer == "silver":
+            ext = parsed.get("extensions") or {}
+            source_system = ext.get("source_system")
+            try:
+                local_path = compute_silver_local_path(repo_path, name, source_system)
+                remote_path = compute_silver_remote_path(name, source_system)
+            except (InvalidSourceSystemError, ValueError) as e:
+                return False, f"silver routing failed: {e}"
+        elif layer == "gold":
+            target_schema = parsed.get("target_schema") or self._target_schema(context)
+            if target_schema not in ("dimension", "fact"):
+                return False, f"gold target_schema must be dimension|fact (got {target_schema!r})"
+            from pathlib import Path
+            local_path = Path(repo_path) / "datalake/inputs/gold" / target_schema / f"{name}.yaml"
+            remote_path = f"inputs/gold/{target_schema}/{name}.yaml"
+        else:
+            return False, f"unsupported layer for routing: {layer!r}"
+
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        local_path.write_text(yaml_config)
+
+        context.artifacts["yaml_uploads"] = [
+            {
+                "local_path": str(local_path),
+                "layer": layer,
+                "remote_path": remote_path,
+            }
+        ]
+        return True, f"routed {layer} YAML to {remote_path}"
 
     async def _assert_table_built(self, table_name: str, schema: str = "dimension") -> tuple[bool, str]:
         """Confirm the target table exists in OneLake AND has rows.
