@@ -19,7 +19,9 @@ import yaml as _yaml
 from data_platform_agents.tools.file_tools import _parse_mapping_content
 from data_platform_agents.tools.silver_routing import (
     ALLOWED_SOURCE_SYSTEMS,
+    DEFAULT_ALLOWED_SOURCE_SYSTEMS,
     InvalidSourceSystemError,
+    _load_allowed_source_systems,
     compute_silver_local_path,
     compute_silver_remote_path,
     validate_source_system,
@@ -27,11 +29,31 @@ from data_platform_agents.tools.silver_routing import (
 
 
 class TestAllowedSet:
-    def test_allowed_set_matches_ticket(self):
-        # Per ADO #56292 acceptance criteria.
-        assert ALLOWED_SOURCE_SYSTEMS == frozenset(
+    def test_default_set_matches_ticket(self):
+        # Per ADO #56292 acceptance criteria. The DEFAULT is BM-shaped;
+        # engagement repos extend via settings.yaml or env.
+        assert DEFAULT_ALLOWED_SOURCE_SYSTEMS == frozenset(
             {"salesforce", "sharepoint", "adls", "mapping", "transform"}
         )
+
+    def test_active_set_is_a_superset_of_default(self):
+        # Whatever the engagement adds must not drop BM values, since the
+        # router runs on BM-shaped repos too.
+        assert DEFAULT_ALLOWED_SOURCE_SYSTEMS.issubset(ALLOWED_SOURCE_SYSTEMS)
+
+    def test_env_override_wins(self, monkeypatch):
+        monkeypatch.setenv(
+            "SILVER_ALLOWED_SOURCE_SYSTEMS", "salesforce,custodian,market"
+        )
+        loaded = _load_allowed_source_systems()
+        assert loaded == frozenset({"salesforce", "custodian", "market"})
+
+    def test_env_override_normalises_case_and_whitespace(self, monkeypatch):
+        monkeypatch.setenv(
+            "SILVER_ALLOWED_SOURCE_SYSTEMS", "  Salesforce , CRM ,   "
+        )
+        loaded = _load_allowed_source_systems()
+        assert loaded == frozenset({"salesforce", "crm"})
 
 
 class TestValidateSourceSystem:

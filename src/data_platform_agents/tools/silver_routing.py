@@ -1,8 +1,6 @@
 """Silver-layer routing: validate source_system and compute YAML paths.
 
-Silver YAMLs live one directory deep, keyed by `source_system`, mirroring the
-BM Fabric Data Platform layout (the architecture reference, per
-[[reference_repos]]):
+Silver YAMLs live one directory deep, keyed by `source_system`:
 
     datalake/inputs/silver/{source_system}/{name}.yaml
 
@@ -10,30 +8,75 @@ Gold YAMLs are routed by `target_schema` (dimension|fact) and are left to the
 caller; this module owns the silver routing rules so they stay deterministic
 and code-enforced rather than hidden in an LLM prompt.
 
+The allowed `source_system` set is **per-engagement**, because each data
+platform built from this agent framework has its own bronze layout (BM uses
+`salesforce`/`sharepoint`; the Meridian sector accelerator uses `crm`/
+`custodian`/`market`/`reference`/`targets`; future demos will add more).
+Resolution order at import:
+
+    1. ``SILVER_ALLOWED_SOURCE_SYSTEMS`` env var (comma-separated; for ad-hoc
+       overrides in tests / verification scripts).
+    2. ``silver.allowed_source_systems`` in ``config/settings.yaml``.
+    3. ``DEFAULT_ALLOWED_SOURCE_SYSTEMS`` (BM shape) as a safe fallback.
+
 ADO: #56292 (Silver routing + mapping-doc template — cross-cutting prereq).
 """
 
 from __future__ import annotations
 
+import logging
+import os
 from pathlib import Path
 
-ALLOWED_SOURCE_SYSTEMS: frozenset[str] = frozenset(
+DEFAULT_ALLOWED_SOURCE_SYSTEMS: frozenset[str] = frozenset(
     {"salesforce", "sharepoint", "adls", "mapping", "transform"}
 )
 
 SILVER_INPUTS_SUBDIR = "datalake/inputs/silver"
 SILVER_FILES_PREFIX = "inputs/silver"
 
+_log = logging.getLogger(__name__)
+
 
 class InvalidSourceSystemError(ValueError):
     """Raised when a silver mapping declares a source_system outside the allowed set."""
 
 
-def validate_source_system(source_system: str | None) -> str:
-    """Return the normalised source_system or raise InvalidSourceSystemError.
+def _load_allowed_source_systems() -> frozenset[str]:
+    """Resolve the engagement-specific allowed set.
 
-    Allowed values: salesforce, sharepoint, adls, mapping, transform.
+    Env var > settings.yaml > BM default. Always lower-cased and stripped.
     """
+    env = os.environ.get("SILVER_ALLOWED_SOURCE_SYSTEMS")
+    if env:
+        values = {p.strip().lower() for p in env.split(",") if p.strip()}
+        if values:
+            return frozenset(values)
+
+    settings_path = (
+        Path(__file__).resolve().parent.parent.parent.parent / "config" / "settings.yaml"
+    )
+    if settings_path.is_file():
+        try:
+            import yaml as _yaml
+            data = _yaml.safe_load(settings_path.read_text()) or {}
+            silver_cfg = (data.get("silver") or {})
+            configured = silver_cfg.get("allowed_source_systems")
+            if isinstance(configured, list) and configured:
+                return frozenset(
+                    str(v).strip().lower() for v in configured if str(v).strip()
+                )
+        except Exception as e:  # pragma: no cover — defensive
+            _log.warning("silver_routing_config_load_failed", exc_info=e)
+
+    return DEFAULT_ALLOWED_SOURCE_SYSTEMS
+
+
+ALLOWED_SOURCE_SYSTEMS: frozenset[str] = _load_allowed_source_systems()
+
+
+def validate_source_system(source_system: str | None) -> str:
+    """Return the normalised source_system or raise InvalidSourceSystemError."""
     if not source_system or not isinstance(source_system, str):
         raise InvalidSourceSystemError(
             "source_system is required for silver tables "
