@@ -182,6 +182,39 @@ def test_open_question_added_and_deduped():
     assert rep2.skipped_duplicates == ["OQ-001"]
 
 
+def test_decision_retires_descoped_draft_requirement():
+    # the staleness gap: a decision that de-scopes a requirement must retire it
+    cat, _ = apply_proposals(empty_catalog(), CatalogProposals(requirements=[req("flag advisers with >10% AUM drop")]))
+    assert cat.user_stories[0].id == "US-001"
+    cat2, rep = apply_proposals(cat, CatalogProposals(decisions=[DecisionProposal(
+        title="Drop the 10% AUM drop flag from scope", decision_state="agreed",
+        summary="de-scoped this phase", removes_requirement_ids=["US-001"], citation=cit("drop"))]))
+    retired = next(s for s in cat2.user_stories if s.id == "US-001")
+    assert retired.superseded_by == "D-0001"          # retired, linked to the decision
+    assert rep.retired_by_decision == [("US-001", "D-0001")]
+    dec = cat2.decision_log_index[0]
+    assert dec.affects == ["US-001"]
+    assert [s.id for s in cat2.user_stories if s.superseded_by is None] == []  # nothing stale left
+
+
+def test_decision_cannot_retire_approved_requirement_without_adr():
+    cat = _catalog_with_approved_story()  # US-001 approved
+    cat2, rep = apply_proposals(cat, CatalogProposals(decisions=[DecisionProposal(
+        title="Remove board pack by region", decision_state="agreed",
+        summary="x", removes_requirement_ids=["US-001"], citation=cit("rm"))]))
+    assert next(s for s in cat2.user_stories if s.id == "US-001").superseded_by is None  # untouched
+    assert rep.retired_by_decision == []
+    assert rep.dropped and "approved" in rep.dropped[0].reason
+
+
+def test_decision_removes_unknown_requirement_is_noted():
+    cat, rep = apply_proposals(empty_catalog(), CatalogProposals(decisions=[DecisionProposal(
+        title="Drop X", decision_state="agreed", summary="x",
+        removes_requirement_ids=["US-999"], citation=cit("x"))]))
+    assert rep.dropped and "not a known user story" in rep.dropped[0].reason
+    assert len(cat.decision_log_index) == 1  # decision still recorded
+
+
 def test_decision_added_with_state_as_status():
     cat, rep = apply_proposals(empty_catalog(), CatalogProposals(decisions=[DecisionProposal(
         title="CRM is system of record", decision_state="agreed", summary="agreed in kickoff",

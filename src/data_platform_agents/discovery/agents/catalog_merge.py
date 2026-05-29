@@ -113,7 +113,7 @@ def apply_proposals(
     for p in proposals.open_questions:
         _apply_open_question(p, cat, report, oq_alloc)
     for p in proposals.decisions:
-        _apply_decision(p, cat, report, dec_alloc)
+        _apply_decision(p, cat, report, dec_alloc, us_by_id)
 
     # Schema gate — re-validate the whole thing.
     try:
@@ -278,11 +278,15 @@ def _apply_decision(
     cat: RequirementsCatalog,
     report: MaintainerReport,
     dec_alloc: _IdAllocator,
+    us_by_id: dict[str, UserStory],
 ) -> None:
-    for d in cat.decision_log_index:
-        if _norm(d.title) == _norm(p.title):
-            report.skipped_duplicates.append(d.id)
-            return
+    existing = next((d for d in cat.decision_log_index if _norm(d.title) == _norm(p.title)), None)
+    if existing is not None:
+        report.skipped_duplicates.append(existing.id)
+        # Even on a duplicate decision, honour any removals it carries — a
+        # re-stated decision shouldn't leave a de-scoped requirement live.
+        _retire_removed_requirements(p, existing.id, existing, report, us_by_id)
+        return
     if p.classification == "duplicate":
         report.skipped_duplicates.append(p.target_id or "(unknown)")
         return
@@ -296,6 +300,43 @@ def _apply_decision(
     )
     cat.decision_log_index.append(d)
     report.added.append(d.id)
+    _retire_removed_requirements(p, d.id, d, report, us_by_id)
+
+
+def _retire_removed_requirements(
+    p: DecisionProposal,
+    decision_id: str,
+    decision: DecisionSummary,
+    report: MaintainerReport,
+    us_by_id: dict[str, UserStory],
+) -> None:
+    """A decision that de-scopes requirements retires the live draft ones it
+    lists (audit-linked to the decision). Approved ones need an ADR -> flagged.
+
+    This is the deterministic safety net: even if the model logs a removal as a
+    decision rather than a 'withdraws' requirement, the requirement can't stay
+    stale as long as the decision names its IDs."""
+    for rid in p.removes_requirement_ids:
+        target = us_by_id.get(rid)
+        if target is None:
+            report.dropped.append(Dropped(
+                reason=f"decision {decision_id} lists removed requirement {rid!r} "
+                       f"which is not a known user story",
+                raw={"decision": decision_id, "removes": rid}))
+            continue
+        if target.superseded_by is not None:
+            continue  # already retired
+        if target.status == "approved":
+            report.dropped.append(Dropped(
+                reason=f"decision {decision_id} removes approved requirement "
+                       f"{rid}; an ADR is required to retire an approved item "
+                       f"(see #55683) — not auto-retired",
+                raw={"decision": decision_id, "removes": rid}))
+            continue
+        target.superseded_by = decision_id
+        if rid not in decision.affects:
+            decision.affects.append(rid)
+        report.retired_by_decision.append((rid, decision_id))
 
 
 def _surfaced_from(c: SourceCitation) -> str:

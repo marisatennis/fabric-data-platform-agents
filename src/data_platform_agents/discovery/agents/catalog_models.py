@@ -80,6 +80,11 @@ class DecisionProposal(_ProposalBase):
     summary: str = Field(min_length=1)
     decided_by: str | None = None
     citation: SourceCitation
+    #: Live requirement (user-story) IDs this decision removes / de-scopes.
+    #: The maintainer retires draft requirements listed here (audit-linked to
+    #: this decision) so a de-scoping decision can't leave a stale requirement
+    #: behind. Approved requirements are flagged instead (an ADR is required).
+    removes_requirement_ids: list[str] = Field(default_factory=list)
 
 
 class CatalogProposals(BaseModel):
@@ -131,6 +136,9 @@ class MaintainerReport(BaseModel):
 
     added: list[str] = Field(default_factory=list)            # new catalog IDs
     superseded: list[tuple[str, str]] = Field(default_factory=list)  # (old_id, new_id)
+    #: (requirement_id, decision_id) — draft requirements retired because a
+    #: decision de-scoped them. Distinct from `superseded` (refinement).
+    retired_by_decision: list[tuple[str, str]] = Field(default_factory=list)
     skipped_duplicates: list[str] = Field(default_factory=list)      # target IDs
     flagged_contradictions: list[Contradiction] = Field(default_factory=list)
     flagged_withdrawals: list[Withdrawal] = Field(default_factory=list)
@@ -138,11 +146,12 @@ class MaintainerReport(BaseModel):
 
     @property
     def wrote_anything(self) -> bool:
-        return bool(self.added or self.superseded)
+        return bool(self.added or self.superseded or self.retired_by_decision)
 
     def summary_line(self) -> str:
         return (
             f"added={len(self.added)} superseded={len(self.superseded)} "
+            f"retired_by_decision={len(self.retired_by_decision)} "
             f"dup={len(self.skipped_duplicates)} "
             f"contradictions={len(self.flagged_contradictions)} "
             f"withdrawals={len(self.flagged_withdrawals)} dropped={len(self.dropped)}"

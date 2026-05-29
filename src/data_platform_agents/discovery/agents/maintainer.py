@@ -81,14 +81,17 @@ Always set target_id when it is not "new".
 - open questions -> `open_questions`. Carry the citation; set blocking/phase.
 - decisions -> `decisions`. Set decision_state to "agreed" only if the artifact
   shows actual agreement; use "proposed" or "deferred" otherwise. Carry the
-  citation.
+  citation. IMPORTANT: if a decision removes, drops, or de-scopes an existing
+  requirement, list that requirement's ID(s) in `removes_requirement_ids` (look
+  them up in the CURRENT CATALOG above) so the stale requirement gets retired —
+  do NOT leave a requirement live that a decision has removed.
 
 ## Output
 Return ONLY JSON, no prose:
 {
   "requirements": [{"classification":"new","target_id":null,"kind":"stated","story":"...","use_case_title":"...","owner_name":null,"owner_role":null,"inference_rationale":null,"confidence":0.0,"citation":{...}}],
   "open_questions": [{"classification":"new","target_id":null,"question":"...","blocking":false,"suggested_phase":null,"confidence":0.0,"citation":{...}}],
-  "decisions": [{"classification":"new","target_id":null,"title":"...","decision_state":"agreed","summary":"...","decided_by":null,"confidence":0.0,"citation":{...}}]
+  "decisions": [{"classification":"new","target_id":null,"title":"...","decision_state":"agreed","summary":"...","decided_by":null,"removes_requirement_ids":[],"confidence":0.0,"citation":{...}}]
 }
 Citations must be copied verbatim from the extracted item.
 """
