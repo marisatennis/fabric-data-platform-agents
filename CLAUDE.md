@@ -1,65 +1,178 @@
-# CLAUDE.md — Agent repo conventions
+# Working on this repo with Claude Code
 
-Repo-specific guidance for Claude (and humans) working in
-`fabric-data-platform-agents`. Pair this with the project-level memories under
-`~/.claude/projects/.../memory/`.
+Quick-start guidance for future Claude sessions in `fabric-data-platform-agents`.
+For deep architecture see `docs/ARCHITECTURE.md`; for the end-to-end story see
+`docs/SHOWCASE.md`.
+
+## What this repo is
+
+Multi-agent platform that drives **ADO ticket → built Fabric table → tested PR**
+autonomously. Eight agents (`MappingParser`, `ConfigGenerator`,
+`PipelineValidator`, `DebugEngineer`, `Executor`, `Observer`, `Reconciler`,
+`ADOIntegrator`) plus deterministic helpers (`WorkspacePoolManager`,
+`FabricUploader`) orchestrated by `EndToEndTableWorkflow`. Provider-agnostic
+backend (Anthropic / Azure OpenAI).
+
+## The 14-step workflow (current main)
+
+`src/data_platform_agents/workflows/end_to_end_table.py::execute()`.
+
+1. `parse_mapping` — MappingParser (LLM)  *(skipped when `--from-yaml` set, #56364)*
+2. `generate_yaml` — ConfigGenerator (LLM)  *(skipped when `--from-yaml` set)*
+3. `validate_schema` — PipelineValidator (LLM)  *(skipped when `--from-yaml` set)*
+4. `lint_expressions` — `ExprLint` (deterministic gate)  *(skipped when `--from-yaml` set)*
+5. `resolve_dependencies` — `FabricClient` (deterministic gate, gold→gold;
+   gold→silver + silver→silver are follow-ups under epic #56291)
+6. `lease_pool` — WorkspacePoolManager
+7. `route_yaml` — `SilverRouter` (deterministic; writes YAML to
+   `datalake/inputs/{layer}/{routing-key}/{name}.yaml` and populates
+   `yaml_uploads`, #56292)
+8. `upload_yaml` — FabricUploader
+9. `run_{layer}` — Executor (template notebook, polled)
+10. `observe_{layer}` — Observer
+11. `verify_table_built` — `FabricClient` (deterministic gate — currently
+    short-circuiting on schema-enabled lakehouses, #56365)
+12. `reconcile` — Reconciler (gold only, if spec exists)
+13. `open_pr` — ADOIntegrator  *(replaced by `open_pr_skipped` when
+    `--skip-pr` is set, #56364)*
+14. `release_pool` — WorkspacePoolManager (always, in `finally`)
+
+Two bounded self-correction loops (`max_debug_iterations = 3`, ≤ 4 attempts):
+
+- **Loop A** wraps steps 2–4 (validate / lint failures → DebugEngineer → regen).
+- **Loop B** wraps steps 9–10 (build failure or Observer DQ verdict ≠ pass →
+  DebugEngineer → retry).
+
+`resolve_dependencies`, `verify_table_built`, `reconcile`, `open_pr` escalate
+immediately on failure (no retry).
+
+## Auth
+
+- **ADO REST + git push:** AAD bearer token, resource
+  `499b84ac-1321-427f-aa17-267ca6975798`. Get via:
+  ```bash
+  TOKEN=$(az account get-access-token --resource 499b84ac-1321-427f-aa17-267ca6975798 --query accessToken -o tsv)
+  git -c http.extraHeader="Authorization: Bearer $TOKEN" push
+  ```
+  PAT is supported as a fallback but not required.
+- **Fabric SQL endpoint:** AAD token, resource `https://database.windows.net/.default`.
+- **Always `git fetch origin main` before pushing** — never force-push.
 
 ## Real-Fabric verification is required
 
 Mock-only pytest is not enough for changes that affect Fabric side effects —
-routing, uploads, SQL emission, semantic-model queries. Mirror the rule from
-`feedback_real_data_verification.md`:
+routing, uploads, SQL emission, semantic-model queries. A "live" script that
+uploads bytes to a OneLake path and `GET`s the same URL back is a tautology —
+it proves the DFS API works, not that the agent's output is correct or that
+any Fabric-side processing actually consumes the file. True end-to-end means
+driving the real `EndToEndTableWorkflow` (via `dp-agents process-ticket
+--from-yaml --skip-pr` for verification) and `SELECT`ing against the
+resulting table to confirm rows + schema match the mapping spec.
 
-- Add a one-shot script under `scripts/` (driven by `dotenv` + the existing
-  `FabricClient` / `execute_sql_query` tools) that exercises the change on
-  the live workspace (`FABRIC_WORKSPACE_ID` / `FABRIC_LAKEHOUSE_ID` from
-  `.env`).
-- Run **multiple data scenarios**, including the negative path. For routing
-  work that means every allowed `source_system` plus a disallowed one;
-  for SQL work it means a representative built table plus the empty/all-NULL
-  edge.
-- Quote the live results (row counts, sentinel rates, file paths in
-  OneLake) in the PR description. Never claim verified on pytest output
-  alone.
-- Keep these scripts out of CI — they need live credentials and would be
-  flaky. Manual invocation only.
+See `scripts/verify_silver_routing_live.py` (routing smoke test) and
+`scripts/verify_workflow_e2e_meridian.py` / `scripts/verify_silver_data_meridian.py`
+(real-data harnesses) for examples. Keep these out of CI — they need live
+credentials and would be flaky.
 
-### A round-trip is not end-to-end
+## Layer overrides
 
-A "live" script that uploads bytes to a OneLake path and `GET`s the same
-URL back is a tautology — it proves the DFS API works, not that the agent's
-output is correct or that any Fabric-side processing actually consumes the
-file. `scripts/verify_silver_routing_live.py` is a **routing/upload smoke
-test**, not end-to-end verification. It uses hand-crafted YAML strings and
-never invokes the LLM agents, the silver/gold orchestrator notebooks, or
-the SQL endpoint.
+`.env` carries the gold defaults. `.env.silver` / `.env.gold` / `.env.bronze`
+hold layer-specific `FABRIC_WORKSPACE_ID`, `FABRIC_LAKEHOUSE_ID`, and
+`FABRIC_SQL_ENDPOINT_*` so switching layers is a single `source` command:
 
-True end-to-end verification for the build agents means: drive the real
-`EndToEndTableWorkflow` (via `dp-agents process-ticket`), let the LLM
-produce the YAML, let the silver/gold-template notebook run, then `SELECT`
-against the resulting table to confirm rows + schema match the mapping
-spec. Anything less is a smoke test — label it as such in the PR.
+```bash
+set -a; source .env; source .env.silver; set +a
+dp-agents process-ticket <ticket> --table <name> --layer silver \
+  --from-yaml <yaml> --skip-pr --repo-path <repo>
+```
 
-## Architecture authority
+Engagement-specific silver `source_system` values (Meridian: `crm`,
+`custodian`, `market`, `reference`, `targets`) live in `.env.silver` via
+`SILVER_ALLOWED_SOURCE_SYSTEMS` — **not** in the framework's
+`config/settings.yaml`, which stays BM-shaped by default.
 
-`bm_fabric_data_platform/` is the canonical reference (see
-`reference_repos`). When in doubt about layout, naming, or YAML shape, the
-agent's behaviour should match BM, not invent a new pattern. New conventions
-that diverge from BM need explicit user sign-off and a note in the relevant
-mapping template (`docs/mapping_templates/`).
+## Silver routing (#56292)
 
-## Code-enforced invariants, not prompt-only
+Source-of-truth for silver `source_system` rules:
 
-Routing rules, allowed-value sets, and structural guards live in code
-(`tools/silver_routing.py`, `discovery/guards.py`) and are unit-tested.
-Prompt instructions are a secondary defence — never the only one. If you
-catch yourself adding a rule to a system prompt, ask whether it belongs as a
-deterministic check first.
+- `ALLOWED_SOURCE_SYSTEMS` resolved by
+  `src/data_platform_agents/tools/silver_routing.py`:
+  `SILVER_ALLOWED_SOURCE_SYSTEMS` env > `silver.allowed_source_systems` in
+  `config/settings.yaml` > BM default (`{salesforce, sharepoint, adls,
+  mapping, transform}`).
+- The directory under `datalake/inputs/silver/` is the **routing key** (table
+  kind). `extensions.source_system` in the YAML can name the upstream lineage
+  source and may diverge for `transform/` tables — intentional; see the
+  divergence test in `tests/test_silver_routing.py`.
+- Silver mapping-doc template: `docs/mapping_templates/silver.md`.
+
+## YAML-derived DQ tests (`tools/yaml_tests.py`)
+
+Tests are derived from the generated YAML and embedded in the PR description.
+Check kinds:
+
+| Kind | What it does | Pass / fail / vacuous |
+|---|---|---|
+| `nonzero_count` | row-count, sentinel-presence | n > 0 = pass |
+| `zero_rows` | not-null, domain, grain-unique, FK-orphan | violations == 0 on sampled > 0 = pass; sampled == 0 = ⚠ vacuous |
+| `sentinel_rate` | per-FK sentinel-fallthrough rate | rate < 50% = pass (threshold hardcoded; #56310 to make configurable) |
+
+### Conventions the compiler understands
+
+- **Composite-grain facts:** `extensions.stage_plugin: check_duplicates` +
+  `natural_keys: [col, col]` on a stage. Wins over the single-NK fallback.
+- **Single-NK dims:** a column with `natural: true`.
+- **FK expression shapes (both supported):**
+  - BM canonical: `expression: "COALESCE(d_alias.dim_pk, 'SENTINEL')"`
+  - Agent canonical: `expression: "d_alias.dim_pk"` with `default: "SENTINEL"`
+    on the column.
+- **Schema routing from alias:** `d_*` → `dimension`, `f_*` → `fact`.
+- **`${defaults.*}` placeholders are skipped** — they would otherwise leak
+  into domain checks as literal allowed-values or into FK extraction as fake
+  sentinels.
+
+### What's NOT yet covered (open tickets)
+
+- BM's `check_unresolved_fks` stage-plugin sentinel shape — #56308
+- Real-data inject-then-assert harness (warehouse blocks `CREATE TABLE`) — #56309
+- Configurable sentinel-rate threshold — #56310
+- Incremental-load row-count delta — #56311
+- Silver-shape YAMLs (multi-source joins, watermark, partition-replace) — silver
+  epic #56291
+- Post-build hard-fail blocks PR auto-merge + diagnostic comment — **#56329 MVP**
+- LLM-driven diagnosis of failures — #56334
+- Bounded auto-retry on safe failure classes — #56335
+- Workflow from-yaml + skip-pr first-class — #56364
+- `_assert_table_built` short-circuits on schema-enabled lakehouses — #56365
+- Observer `log.deltagen_dq_nulls` missing on Meridian — #56366
+
+## Working conventions
+
+- **Worktrees for parallel work.** Always do new work in a fresh worktree off
+  `origin/main` so other branches aren't disturbed:
+  ```bash
+  git worktree add -b feature/<name> ../fabric-data-platform-agents-<name> origin/main
+  ```
+- **PR descriptions must list known gaps.** The reviewer needs to know what's
+  NOT covered. ADO description limit is 4000 chars — keep it tight.
+- **Verify against real data before claiming success.** Mocked unit tests prove
+  the interpretation logic; only real-data runs prove the SQL semantics. See
+  the verification harness pattern in PR #26409 (used `dotenv` + the existing
+  `execute_sql_query` tool driving the live SQL endpoint).
+- **Self-review before merge.** Re-read your own diff with a critical eye —
+  ask "what real YAML shape have I not tested? what placeholder substitution
+  could break the compiler? what failure mode would slip through?"
+- **Code-enforced invariants, not prompt-only.** Routing rules, allowed-value
+  sets, and structural guards live in code (`tools/silver_routing.py`,
+  `discovery/guards.py`) and are unit-tested. Prompt instructions are a
+  secondary defence — never the only one.
+- **Silver epic (#56291) decomposition:** source-aligned vs transform vs
+  bespoke. Routing/template (#56292) is the prereq; build hello-world via
+  #56293 next.
 
 ## Pre-existing test failures
 
-On `origin/main` (as of c81bfeb), these tests fail and are NOT regressions
-from current work:
+These tests fail on `origin/main` and are NOT regressions from current work:
 
 - `tests/test_new_agents.py::TestExecutor::test_run_succeeds_emits_load_id`
 - `tests/test_new_agents.py::TestExecutor::test_missing_orchestrator_notebook_fails`
@@ -68,28 +181,33 @@ from current work:
 
 A green run for your branch should match this baseline, not zero failures.
 
-## Silver routing (#56292)
+## Useful files
 
-Source-of-truth for silver `source_system` rules:
+- Workflow: `src/data_platform_agents/workflows/end_to_end_table.py`
+- Silver routing: `src/data_platform_agents/tools/silver_routing.py`
+- DQ tests: `src/data_platform_agents/tools/yaml_tests.py`
+- ADO + PR mechanics: `src/data_platform_agents/agents/ado_integrator.py`
+  (LLM tools + `_open_pr_deterministic` for commit / tests / PR)
+- Fabric SQL + REST: `src/data_platform_agents/tools/fabric_tools.py`
+- Env config: `.env` + `.env.{bronze,silver,gold}` at repo root
+  (`FABRIC_WORKSPACE_ID`, `FABRIC_LAKEHOUSE_ID`, `FABRIC_SQL_ENDPOINT_SERVER`,
+  `FABRIC_SQL_ENDPOINT_DATABASE`, `AZURE_DEVOPS_ORG`, `AZURE_DEVOPS_PROJECT`,
+  `SILVER_ALLOWED_SOURCE_SYSTEMS`)
 
-- `ALLOWED_SOURCE_SYSTEMS` in `src/data_platform_agents/tools/silver_routing.py`
-  — extend here AND add a BM real-data check before introducing a new value.
-- The directory under `datalake/inputs/silver/` is the **routing key**
-  (table kind). `extensions.source_system` in the YAML can name the
-  upstream lineage source and may diverge for `transform/` tables — this is
-  intentional; see the divergence test in `tests/test_silver_routing.py`.
+## Reference repos
 
-## Push / commit etiquette
+`/Users/mbrovira/Documents/repos/`:
 
-- Pull from ADO before pushing (`feedback_no_force_push`). The user
-  typically pushes themselves via the Fabric portal for Fabric items in
-  `platform/`; pure code changes can go via normal `git push`.
-- Don't commit `scripts/demo_*.py` or anything that doesn't belong to your
-  branch's scope — stage files by name, not `git add -A`.
+- `delta-gen/` — canonical Delta-Gen v2 engine (KPMG-UK/delta-gen)
+- `delta-gen-template/` — codegen template (vendors a delta-gen snapshot)
+- `bm_fabric_data_platform/` — production reference (authoritative for
+  architecture decisions; rich source of real YAML shapes the compiler will
+  eventually need to handle)
+- `fabric-data-platform-demos/` — sector demos (asset-management/Meridian) —
+  this is where the agent commits PRs to today
 
-## Parallel sessions
+## Known production-style data bug
 
-Multiple Claude sessions may be running in this repo on different feature
-branches. Before broad refactors, check `git branch -a` for `+` markers
-(branches checked out in other worktrees) and confirm scope orthogonality
-before touching shared files like `tools/file_tools.py`.
+`fact.f_aum_snapshot.FK_ProductID` is 100% `NO_PRODUCT` on the demo data
+(silver→product join broken). Filed as #56307. The PR #26409 sentinel-rate
+check catches this on rebuild.
