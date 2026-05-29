@@ -13,29 +13,34 @@ autonomously. Eight agents (`MappingParser`, `ConfigGenerator`,
 `FabricUploader`) orchestrated by `EndToEndTableWorkflow`. Provider-agnostic
 backend (Anthropic / Azure OpenAI).
 
-## The 13-step workflow (current main)
+## The 14-step workflow (current main)
 
 `src/data_platform_agents/workflows/end_to_end_table.py::execute()`.
 
-1. `parse_mapping` — MappingParser (LLM)
-2. `generate_yaml` — ConfigGenerator (LLM)
-3. `validate_schema` — PipelineValidator (LLM)
-4. `lint_expressions` — `ExprLint` (deterministic gate)
+1. `parse_mapping` — MappingParser (LLM)  *(skipped when `--from-yaml` set, #56364)*
+2. `generate_yaml` — ConfigGenerator (LLM)  *(skipped when `--from-yaml` set)*
+3. `validate_schema` — PipelineValidator (LLM)  *(skipped when `--from-yaml` set)*
+4. `lint_expressions` — `ExprLint` (deterministic gate)  *(skipped when `--from-yaml` set)*
 5. `resolve_dependencies` — `FabricClient` (deterministic gate, gold→gold;
    gold→silver + silver→silver are follow-ups under epic #56291)
 6. `lease_pool` — WorkspacePoolManager
-7. `upload_yaml` — FabricUploader
-8. `run_{layer}` — Executor (template notebook, polled)
-9. `observe_{layer}` — Observer
-10. `verify_table_built` — `FabricClient` (deterministic gate)
-11. `reconcile` — Reconciler (gold only, if spec exists)
-12. `open_pr` — ADOIntegrator (commit + tests + auto-complete)
-13. `release_pool` — WorkspacePoolManager (always, in `finally`)
+7. `route_yaml` — `SilverRouter` (deterministic; writes YAML to
+   `datalake/inputs/{layer}/{routing-key}/{name}.yaml` and populates
+   `yaml_uploads`, #56292)
+8. `upload_yaml` — FabricUploader
+9. `run_{layer}` — Executor (template notebook, polled)
+10. `observe_{layer}` — Observer
+11. `verify_table_built` — `FabricClient` (deterministic gate — currently
+    short-circuiting on schema-enabled lakehouses, #56365)
+12. `reconcile` — Reconciler (gold only, if spec exists)
+13. `open_pr` — ADOIntegrator  *(replaced by `open_pr_skipped` when
+    `--skip-pr` is set, #56364)*
+14. `release_pool` — WorkspacePoolManager (always, in `finally`)
 
 Two bounded self-correction loops (`max_debug_iterations = 3`, ≤ 4 attempts):
 
 - **Loop A** wraps steps 2–4 (validate / lint failures → DebugEngineer → regen).
-- **Loop B** wraps steps 8–9 (build failure or Observer DQ verdict ≠ pass →
+- **Loop B** wraps steps 9–10 (build failure or Observer DQ verdict ≠ pass →
   DebugEngineer → retry).
 
 `resolve_dependencies`, `verify_table_built`, `reconcile`, `open_pr` escalate
@@ -52,6 +57,54 @@ immediately on failure (no retry).
   PAT is supported as a fallback but not required.
 - **Fabric SQL endpoint:** AAD token, resource `https://database.windows.net/.default`.
 - **Always `git fetch origin main` before pushing** — never force-push.
+
+## Real-Fabric verification is required
+
+Mock-only pytest is not enough for changes that affect Fabric side effects —
+routing, uploads, SQL emission, semantic-model queries. A "live" script that
+uploads bytes to a OneLake path and `GET`s the same URL back is a tautology —
+it proves the DFS API works, not that the agent's output is correct or that
+any Fabric-side processing actually consumes the file. True end-to-end means
+driving the real `EndToEndTableWorkflow` (via `dp-agents process-ticket
+--from-yaml --skip-pr` for verification) and `SELECT`ing against the
+resulting table to confirm rows + schema match the mapping spec.
+
+See `scripts/verify_silver_routing_live.py` (routing smoke test) and
+`scripts/verify_workflow_e2e_meridian.py` / `scripts/verify_silver_data_meridian.py`
+(real-data harnesses) for examples. Keep these out of CI — they need live
+credentials and would be flaky.
+
+## Layer overrides
+
+`.env` carries the gold defaults. `.env.silver` / `.env.gold` / `.env.bronze`
+hold layer-specific `FABRIC_WORKSPACE_ID`, `FABRIC_LAKEHOUSE_ID`, and
+`FABRIC_SQL_ENDPOINT_*` so switching layers is a single `source` command:
+
+```bash
+set -a; source .env; source .env.silver; set +a
+dp-agents process-ticket <ticket> --table <name> --layer silver \
+  --from-yaml <yaml> --skip-pr --repo-path <repo>
+```
+
+Engagement-specific silver `source_system` values (Meridian: `crm`,
+`custodian`, `market`, `reference`, `targets`) live in `.env.silver` via
+`SILVER_ALLOWED_SOURCE_SYSTEMS` — **not** in the framework's
+`config/settings.yaml`, which stays BM-shaped by default.
+
+## Silver routing (#56292)
+
+Source-of-truth for silver `source_system` rules:
+
+- `ALLOWED_SOURCE_SYSTEMS` resolved by
+  `src/data_platform_agents/tools/silver_routing.py`:
+  `SILVER_ALLOWED_SOURCE_SYSTEMS` env > `silver.allowed_source_systems` in
+  `config/settings.yaml` > BM default (`{salesforce, sharepoint, adls,
+  mapping, transform}`).
+- The directory under `datalake/inputs/silver/` is the **routing key** (table
+  kind). `extensions.source_system` in the YAML can name the upstream lineage
+  source and may diverge for `transform/` tables — intentional; see the
+  divergence test in `tests/test_silver_routing.py`.
+- Silver mapping-doc template: `docs/mapping_templates/silver.md`.
 
 ## YAML-derived DQ tests (`tools/yaml_tests.py`)
 
@@ -89,6 +142,9 @@ Check kinds:
 - Post-build hard-fail blocks PR auto-merge + diagnostic comment — **#56329 MVP**
 - LLM-driven diagnosis of failures — #56334
 - Bounded auto-retry on safe failure classes — #56335
+- Workflow from-yaml + skip-pr first-class — #56364
+- `_assert_table_built` short-circuits on schema-enabled lakehouses — #56365
+- Observer `log.deltagen_dq_nulls` missing on Meridian — #56366
 
 ## Working conventions
 
@@ -106,20 +162,37 @@ Check kinds:
 - **Self-review before merge.** Re-read your own diff with a critical eye —
   ask "what real YAML shape have I not tested? what placeholder substitution
   could break the compiler? what failure mode would slip through?"
+- **Code-enforced invariants, not prompt-only.** Routing rules, allowed-value
+  sets, and structural guards live in code (`tools/silver_routing.py`,
+  `discovery/guards.py`) and are unit-tested. Prompt instructions are a
+  secondary defence — never the only one.
 - **Silver epic (#56291) decomposition:** source-aligned vs transform vs
   bespoke. Routing/template (#56292) is the prereq; build hello-world via
   #56293 next.
 
+## Pre-existing test failures
+
+These tests fail on `origin/main` and are NOT regressions from current work:
+
+- `tests/test_new_agents.py::TestExecutor::test_run_succeeds_emits_load_id`
+- `tests/test_new_agents.py::TestExecutor::test_missing_orchestrator_notebook_fails`
+- `tests/test_new_agents.py::TestExecutor::test_run_failed_status_is_propagated`
+- `tests/test_new_agents.py::TestReconciler::test_no_spec_anywhere_fails_with_helpful_message`
+
+A green run for your branch should match this baseline, not zero failures.
+
 ## Useful files
 
 - Workflow: `src/data_platform_agents/workflows/end_to_end_table.py`
+- Silver routing: `src/data_platform_agents/tools/silver_routing.py`
 - DQ tests: `src/data_platform_agents/tools/yaml_tests.py`
 - ADO + PR mechanics: `src/data_platform_agents/agents/ado_integrator.py`
   (LLM tools + `_open_pr_deterministic` for commit / tests / PR)
 - Fabric SQL + REST: `src/data_platform_agents/tools/fabric_tools.py`
-- Env config: `.env` at repo root
+- Env config: `.env` + `.env.{bronze,silver,gold}` at repo root
   (`FABRIC_WORKSPACE_ID`, `FABRIC_LAKEHOUSE_ID`, `FABRIC_SQL_ENDPOINT_SERVER`,
-  `FABRIC_SQL_ENDPOINT_DATABASE`, `AZURE_DEVOPS_ORG`, `AZURE_DEVOPS_PROJECT`)
+  `FABRIC_SQL_ENDPOINT_DATABASE`, `AZURE_DEVOPS_ORG`, `AZURE_DEVOPS_PROJECT`,
+  `SILVER_ALLOWED_SOURCE_SYSTEMS`)
 
 ## Reference repos
 

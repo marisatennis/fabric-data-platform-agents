@@ -126,11 +126,43 @@ def _parse_mapping_content(content: str, file_path: str) -> dict[str, Any]:
     path = Path(file_path)
     parts = path.parts
 
-    # Try to find layer (silver, gold) in path
-    for part in parts:
-        if part.lower() in ("silver", "gold", "bronze"):
-            result["layer"] = part.lower()
+    # Try to find layer (silver, gold) in path; if silver, the next path
+    # component is conventionally the source_system (salesforce|sharepoint|...).
+    lower_parts = [p.lower() for p in parts]
+    for i, part in enumerate(lower_parts):
+        if part in ("silver", "gold", "bronze"):
+            result["layer"] = part
+            if part == "silver" and i + 1 < len(lower_parts) - 1:
+                # next component is the source_system subdir
+                result["source_system"] = lower_parts[i + 1]
             break
+
+    # Fallback: derive layer from a "## <layer> layer table" heading in the doc
+    # body when the path doesn't reveal it (common for ad-hoc mapping files).
+    if not result["layer"]:
+        layer_heading = re.search(
+            r"^#+\s*(silver|gold|bronze)\s+layer\s+table",
+            content,
+            re.IGNORECASE | re.MULTILINE,
+        )
+        if layer_heading:
+            result["layer"] = layer_heading.group(1).lower()
+
+    # Header-based source_system override for silver (e.g. heading
+    # "### silver.salesforce.account"). Anchored to a heading line so
+    # non-heading mentions (e.g. a gold doc citing a silver source-table) don't
+    # match. Only applied when layer is silver or absent — never overrides a
+    # detected gold/bronze layer.
+    if result["layer"] in ("silver", "") and not result["source_system"]:
+        header_ss = re.search(
+            r"^#+\s*silver\.([a-z][a-z0-9_]*)\.[a-z][a-z0-9_]*",
+            content,
+            re.IGNORECASE | re.MULTILINE,
+        )
+        if header_ss:
+            result["source_system"] = header_ss.group(1).lower()
+            if not result["layer"]:
+                result["layer"] = "silver"
 
     # Table name from filename (remove .MD extension)
     result["table_name"] = path.stem.lower()

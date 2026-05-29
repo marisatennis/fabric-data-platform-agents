@@ -225,6 +225,22 @@ def create_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Resolve inputs and exit without invoking the workflow",
     )
+    pt_parser.add_argument(
+        "--from-yaml",
+        dest="from_yaml",
+        type=str,
+        default=None,
+        help="Path to an existing delta-gen YAML. Skips MappingParser + "
+             "ConfigGenerator + PipelineValidator + lint and uses the file "
+             "directly. For verification + rebuilds (ADO #56364).",
+    )
+    pt_parser.add_argument(
+        "--skip-pr",
+        dest="skip_pr",
+        action="store_true",
+        help="Skip the ADOIntegrator open_pr step. Verification runs must "
+             "set this so they don't open real PRs (ADO #56364).",
+    )
 
     # Discovery agent — pre-build engagement intake (#55674 epic).
     # Subcommands live under `dp-agents discovery <subcommand>`.
@@ -459,6 +475,8 @@ async def run_process_ticket(args: argparse.Namespace, runtime: AgentRuntime) ->
         table_name=args.table_name,
         layer=args.layer,
         run_files=args.run_files or [],
+        from_yaml=getattr(args, "from_yaml", None),
+        skip_pr=bool(getattr(args, "skip_pr", False)),
     )
 
     print("\n" + "=" * 60)

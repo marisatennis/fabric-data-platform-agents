@@ -79,6 +79,14 @@ class EndToEndTableWorkflow(BaseWorkflow):
         table_name = kwargs["table_name"]
         layer = kwargs["layer"]
 
+        # Verification kwargs (ADO #56364 — support running from an existing
+        # YAML and skip the PR step). When ``from_yaml`` is given, the workflow
+        # bypasses MappingParser+ConfigGenerator+PipelineValidator+lint and
+        # uses the file's contents as ``yaml_config`` directly. When
+        # ``skip_pr`` is true, ADOIntegrator is skipped at the end.
+        from_yaml = kwargs.get("from_yaml")
+        skip_pr = bool(kwargs.get("skip_pr"))
+
         # Scope the orchestrator run to just this ticket's table by default, so
         # one ticket builds one table (not the whole layer). An explicit
         # run_files kwarg overrides. The Executor passes this to the notebook,
@@ -96,6 +104,17 @@ class EndToEndTableWorkflow(BaseWorkflow):
             },
         )
 
+        # Seed yaml_config from disk and skip the LLM YAML pipeline.
+        if from_yaml:
+            from pathlib import Path as _P
+            yaml_path = _P(from_yaml)
+            if not yaml_path.is_file():
+                result.error = f"from_yaml file not found: {yaml_path}"
+                result.status = WorkflowStatus.FAILED
+                return result
+            context.artifacts["yaml_config"] = yaml_path.read_text()
+            self.log.info("from_yaml_seeded", path=str(yaml_path))
+
         agents = {
             "MappingParser": MappingParser(self.runtime),
             "ConfigGenerator": ConfigGenerator(self.runtime),
@@ -109,11 +128,12 @@ class EndToEndTableWorkflow(BaseWorkflow):
             "ADOIntegrator": ADOIntegrator(self.runtime),
         }
 
-        # ---- 1. parse_mapping ----
-        if not await self._run_step(result, context, agents["MappingParser"],
-                                    "parse_mapping",
-                                    task=f"Parse the mapping file for {table_name} linked to ticket {ticket_id}"):
-            return self._escalate(result, context, agents, "parse_mapping_failed")
+        # ---- 1. parse_mapping (skipped when from_yaml is set) ----
+        if not from_yaml:
+            if not await self._run_step(result, context, agents["MappingParser"],
+                                        "parse_mapping",
+                                        task=f"Parse the mapping file for {table_name} linked to ticket {ticket_id}"):
+                return self._escalate(result, context, agents, "parse_mapping_failed")
 
         # ---- 2. generate_yaml + 3. validate_schema (with debug loop) ----
         # The LLM validator can give false passes (it may paraphrase expressions
@@ -122,32 +142,33 @@ class EndToEndTableWorkflow(BaseWorkflow):
         # the real source schema — catching e.g. hash(TargetAlias) which the
         # engine cannot resolve. A lint failure is treated like a validation
         # failure and fed back to the DebugEngineer.
-        for attempt in range(self.max_debug_iterations + 1):
-            if await self._run_step(result, context, agents["ConfigGenerator"],
-                                    f"generate_yaml_attempt_{attempt + 1}",
-                                    task="Generate the delta-gen YAML config from the parsed mapping spec"):
-                if await self._run_step(result, context, agents["PipelineValidator"],
-                                        f"validate_schema_attempt_{attempt + 1}",
-                                        task="Validate the generated YAML config against the delta-gen schema"):
-                    lint_problems = await self._lint_expressions(context)
-                    step = self._add_step(result, f"lint_expressions_attempt_{attempt + 1}", "ExprLint")
-                    self._complete_step(
-                        step,
-                        type("R", (), {"success": not lint_problems, "status": None,
-                                       "error": None if not lint_problems else "; ".join(lint_problems),
-                                       "output": lint_problems, "artifacts": {}})(),
-                    )
-                    if not lint_problems:
-                        break
-                    # feed the deterministic errors to the debugger
-                    context.artifacts["validation_errors"] = lint_problems
-                    self.log.warning("expr_lint_failed", problems=lint_problems)
-            if attempt < self.max_debug_iterations:
-                await self._run_step(result, context, agents["DebugEngineer"],
-                                     f"debug_yaml_attempt_{attempt + 1}",
-                                     task="Identify the YAML generation or validation error and propose a fix")
-        else:
-            return self._escalate(result, context, agents, "yaml_validation_failed")
+        if not from_yaml:
+            for attempt in range(self.max_debug_iterations + 1):
+                if await self._run_step(result, context, agents["ConfigGenerator"],
+                                        f"generate_yaml_attempt_{attempt + 1}",
+                                        task="Generate the delta-gen YAML config from the parsed mapping spec"):
+                    if await self._run_step(result, context, agents["PipelineValidator"],
+                                            f"validate_schema_attempt_{attempt + 1}",
+                                            task="Validate the generated YAML config against the delta-gen schema"):
+                        lint_problems = await self._lint_expressions(context)
+                        step = self._add_step(result, f"lint_expressions_attempt_{attempt + 1}", "ExprLint")
+                        self._complete_step(
+                            step,
+                            type("R", (), {"success": not lint_problems, "status": None,
+                                           "error": None if not lint_problems else "; ".join(lint_problems),
+                                           "output": lint_problems, "artifacts": {}})(),
+                        )
+                        if not lint_problems:
+                            break
+                        # feed the deterministic errors to the debugger
+                        context.artifacts["validation_errors"] = lint_problems
+                        self.log.warning("expr_lint_failed", problems=lint_problems)
+                if attempt < self.max_debug_iterations:
+                    await self._run_step(result, context, agents["DebugEngineer"],
+                                         f"debug_yaml_attempt_{attempt + 1}",
+                                         task="Identify the YAML generation or validation error and propose a fix")
+            else:
+                return self._escalate(result, context, agents, "yaml_validation_failed")
 
         # ---- 3b. dependency gate: a table that joins to other gold tables
         # (e.g. a fact referencing dimensions) needs those built FIRST. Verify
@@ -174,6 +195,21 @@ class EndToEndTableWorkflow(BaseWorkflow):
             return self._escalate(result, context, agents, "no_pool_available")
 
         try:
+            # ---- 4b. route YAML to the right local + remote path -----------------
+            # Silver YAMLs live under datalake/inputs/silver/{source_system}/{name}.yaml;
+            # gold under datalake/inputs/gold/{dimension|fact}/{name}.yaml. Done in
+            # code (not in the LLM) so the routing rule is auditable and uniform.
+            route_ok, route_detail = self._route_yaml_for_upload(context)
+            step = self._add_step(result, "route_yaml", "SilverRouter")
+            self._complete_step(
+                step,
+                type("R", (), {"success": route_ok, "status": None,
+                               "error": None if route_ok else route_detail,
+                               "output": route_detail, "artifacts": {}})(),
+            )
+            if not route_ok:
+                return self._escalate(result, context, agents, f"yaml_routing_failed: {route_detail}")
+
             # ---- 5. upload_yaml ----
             if not await self._run_step(result, context, agents["FabricUploader"],
                                         "upload_yaml",
@@ -237,10 +273,21 @@ class EndToEndTableWorkflow(BaseWorkflow):
                     return self._escalate(result, context, agents, "reconcile_failed")
 
             # ---- 9. open_pr (auto-merge to main per locked policy) ----
-            if not await self._run_step(result, context, agents["ADOIntegrator"],
-                                        "open_pr",
-                                        task="Commit YAMLs to a feature branch, open PR to main with auto-complete enabled, link to ticket"):
-                return self._escalate(result, context, agents, "pr_open_failed")
+            if skip_pr:
+                step = self._add_step(result, "open_pr_skipped", "ADOIntegrator")
+                self._complete_step(
+                    step,
+                    type("R", (), {"success": True, "status": None,
+                                   "error": None,
+                                   "output": "skip_pr=true (verification mode)",
+                                   "artifacts": {}})(),
+                )
+                self.log.info("open_pr_skipped", reason="skip_pr_flag")
+            else:
+                if not await self._run_step(result, context, agents["ADOIntegrator"],
+                                            "open_pr",
+                                            task="Commit YAMLs to a feature branch, open PR to main with auto-complete enabled, link to ticket"):
+                    return self._escalate(result, context, agents, "pr_open_failed")
 
         finally:
             # Always release the pool, even on failure
@@ -347,6 +394,73 @@ class EndToEndTableWorkflow(BaseWorkflow):
                     return val
         table_name = context.artifacts.get("table_name", "") or ""
         return "fact" if table_name.startswith("f_") else "dimension"
+
+    def _route_yaml_for_upload(self, context: AgentContext) -> tuple[bool, str]:
+        """Write the generated YAML to its layered local path and populate
+        ``yaml_uploads`` with the matching Files/-relative remote path.
+
+        Silver routing (the focus of ADO #56292) uses ``extensions.source_system``
+        validated against the allowed set in ``silver_routing``. Gold falls back
+        to ``target_schema`` (dimension/fact). Returns ``(ok, detail)``.
+        """
+        import yaml as _yaml
+
+        from ..tools.silver_routing import (
+            InvalidSourceSystemError,
+            compute_silver_local_path,
+            compute_silver_remote_path,
+        )
+
+        yaml_config = context.artifacts.get("yaml_config")
+        if not yaml_config or not isinstance(yaml_config, str):
+            return False, "missing yaml_config artifact"
+
+        try:
+            parsed = _yaml.safe_load(yaml_config) or {}
+        except _yaml.YAMLError as e:
+            return False, f"yaml_config is not valid YAML: {e}"
+
+        if not isinstance(parsed, dict):
+            return False, "yaml_config did not parse to a mapping"
+
+        name = parsed.get("name") or context.artifacts.get("table_name")
+        layer = parsed.get("layer") or context.artifacts.get("layer")
+        if not name or not layer:
+            return False, f"yaml_config missing name/layer (name={name!r}, layer={layer!r})"
+
+        repo_path = context.artifacts.get("repo_path")
+        if not repo_path:
+            return False, "repo_path artifact is required to route YAML"
+
+        if layer == "silver":
+            ext = parsed.get("extensions") or {}
+            source_system = ext.get("source_system")
+            try:
+                local_path = compute_silver_local_path(repo_path, name, source_system)
+                remote_path = compute_silver_remote_path(name, source_system)
+            except (InvalidSourceSystemError, ValueError) as e:
+                return False, f"silver routing failed: {e}"
+        elif layer == "gold":
+            target_schema = parsed.get("target_schema") or self._target_schema(context)
+            if target_schema not in ("dimension", "fact"):
+                return False, f"gold target_schema must be dimension|fact (got {target_schema!r})"
+            from pathlib import Path
+            local_path = Path(repo_path) / "datalake/inputs/gold" / target_schema / f"{name}.yaml"
+            remote_path = f"inputs/gold/{target_schema}/{name}.yaml"
+        else:
+            return False, f"unsupported layer for routing: {layer!r}"
+
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        local_path.write_text(yaml_config)
+
+        context.artifacts["yaml_uploads"] = [
+            {
+                "local_path": str(local_path),
+                "layer": layer,
+                "remote_path": remote_path,
+            }
+        ]
+        return True, f"routed {layer} YAML to {remote_path}"
 
     async def _assert_table_built(self, table_name: str, schema: str = "dimension") -> tuple[bool, str]:
         """Confirm the target table exists in OneLake AND has rows.
