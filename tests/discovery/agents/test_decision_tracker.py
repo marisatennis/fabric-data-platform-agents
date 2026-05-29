@@ -87,6 +87,36 @@ async def test_draft_is_idempotent(mock_runtime, tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_dedup_when_title_differs_from_summary(mock_runtime, tmp_path):
+    # Regression: the LLM rewrites the summary into a different title. A second
+    # ingest of the same decision must NOT create a duplicate ADR.
+    repo = EngagementRepo(tmp_path)
+    agent = DecisionTracker(mock_runtime)
+    summary = "Treat the CRM as the single source of truth"
+    title = "Use the CRM as the system of record for the client-adviser relationship"
+    _drafts(mock_runtime, [{"index": 0, "title": title, "body": "x"}])
+    r1 = await agent.draft_from_extraction(extraction(summary), repo=repo, today=TODAY)
+    assert r1.proposed == ["D-0001"]
+    # run 2: same summary; model drafts the same title and flags duplicate_of
+    _drafts(mock_runtime, [{"index": 0, "title": title, "body": "x", "duplicate_of": title}])
+    r2 = await agent.draft_from_extraction(extraction(summary), repo=repo, today=TODAY)
+    assert r2.proposed == []                      # no duplicate created
+    assert len(repo.list_decisions()) == 1
+
+
+@pytest.mark.asyncio
+async def test_affects_requirements_linked(mock_runtime, tmp_path):
+    repo = EngagementRepo(tmp_path)
+    _drafts(mock_runtime, [{"index": 0, "title": "Drop the AUM flag", "body": "x"}])
+    agent = DecisionTracker(mock_runtime)
+    await agent.draft_from_extraction(
+        extraction("Drop the 10% AUM flag"), repo=repo, today=TODAY,
+        affects_by_summary={"Drop the 10% AUM flag": ["US-002"]})
+    rec, _ = repo.read_decision("D-0001")
+    assert rec.affects_requirements == ["US-002"]
+
+
+@pytest.mark.asyncio
 async def test_id_allocation_continues(mock_runtime, tmp_path):
     repo = EngagementRepo(tmp_path)
     _drafts(mock_runtime, [{"index": 0, "title": "First", "body": "x"}])
@@ -112,6 +142,22 @@ async def test_approve_round_trip(mock_runtime, tmp_path):
     reread, _ = repo.read_decision("D-0001")
     assert reread.status == "approved" and reread.approver.name == "Priya"
     assert reread.approval_evidence[0].quote == "Approved."
+
+
+@pytest.mark.asyncio
+async def test_approve_refuses_placeholder_approver(mock_runtime, tmp_path):
+    # A proposed ADR carries a TBD placeholder approver; approving without
+    # supplying a real one must be refused (defensibility).
+    from data_platform_agents.discovery.guards import GuardViolation
+
+    repo = EngagementRepo(tmp_path)
+    agent = DecisionTracker(mock_runtime)
+    _drafts(mock_runtime, [{"index": 0, "title": "CRM SoR", "body": "x"}])
+    await agent.draft_from_extraction(extraction("CRM SoR"), repo=repo, today=TODAY)
+    ev = MeetingEvidence(meeting_id="M1", timestamp="00:05:00", speaker="P", quote="ok")
+    with pytest.raises(GuardViolation, match="placeholder approver"):
+        agent.approve("D-0001", repo=repo, approval_evidence=[ev],
+                      date_decided=date(2026, 5, 30))  # no approver passed
 
 
 @pytest.mark.asyncio
