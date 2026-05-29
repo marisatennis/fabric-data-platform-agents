@@ -18,28 +18,24 @@ azure:
     workspace_id: ${FABRIC_WORKSPACE_ID}
     lakehouse_id: ${FABRIC_LAKEHOUSE_ID}
 
-# Silver-layer routing — engagement-specific allowed source_system values.
+# Silver-layer routing — allowed source_system values for this engagement.
 # The routing helper (tools/silver_routing.py) writes silver YAMLs to
 # datalake/inputs/silver/{source_system}/{name}.yaml and rejects values not
-# in this set. Each engagement repo can override by editing this list.
+# in this set.
 #
-# Default = BM Fabric Data Platform (the architectural reference).
-# Meridian (asset-management sector accelerator) adds: crm, custodian,
-# market, reference, targets.
+# Framework default = BM Fabric Data Platform (the architectural reference).
+# Engagements with different source_systems (e.g. Meridian: crm, custodian,
+# market, reference, targets) MUST override this — preferred via the
+# SILVER_ALLOWED_SOURCE_SYSTEMS env var (see .env.<layer> files) or by
+# editing this list in the engagement's own copy of settings.yaml. Do not
+# accumulate engagement values in the framework default.
 silver:
   allowed_source_systems:
-    # BM
     - salesforce
     - sharepoint
     - adls
     - mapping
     - transform
-    # Meridian sector accelerator
-    - crm
-    - custodian
-    - market
-    - reference
-    - targets
 
 # Data Platform paths (relative to REPO_PATH or absolute)
 paths:
