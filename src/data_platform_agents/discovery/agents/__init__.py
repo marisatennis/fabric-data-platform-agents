@@ -38,6 +38,8 @@ from .extraction import (
     NormalizedArtifact,
     verify_citation,
 )
+from .approval_capture import ApprovalCapture
+from .approval_models import ApprovalVerdict, CaptureResult
 from .contradiction_finder import ContradictionFinder
 from .contradiction_models import (
     ConflictSide,
@@ -90,4 +92,8 @@ __all__ = [
     "ContradictionFinding",
     "ContradictionReport",
     "ConflictSide",
+    # approval capture (#55688)
+    "ApprovalCapture",
+    "CaptureResult",
+    "ApprovalVerdict",
 ]
