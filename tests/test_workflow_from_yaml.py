@@ -122,6 +122,89 @@ async def test_skip_pr_records_open_pr_skipped_instead_of_open_pr(
 
 
 @pytest.mark.asyncio
+async def test_from_yaml_invalid_yaml_fails_with_parser_error(
+    workflow, tmp_path: Path
+):
+    """Malformed YAML must fail with a clear parser error in result.error."""
+    bad = tmp_path / "broken.yaml"
+    bad.write_text("name: foo\n  invalid_indent: true\nlayer: silver\n")
+
+    result = await workflow.execute(
+        request="test", ticket_id="0",
+        repo_path=str(tmp_path), table_name="foo", layer="silver",
+        from_yaml=str(bad), skip_pr=True,
+    )
+    assert result.status == WorkflowStatus.FAILED
+    assert "not valid YAML" in (result.error or "")
+    assert result.steps == []
+
+
+@pytest.mark.asyncio
+async def test_from_yaml_missing_required_keys_fails(workflow, tmp_path: Path):
+    """YAML missing name/layer must fail before any agent runs."""
+    p = tmp_path / "missing.yaml"
+    p.write_text("description: just a comment\nfoo: bar\n")
+
+    result = await workflow.execute(
+        request="test", ticket_id="0",
+        repo_path=str(tmp_path), table_name="x", layer="silver",
+        from_yaml=str(p), skip_pr=True,
+    )
+    assert result.status == WorkflowStatus.FAILED
+    assert "missing required keys" in (result.error or "")
+    assert result.steps == []
+
+
+@pytest.mark.asyncio
+async def test_from_yaml_name_mismatch_fails(workflow, tmp_path: Path):
+    """from_yaml's name must match --table."""
+    p = tmp_path / "yml.yaml"
+    p.write_text("name: actually_account\nlayer: silver\nextensions:\n  source_system: salesforce\n")
+
+    result = await workflow.execute(
+        request="test", ticket_id="0",
+        repo_path=str(tmp_path), table_name="user", layer="silver",
+        from_yaml=str(p), skip_pr=True,
+    )
+    assert result.status == WorkflowStatus.FAILED
+    err = result.error or ""
+    assert "name" in err and "actually_account" in err and "user" in err
+    assert result.steps == []
+
+
+@pytest.mark.asyncio
+async def test_from_yaml_layer_mismatch_fails(workflow, tmp_path: Path):
+    """from_yaml's layer must match --layer."""
+    p = tmp_path / "yml.yaml"
+    p.write_text("name: foo\nlayer: gold\ntarget_schema: dimension\n")
+
+    result = await workflow.execute(
+        request="test", ticket_id="0",
+        repo_path=str(tmp_path), table_name="foo", layer="silver",
+        from_yaml=str(p), skip_pr=True,
+    )
+    assert result.status == WorkflowStatus.FAILED
+    err = result.error or ""
+    assert "layer" in err and "gold" in err and "silver" in err
+
+
+@pytest.mark.asyncio
+async def test_from_yaml_silver_without_source_system_fails(workflow, tmp_path: Path):
+    """Silver YAML without extensions.source_system fails before routing."""
+    p = tmp_path / "yml.yaml"
+    p.write_text("name: foo\nlayer: silver\nextensions: {}\n")
+
+    result = await workflow.execute(
+        request="test", ticket_id="0",
+        repo_path=str(tmp_path), table_name="foo", layer="silver",
+        from_yaml=str(p), skip_pr=True,
+    )
+    assert result.status == WorkflowStatus.FAILED
+    assert "source_system" in (result.error or "")
+    assert result.steps == []
+
+
+@pytest.mark.asyncio
 async def test_without_skip_pr_invokes_open_pr_agent(
     workflow, tmp_path: Path, sample_yaml_config: str
 ):

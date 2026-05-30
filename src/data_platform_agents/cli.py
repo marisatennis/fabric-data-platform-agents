@@ -230,16 +230,21 @@ def create_parser() -> argparse.ArgumentParser:
         dest="from_yaml",
         type=str,
         default=None,
-        help="Path to an existing delta-gen YAML. Skips MappingParser + "
-             "ConfigGenerator + PipelineValidator + lint and uses the file "
-             "directly. For verification + rebuilds (ADO #56364).",
+        metavar="PATH",
+        help="Run from an existing delta-gen YAML instead of generating "
+             "one from a mapping doc. Skips MappingParser + ConfigGenerator "
+             "+ PipelineValidator + expression lint. Routing, upload, "
+             "Executor, Observer, verify_table_built still run. Use for "
+             "verification runs and table rebuilds.",
     )
     pt_parser.add_argument(
         "--skip-pr",
         dest="skip_pr",
         action="store_true",
-        help="Skip the ADOIntegrator open_pr step. Verification runs must "
-             "set this so they don't open real PRs (ADO #56364).",
+        help="Skip ADOIntegrator open_pr. The run still uploads and "
+             "executes against the target workspace; only the PR-creation "
+             "step is suppressed. Required for verification runs so they "
+             "don't open real PRs against main.",
     )
 
     # Discovery agent — pre-build engagement intake (#55674 epic).
@@ -449,6 +454,27 @@ async def run_process_ticket(args: argparse.Namespace, runtime: AgentRuntime) ->
     if not Path(repo_path).is_dir():
         print(f"Error: repo path does not exist: {repo_path}")
         return 2
+
+    # Early validation of --from-yaml so the user gets immediate feedback
+    # instead of going through runtime / workspace setup first.
+    from_yaml = getattr(args, "from_yaml", None)
+    if from_yaml:
+        fy = Path(from_yaml)
+        if not fy.is_file():
+            print(f"Error: --from-yaml file not found: {fy}")
+            return 2
+        try:
+            repo_resolved = Path(repo_path).resolve()
+            fy_resolved = fy.resolve()
+            fy_resolved.relative_to(repo_resolved)
+        except ValueError:
+            print(
+                f"Error: --from-yaml path is not under --repo-path; the "
+                f"routed local write would land outside the repo.\n"
+                f"  --from-yaml : {fy_resolved}\n"
+                f"  --repo-path : {repo_resolved}"
+            )
+            return 2
 
     logger.info(
         "starting_process_ticket",

@@ -74,6 +74,32 @@ See `scripts/verify_silver_routing_live.py` (routing smoke test) and
 (real-data harnesses) for examples. Keep these out of CI — they need live
 credentials and would be flaky.
 
+## Verification mode (`--from-yaml` + `--skip-pr`)
+
+For verification runs and table rebuilds, drive the workflow without the
+LLM YAML pipeline and without opening a PR:
+
+```bash
+dp-agents process-ticket <ticket-id> \
+  --table <name> --layer silver \
+  --from-yaml <path/to/existing.yaml> \
+  --skip-pr \
+  --repo-path <data-platform-repo>
+```
+
+What it skips: MappingParser, ConfigGenerator, PipelineValidator, expression
+lint, ADOIntegrator.
+
+What it preserves: `_seed_yaml_config_from_file` (validates the YAML's
+`name` and `layer` match the args, requires `extensions.source_system` for
+silver), `resolve_dependencies`, `lease_pool`, `route_yaml`, `upload_yaml`,
+`run_{layer}`, `observe_{layer}`, `verify_table_built`, `release_pool`.
+
+CLI validates the from-yaml path is under `--repo-path` so a stray file
+can't be routed to write outside the engagement repo. The workflow then
+validates the YAML's shape so a mismatched name/layer/missing
+source_system fails before any workspace work happens — not after.
+
 ## Layer overrides
 
 `.env` carries the gold defaults. `.env.silver` / `.env.gold` / `.env.bronze`
@@ -142,8 +168,6 @@ Check kinds:
 - Post-build hard-fail blocks PR auto-merge + diagnostic comment — **#56329 MVP**
 - LLM-driven diagnosis of failures — #56334
 - Bounded auto-retry on safe failure classes — #56335
-- Workflow from-yaml + skip-pr first-class — #56364
-- `_assert_table_built` short-circuits on schema-enabled lakehouses — #56365
 - Observer `log.deltagen_dq_nulls` missing on Meridian — #56366
 
 ## Working conventions
