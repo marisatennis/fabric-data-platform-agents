@@ -28,6 +28,7 @@ import json
 import re
 
 from ..schemas import (
+    DecisionRecord,
     OpenQuestion,
     Owner,
     RequirementsCatalog,
@@ -39,7 +40,6 @@ from ..schemas.catalog import DecisionSummary
 from .catalog_models import (
     CatalogProposals,
     Contradiction,
-    DecisionProposal,
     Dropped,
     MaintainerReport,
     OpenQuestionProposal,
@@ -89,16 +89,26 @@ class _IdAllocator:
 
 
 def apply_proposals(
-    existing: RequirementsCatalog, proposals: CatalogProposals
+    existing: RequirementsCatalog,
+    proposals: CatalogProposals,
+    *,
+    decision_records: list[DecisionRecord] | None = None,
 ) -> tuple[RequirementsCatalog, MaintainerReport]:
-    """Apply classified proposals to a catalog. Pure; see module docstring."""
+    """Apply classified proposals to a catalog. Pure; see module docstring.
+
+    The maintainer does NOT mint decisions — the decision tracker (#55683) owns
+    those as ADR records. When ``decision_records`` is supplied (the ADRs from
+    the repo), the catalog's ``decision_log_index`` is regenerated as a faithful
+    projection of them via :func:`sync_decision_index`, so the index always
+    references real ADRs (rather than a divergent independent allocation).
+    ``proposals.decisions`` is ignored here.
+    """
     cat = existing.model_copy(deep=True)
     report = MaintainerReport()
 
     uc_alloc = _IdAllocator("UC-", 3, [u.id for u in cat.use_cases])
     us_alloc = _IdAllocator("US-", 3, [s.id for s in cat.user_stories])
     oq_alloc = _IdAllocator("OQ-", 3, [q.id for q in cat.open_questions])
-    dec_alloc = _IdAllocator("D-", 4, [d.id for d in cat.decision_log_index])
 
     # use-case lookup by normalized title -> id (seeded from existing, grows as
     # we create placeholders within this run)
@@ -112,8 +122,9 @@ def apply_proposals(
         )
     for p in proposals.open_questions:
         _apply_open_question(p, cat, report, oq_alloc)
-    for p in proposals.decisions:
-        _apply_decision(p, cat, report, dec_alloc, us_by_id)
+
+    if decision_records is not None:
+        sync_decision_index(cat, decision_records)
 
     # Schema gate — re-validate the whole thing.
     try:
@@ -122,6 +133,49 @@ def apply_proposals(
         raise MergeError(f"merged catalog failed schema validation: {exc}") from exc
 
     return cat, report
+
+
+def sync_decision_index(
+    catalog: RequirementsCatalog, decision_records: list[DecisionRecord]
+) -> RequirementsCatalog:
+    """Regenerate ``catalog.decision_log_index`` as a 1:1 projection of the ADR
+    records (the decision tracker's authoritative D-#### IDs). Mutates and
+    returns ``catalog``. This is the single source of truth for decisions — the
+    index never carries an ID that isn't a real ADR."""
+    catalog.decision_log_index = [
+        DecisionSummary(
+            id=r.id,
+            title=r.title,
+            status=r.status,
+            date_decided=r.date_decided,
+            approver=(r.approver.name if r.approver and r.approver.name != "TBD" else None),
+            affects=list(r.affects_requirements),
+        )
+        for r in sorted(decision_records, key=lambda d: d.id)
+    ]
+    return catalog
+
+
+def retire_requirements_for_decision(
+    catalog: RequirementsCatalog, decision_id: str, requirement_ids: list[str]
+) -> tuple[RequirementsCatalog, list[str]]:
+    """Retire (supersede) the draft requirements a decision de-scopes, linking
+    each to the real ADR ``decision_id``. Approved requirements are left
+    untouched (an ADR supersession would be modelled at the decision level).
+    Returns the catalog and the list of retired requirement IDs.
+
+    Called by the workflow AFTER the decision tracker has created the ADR, so
+    ``decision_id`` is always a real ADR ID — never an independently minted one.
+    """
+    retired: list[str] = []
+    by_id = {s.id: s for s in catalog.user_stories}
+    for rid in requirement_ids:
+        s = by_id.get(rid)
+        if s is None or s.superseded_by is not None or s.status == "approved":
+            continue
+        s.superseded_by = decision_id
+        retired.append(rid)
+    return catalog, retired
 
 
 def _ensure_use_case(
@@ -271,72 +325,6 @@ def _apply_open_question(
     )
     cat.open_questions.append(oq)
     report.added.append(oq.id)
-
-
-def _apply_decision(
-    p: DecisionProposal,
-    cat: RequirementsCatalog,
-    report: MaintainerReport,
-    dec_alloc: _IdAllocator,
-    us_by_id: dict[str, UserStory],
-) -> None:
-    existing = next((d for d in cat.decision_log_index if _norm(d.title) == _norm(p.title)), None)
-    if existing is not None:
-        report.skipped_duplicates.append(existing.id)
-        # Even on a duplicate decision, honour any removals it carries — a
-        # re-stated decision shouldn't leave a de-scoped requirement live.
-        _retire_removed_requirements(p, existing.id, existing, report, us_by_id)
-        return
-    if p.classification == "duplicate":
-        report.skipped_duplicates.append(p.target_id or "(unknown)")
-        return
-
-    d = DecisionSummary(
-        id=dec_alloc.next(),
-        title=p.title,
-        status=p.decision_state,
-        approver=p.decided_by,
-        affects=[],
-    )
-    cat.decision_log_index.append(d)
-    report.added.append(d.id)
-    _retire_removed_requirements(p, d.id, d, report, us_by_id)
-
-
-def _retire_removed_requirements(
-    p: DecisionProposal,
-    decision_id: str,
-    decision: DecisionSummary,
-    report: MaintainerReport,
-    us_by_id: dict[str, UserStory],
-) -> None:
-    """A decision that de-scopes requirements retires the live draft ones it
-    lists (audit-linked to the decision). Approved ones need an ADR -> flagged.
-
-    This is the deterministic safety net: even if the model logs a removal as a
-    decision rather than a 'withdraws' requirement, the requirement can't stay
-    stale as long as the decision names its IDs."""
-    for rid in p.removes_requirement_ids:
-        target = us_by_id.get(rid)
-        if target is None:
-            report.dropped.append(Dropped(
-                reason=f"decision {decision_id} lists removed requirement {rid!r} "
-                       f"which is not a known user story",
-                raw={"decision": decision_id, "removes": rid}))
-            continue
-        if target.superseded_by is not None:
-            continue  # already retired
-        if target.status == "approved":
-            report.dropped.append(Dropped(
-                reason=f"decision {decision_id} removes approved requirement "
-                       f"{rid}; an ADR is required to retire an approved item "
-                       f"(see #55683) — not auto-retired",
-                raw={"decision": decision_id, "removes": rid}))
-            continue
-        target.superseded_by = decision_id
-        if rid not in decision.affects:
-            decision.affects.append(rid)
-        report.retired_by_decision.append((rid, decision_id))
 
 
 def _surfaced_from(c: SourceCitation) -> str:
