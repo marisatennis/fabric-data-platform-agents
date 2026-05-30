@@ -150,16 +150,20 @@ class EndToEndTableWorkflow(BaseWorkflow):
                     if await self._run_step(result, context, agents["PipelineValidator"],
                                             f"validate_schema_attempt_{attempt + 1}",
                                             task="Validate the generated YAML config against the delta-gen schema"):
-                        lint_problems = await self._lint_expressions(context)
-                        step = self._add_step(result, f"lint_expressions_attempt_{attempt + 1}", "ExprLint")
-                        self._complete_step(
-                            step,
-                            type("R", (), {"success": not lint_problems, "status": None,
-                                           "error": None if not lint_problems else "; ".join(lint_problems),
-                                           "output": lint_problems, "artifacts": {}})(),
+                        lint_problems_box: list[list[str]] = []
+                        async def _lint():
+                            problems = await self._lint_expressions(context)
+                            lint_problems_box.append(problems)
+                            return (not problems, "; ".join(problems) if problems else "no_lint_problems")
+                        ok_lint, _detail = await self._run_inline_step(
+                            result, context,
+                            f"lint_expressions_attempt_{attempt + 1}",
+                            "ExprLint",
+                            _lint,
                         )
-                        if not lint_problems:
+                        if ok_lint:
                             break
+                        lint_problems = lint_problems_box[-1] if lint_problems_box else []
                         # feed the deterministic errors to the debugger
                         context.artifacts["validation_errors"] = lint_problems
                         self.log.warning("expr_lint_failed", problems=lint_problems)
@@ -176,15 +180,11 @@ class EndToEndTableWorkflow(BaseWorkflow):
         # with an actionable message if any are missing. (Auto-building the
         # missing chain is a follow-up; verifying unblocks facts whose dims
         # already exist — the common case.)
-        deps_ok, deps_detail = await self._resolve_dependencies(context)
-        step = self._add_step(result, "resolve_dependencies", "FabricClient")
-        self._complete_step(
-            step,
-            type("R", (), {"success": deps_ok, "status": None,
-                           "error": None if deps_ok else deps_detail,
-                           "output": deps_detail, "artifacts": {}})(),
+        deps_ok, deps_detail = await self._run_inline_step(
+            result, context, "resolve_dependencies", "FabricClient",
+            lambda: self._resolve_dependencies(context),
+            artifact_key="dependency_check",
         )
-        context.artifacts["dependency_check"] = deps_detail
         if not deps_ok:
             self.log.warning("missing_dependencies", detail=deps_detail)
             return self._escalate(result, context, agents, f"missing_dependencies: {deps_detail}")
@@ -199,13 +199,10 @@ class EndToEndTableWorkflow(BaseWorkflow):
             # Silver YAMLs live under datalake/inputs/silver/{source_system}/{name}.yaml;
             # gold under datalake/inputs/gold/{dimension|fact}/{name}.yaml. Done in
             # code (not in the LLM) so the routing rule is auditable and uniform.
-            route_ok, route_detail = self._route_yaml_for_upload(context)
-            step = self._add_step(result, "route_yaml", "SilverRouter")
-            self._complete_step(
-                step,
-                type("R", (), {"success": route_ok, "status": None,
-                               "error": None if route_ok else route_detail,
-                               "output": route_detail, "artifacts": {}})(),
+            route_ok, route_detail = await self._run_inline_step(
+                result, context, "route_yaml", "SilverRouter",
+                lambda: self._route_yaml_for_upload(context),
+                artifact_key="yaml_routing_detail",
             )
             if not route_ok:
                 return self._escalate(result, context, agents, f"yaml_routing_failed: {route_detail}")
@@ -250,17 +247,13 @@ class EndToEndTableWorkflow(BaseWorkflow):
             # our table was built. Confirm the target table exists and has rows
             # before we claim success. This catches false successes where the
             # notebook ran the existing layer but never picked up the new YAML.
-            built_ok, built_detail = await self._assert_table_built(
-                table_name, schema=self._target_schema(context)
+            built_ok, built_detail = await self._run_inline_step(
+                result, context, "verify_table_built", "FabricClient",
+                lambda: self._assert_table_built(
+                    table_name, schema=self._target_schema(context)
+                ),
+                artifact_key="table_build_check",
             )
-            step = self._add_step(result, "verify_table_built", "FabricClient")
-            self._complete_step(
-                step,
-                type("R", (), {"success": built_ok, "status": None,
-                               "error": None if built_ok else built_detail,
-                               "output": built_detail, "artifacts": {}})(),
-            )
-            context.artifacts["table_build_check"] = built_detail
             if not built_ok:
                 self.log.error("table_not_built", detail=built_detail)
                 return self._escalate(result, context, agents, f"table_not_built: {built_detail}")
@@ -462,13 +455,21 @@ class EndToEndTableWorkflow(BaseWorkflow):
         ]
         return True, f"routed {layer} YAML to {remote_path}"
 
+    # Number of times the row-count check retries on transient SQL-endpoint
+    # errors (the SQL endpoint metadata can lag the lakehouse write by a few
+    # seconds after silver/gold-template completes).
+    _assert_row_count_retries: int = 3
+    _assert_row_count_backoff_seconds: float = 5.0
+
     async def _assert_table_built(self, table_name: str, schema: str = "dimension") -> tuple[bool, str]:
         """Confirm the target table exists in OneLake AND has rows.
 
-        Returns (ok, detail). The SQL endpoint metadata can lag the lakehouse,
-        so existence is checked against OneLake DFS (ground truth); the row
-        count is best-effort via the SQL endpoint.
+        Returns (ok, detail). Existence is checked against OneLake DFS;
+        row count via the SQL endpoint with bounded retry on transient
+        lag (ADO #56365: no more best-effort silent-success path).
         """
+        import asyncio as _asyncio
+
         from ..tools.fabric_tools import FabricClient, execute_sql_query
 
         client = FabricClient()
@@ -479,17 +480,45 @@ class EndToEndTableWorkflow(BaseWorkflow):
         if not exists:
             return False, f"{schema}.{table_name} does not exist in the lakehouse after run"
 
-        # Best-effort row count (endpoint may lag; don't fail solely on a count error).
-        try:
-            r = await execute_sql_query.func(sql=f"SELECT COUNT(*) AS n FROM {schema}.{table_name}")
-            if not r.get("error") and r.get("rows"):
+        # Bracket-quote schema + table so reserved T-SQL keywords (e.g.
+        # `user`, `order`, `key`) don't break the COUNT query — the old
+        # best-effort code silently swallowed this; the strict path
+        # surfaces it as a failed run unless we quote.
+        fq_table = f"[{schema}].[{table_name}]"
+
+        last_err: str | None = None
+        for attempt in range(self._assert_row_count_retries + 1):
+            try:
+                r = await execute_sql_query.func(
+                    sql=f"SELECT COUNT(*) AS n FROM {fq_table}"
+                )
+            except Exception as e:
+                last_err = f"{type(e).__name__}: {e}"
+                r = None
+
+            if r and not r.get("error") and r.get("rows"):
                 n = r["rows"][0][0]
-                if isinstance(n, int) and n <= 0:
-                    return False, f"{schema}.{table_name} exists but is empty (0 rows)"
-                return True, f"{schema}.{table_name} exists with {n} rows"
-        except Exception:
-            pass
-        return True, f"{schema}.{table_name} exists (row count unavailable — endpoint may be syncing)"
+                if isinstance(n, int):
+                    if n <= 0:
+                        return False, f"{schema}.{table_name} exists but is empty (0 rows)"
+                    return True, f"{schema}.{table_name} exists with {n} rows"
+                last_err = f"unexpected row-count shape: {n!r}"
+            elif r and r.get("error"):
+                last_err = str(r["error"])
+
+            if attempt < self._assert_row_count_retries:
+                self.log.info(
+                    "row_count_retry",
+                    table=f"{schema}.{table_name}",
+                    attempt=attempt + 1,
+                    last_err=last_err,
+                )
+                await _asyncio.sleep(self._assert_row_count_backoff_seconds)
+
+        return False, (
+            f"{schema}.{table_name} row count unavailable after "
+            f"{self._assert_row_count_retries + 1} attempts (last error: {last_err})"
+        )
 
     async def _run_step(self, result, context, agent, step_name: str, task: str) -> bool:
         """Run one agent step and record its outcome. Returns True on success."""
@@ -508,6 +537,47 @@ class EndToEndTableWorkflow(BaseWorkflow):
                 context.artifacts[k] = v
                 result.artifacts[k] = v
         return bool(getattr(agent_result, "success", False))
+
+    async def _run_inline_step(
+        self,
+        result,
+        context: AgentContext,
+        step_name: str,
+        agent_label: str,
+        work,
+        *,
+        artifact_key: str | None = None,
+    ) -> tuple[bool, str]:
+        """Instrument a deterministic (non-agent) workflow step.
+
+        `work` is a zero-arg callable that returns ``(ok: bool, detail: str)``
+        and may be sync or async. The step is added to the trace BEFORE the
+        work runs so duration reflects real wall-clock, and on completion the
+        detail is mirrored into both ``context.artifacts`` and
+        ``result.artifacts`` when ``artifact_key`` is given. Fixes ADO #56365
+        instrumentation gap.
+        """
+        import inspect
+
+        step = self._add_step(result, step_name, agent_label)
+        try:
+            outcome = work()
+            if inspect.isawaitable(outcome):
+                outcome = await outcome
+        except Exception as e:
+            ok, detail = False, f"{type(e).__name__}: {e}"
+        else:
+            ok, detail = outcome
+        self._complete_step(
+            step,
+            type("R", (), {"success": ok, "status": None,
+                           "error": None if ok else detail,
+                           "output": detail, "artifacts": {}})(),
+        )
+        if artifact_key:
+            context.artifacts[artifact_key] = detail
+            result.artifacts[artifact_key] = detail
+        return ok, detail
 
     def _escalate(self, result, context, agents, reason: str) -> WorkflowResult:
         """Run the three-channel escalation when the workflow gives up."""
