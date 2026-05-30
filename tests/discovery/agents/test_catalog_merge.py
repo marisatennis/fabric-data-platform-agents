@@ -11,16 +11,21 @@ from datetime import date
 
 import pytest
 
-from data_platform_agents.discovery.agents.catalog_merge import apply_proposals
+from data_platform_agents.discovery.agents.catalog_merge import (
+    apply_proposals,
+    retire_requirements_for_decision,
+)
 from data_platform_agents.discovery.agents.catalog_models import (
     CatalogProposals,
-    DecisionProposal,
     OpenQuestionProposal,
     RequirementProposal,
 )
 from data_platform_agents.discovery.schemas import (
     CatalogFrontmatter,
+    DecisionApprover,
+    DecisionRecord,
     EngagementMeta,
+    MeetingEvidence,
     Owner,
     RequirementsCatalog,
     TranscriptCitation,
@@ -33,6 +38,20 @@ URL = "https://sp/transcript.vtt"
 
 def cit(quote: str, ts: str = "00:01:00.000") -> TranscriptCitation:
     return TranscriptCitation(sharepoint_url=URL, timestamp=ts, quote=quote)
+
+
+def _adr(id, title, *, status="proposed", date_decided=None, affects=None,
+         approver_name="Priya") -> DecisionRecord:
+    email = "tbd@tbd.tbd" if approver_name == "TBD" else "p@client.com"
+    return DecisionRecord(
+        id=id, title=title, template_version="0.1", status=status,
+        date_proposed=date(2026, 5, 1), date_decided=date_decided,
+        proposer=Owner(name="Alex", role="Head"),
+        approver=DecisionApprover(name=approver_name, role="business", email=email),
+        affects_requirements=affects or [],
+        approval_evidence=([] if status != "approved" else [
+            MeetingEvidence(meeting_id="M1", timestamp="00:01:00", speaker="Priya", quote="approved")]),
+    )
 
 
 def empty_catalog(phase="use_case") -> RequirementsCatalog:
@@ -182,46 +201,50 @@ def test_open_question_added_and_deduped():
     assert rep2.skipped_duplicates == ["OQ-001"]
 
 
-def test_decision_retires_descoped_draft_requirement():
-    # the staleness gap: a decision that de-scopes a requirement must retire it
+def test_retire_requirements_for_decision_links_to_real_adr_id():
+    # the staleness fix, re-homed: retirement references a REAL ADR id (D-0001),
+    # passed by the workflow after the decision tracker created the ADR.
     cat, _ = apply_proposals(empty_catalog(), CatalogProposals(requirements=[req("flag advisers with >10% AUM drop")]))
     assert cat.user_stories[0].id == "US-001"
-    cat2, rep = apply_proposals(cat, CatalogProposals(decisions=[DecisionProposal(
-        title="Drop the 10% AUM drop flag from scope", decision_state="agreed",
-        summary="de-scoped this phase", removes_requirement_ids=["US-001"], citation=cit("drop"))]))
-    retired = next(s for s in cat2.user_stories if s.id == "US-001")
-    assert retired.superseded_by == "D-0001"          # retired, linked to the decision
-    assert rep.retired_by_decision == [("US-001", "D-0001")]
-    dec = cat2.decision_log_index[0]
-    assert dec.affects == ["US-001"]
-    assert [s.id for s in cat2.user_stories if s.superseded_by is None] == []  # nothing stale left
+    cat2, retired = retire_requirements_for_decision(cat, "D-0001", ["US-001"])
+    assert retired == ["US-001"]
+    s = next(x for x in cat2.user_stories if x.id == "US-001")
+    assert s.superseded_by == "D-0001"                       # linked to the real ADR
+    assert [x.id for x in cat2.user_stories if x.superseded_by is None] == []
 
 
-def test_decision_cannot_retire_approved_requirement_without_adr():
+def test_retire_leaves_approved_requirement_untouched():
     cat = _catalog_with_approved_story()  # US-001 approved
-    cat2, rep = apply_proposals(cat, CatalogProposals(decisions=[DecisionProposal(
-        title="Remove board pack by region", decision_state="agreed",
-        summary="x", removes_requirement_ids=["US-001"], citation=cit("rm"))]))
-    assert next(s for s in cat2.user_stories if s.id == "US-001").superseded_by is None  # untouched
-    assert rep.retired_by_decision == []
-    assert rep.dropped and "approved" in rep.dropped[0].reason
+    cat2, retired = retire_requirements_for_decision(cat, "D-0001", ["US-001"])
+    assert retired == []
+    assert next(s for s in cat2.user_stories if s.id == "US-001").superseded_by is None
 
 
-def test_decision_removes_unknown_requirement_is_noted():
-    cat, rep = apply_proposals(empty_catalog(), CatalogProposals(decisions=[DecisionProposal(
-        title="Drop X", decision_state="agreed", summary="x",
-        removes_requirement_ids=["US-999"], citation=cit("x"))]))
-    assert rep.dropped and "not a known user story" in rep.dropped[0].reason
-    assert len(cat.decision_log_index) == 1  # decision still recorded
+def test_retire_unknown_requirement_is_skipped():
+    cat, retired = retire_requirements_for_decision(empty_catalog(), "D-0001", ["US-999"])
+    assert retired == []
 
 
-def test_decision_added_with_state_as_status():
-    cat, rep = apply_proposals(empty_catalog(), CatalogProposals(decisions=[DecisionProposal(
-        title="CRM is system of record", decision_state="agreed", summary="agreed in kickoff",
-        decided_by="Alex", citation=cit("crm"))]))
-    assert len(cat.decision_log_index) == 1
-    d = cat.decision_log_index[0]
-    assert d.id == "D-0001" and d.status == "agreed" and d.approver == "Alex"
+def test_decision_index_projects_adr_records():
+    # decision_log_index is a faithful projection of the tracker's ADRs — never
+    # an independent allocation.
+    cat = empty_catalog()
+    adrs = [_adr("D-0001", "CRM is system of record", status="approved",
+                 date_decided=date(2026, 5, 2), affects=["US-002"]),
+            _adr("D-0002", "Defer fee ownership", status="proposed", approver_name="TBD")]
+    cat2, _ = apply_proposals(cat, CatalogProposals(), decision_records=adrs)
+    idx = cat2.decision_log_index
+    assert [d.id for d in idx] == ["D-0001", "D-0002"]        # ADR ids, not minted
+    assert idx[0].status == "approved" and idx[0].approver == "Priya" and idx[0].affects == ["US-002"]
+    assert idx[1].status == "proposed" and idx[1].approver is None  # TBD approver -> None
+
+
+def test_decision_index_replaces_stale_rows():
+    # a prior index is regenerated, not appended to
+    cat = empty_catalog()
+    cat, _ = apply_proposals(cat, CatalogProposals(), decision_records=[_adr("D-0001", "Old")])
+    cat, _ = apply_proposals(cat, CatalogProposals(), decision_records=[_adr("D-0001", "Old"), _adr("D-0002", "New")])
+    assert [d.id for d in cat.decision_log_index] == ["D-0001", "D-0002"]
 
 
 # ----- id allocation continues from existing -----------------------------

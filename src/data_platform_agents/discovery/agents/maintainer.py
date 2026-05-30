@@ -129,9 +129,13 @@ Citations must be copied verbatim from the extracted item.
             temperature=_TEMPERATURE, max_tokens=_MAX_TOKENS,
         )
         proposals = self._parse_proposals(response.get("content") or "")
-        updated, report = apply_proposals(existing, proposals)
+        # decision_log_index is a projection of the ADR records (the decision
+        # tracker owns decisions) — never an independent allocation. When a repo
+        # is available, regenerate the index from its ADRs.
+        decision_records = repo.list_decisions() if repo is not None else None
+        updated, report = apply_proposals(existing, proposals, decision_records=decision_records)
 
-        if repo is not None and write and report.wrote_anything:
+        if repo is not None and write and (report.wrote_anything or decision_records):
             repo.write_catalog(
                 updated,
                 writer=self.name,

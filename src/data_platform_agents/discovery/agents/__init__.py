@@ -16,7 +16,12 @@ tracker (#55683), gap analyst (#55686), approval capture (#55688).
 
 from __future__ import annotations
 
-from .catalog_merge import MergeError, apply_proposals
+from .catalog_merge import (
+    MergeError,
+    apply_proposals,
+    retire_requirements_for_decision,
+    sync_decision_index,
+)
 from .catalog_models import (
     CatalogProposals,
     Classification,
@@ -71,6 +76,8 @@ __all__ = [
     # catalog maintainer (#55684)
     "CatalogMaintainer",
     "apply_proposals",
+    "sync_decision_index",
+    "retire_requirements_for_decision",
     "MergeError",
     "CatalogProposals",
     "Classification",
