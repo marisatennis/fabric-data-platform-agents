@@ -22,6 +22,8 @@ from .catalog_merge import (
     retire_requirements_for_decision,
     sync_decision_index,
 )
+from .gap_analyst import GapAnalyst, detect_gaps
+from .gap_models import EmailDraft, Gap, GapReport
 from .catalog_models import (
     CatalogProposals,
     Classification,
@@ -103,4 +105,10 @@ __all__ = [
     "ApprovalCapture",
     "CaptureResult",
     "ApprovalVerdict",
+    # gap analyst (#55686)
+    "GapAnalyst",
+    "detect_gaps",
+    "Gap",
+    "GapReport",
+    "EmailDraft",
 ]
