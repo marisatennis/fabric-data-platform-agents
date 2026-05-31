@@ -79,11 +79,13 @@ class EndToEndTableWorkflow(BaseWorkflow):
         table_name = kwargs["table_name"]
         layer = kwargs["layer"]
 
-        # Verification kwargs (ADO #56364 — support running from an existing
-        # YAML and skip the PR step). When ``from_yaml`` is given, the workflow
-        # bypasses MappingParser+ConfigGenerator+PipelineValidator+lint and
-        # uses the file's contents as ``yaml_config`` directly. When
-        # ``skip_pr`` is true, ADOIntegrator is skipped at the end.
+        # Verification + rebuild mode: when ``from_yaml`` is given, the
+        # workflow bypasses MappingParser + ConfigGenerator +
+        # PipelineValidator + expression lint and uses the file's contents
+        # as ``yaml_config`` directly. Routing, upload, executor, observer,
+        # verify_table_built etc. still run. ``skip_pr=True`` skips the
+        # ADOIntegrator open_pr step at the end so verification runs cannot
+        # open real PRs.
         from_yaml = kwargs.get("from_yaml")
         skip_pr = bool(kwargs.get("skip_pr"))
 
@@ -106,14 +108,17 @@ class EndToEndTableWorkflow(BaseWorkflow):
 
         # Seed yaml_config from disk and skip the LLM YAML pipeline.
         if from_yaml:
-            from pathlib import Path as _P
-            yaml_path = _P(from_yaml)
-            if not yaml_path.is_file():
-                result.error = f"from_yaml file not found: {yaml_path}"
+            ok, detail = self._seed_yaml_config_from_file(
+                from_yaml=from_yaml,
+                table_name=table_name,
+                layer=layer,
+                context=context,
+            )
+            if not ok:
+                result.error = detail
                 result.status = WorkflowStatus.FAILED
                 return result
-            context.artifacts["yaml_config"] = yaml_path.read_text()
-            self.log.info("from_yaml_seeded", path=str(yaml_path))
+            self.log.info("from_yaml_seeded", path=from_yaml, detail=detail)
 
         agents = {
             "MappingParser": MappingParser(self.runtime),
@@ -519,6 +524,74 @@ class EndToEndTableWorkflow(BaseWorkflow):
             f"{schema}.{table_name} row count unavailable after "
             f"{self._assert_row_count_retries + 1} attempts (last error: {last_err})"
         )
+
+    def _seed_yaml_config_from_file(
+        self,
+        *,
+        from_yaml: str,
+        table_name: str,
+        layer: str,
+        context: AgentContext,
+    ) -> tuple[bool, str]:
+        """Read + validate a from_yaml file and seed ``yaml_config`` in
+        ``context.artifacts``. Returns ``(ok, detail)``.
+
+        Validation surfaces mismatches early, before the workflow burns
+        workspace + notebook time on a YAML that would fail at routing or
+        table-build (ADO #56364):
+
+        - File exists.
+        - Parses as YAML mapping.
+        - Has required keys: ``name``, ``layer``.
+        - ``layer`` matches the workflow's ``--layer`` argument.
+        - ``name`` matches the workflow's ``--table`` argument.
+        - For silver: ``extensions.source_system`` is present (the silver
+          router would otherwise reject it after lease+upload).
+        """
+        from pathlib import Path as _P
+
+        import yaml as _yaml
+
+        yaml_path = _P(from_yaml)
+        if not yaml_path.is_file():
+            return False, f"from_yaml file not found: {yaml_path}"
+
+        text = yaml_path.read_text()
+        try:
+            parsed = _yaml.safe_load(text)
+        except _yaml.YAMLError as e:
+            return False, f"from_yaml is not valid YAML: {e}"
+        if not isinstance(parsed, dict):
+            return False, f"from_yaml did not parse to a mapping: {type(parsed).__name__}"
+
+        missing = [k for k in ("name", "layer") if not parsed.get(k)]
+        if missing:
+            return False, f"from_yaml missing required keys: {missing}"
+
+        yaml_layer = str(parsed["layer"]).strip().lower()
+        if yaml_layer != layer.strip().lower():
+            return False, (
+                f"from_yaml layer {yaml_layer!r} does not match "
+                f"--layer {layer!r}"
+            )
+
+        yaml_name = str(parsed["name"]).strip()
+        if yaml_name != table_name.strip():
+            return False, (
+                f"from_yaml name {yaml_name!r} does not match "
+                f"--table {table_name!r}"
+            )
+
+        if yaml_layer == "silver":
+            ext = parsed.get("extensions") or {}
+            if not ext.get("source_system"):
+                return False, (
+                    "from_yaml is silver but extensions.source_system is "
+                    "missing — required for silver routing"
+                )
+
+        context.artifacts["yaml_config"] = text
+        return True, f"seeded yaml_config from {yaml_path} ({len(text)} bytes)"
 
     async def _run_step(self, result, context, agent, step_name: str, task: str) -> bool:
         """Run one agent step and record its outcome. Returns True on success."""
