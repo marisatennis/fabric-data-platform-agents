@@ -61,22 +61,44 @@ class Observer(BaseAgent):
 
         lh = LakehouseQuery()
 
-        # The log layer (log.deltagen_* tables) may not exist in every
-        # workspace — e.g. demo/single-tenant setups where the observability
-        # layer was never built. Treat a missing log schema as "no metrics
-        # available" rather than crashing the whole workflow.
+        # ``run_metrics`` is the spine of the log layer — if it's missing we
+        # genuinely have no observability and fall through to pass_no_metrics.
+        # ``get_dq_violations`` tolerates per-table missing internally
+        # (ADO #56366) so engagement-specific log layouts (e.g. Meridian's
+        # silver_dq_* style) report whatever IS available rather than
+        # collapsing everything to "unavailable".
         log_layer_available = True
         try:
             run_rows = lh.get_run_metrics(table_name=table_name, load_id=load_id)
-            violations = lh.get_dq_violations(table_name=table_name, load_id=load_id)
         except Exception as e:
             msg = str(e)
             if "Invalid object name" in msg or "42S02" in msg:
                 self.log.warning("log_layer_unavailable", error=msg)
-                run_rows, violations = [], {}
+                run_rows = []
                 log_layer_available = False
             else:
                 raise
+
+        # The run_metrics table exists but has no row for this run. Most
+        # common cause today is the table-name-prefix mismatch tracked in
+        # ADO #56385 (Meridian stores 'silver_<name>' while the workflow
+        # queries '<name>'). Treat the same as "no observability for this
+        # run" so the workflow doesn't loop on a build that actually
+        # succeeded. Tighten back to a real failure signal once #56385 lands.
+        if log_layer_available and not run_rows:
+            self.log.warning(
+                "run_metrics_empty_for_load",
+                table=table_name,
+                load_id=load_id,
+                hint="see #56385 — run_metrics may key on '<layer>_<table>'",
+            )
+            log_layer_available = False
+
+        violations = (
+            lh.get_dq_violations(table_name=table_name, load_id=load_id)
+            if log_layer_available
+            else {}
+        )
 
         run = run_rows[0] if run_rows else None
         dq_counts = {k: len(v) for k, v in violations.items()}

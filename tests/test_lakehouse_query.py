@@ -159,6 +159,57 @@ class TestDqViolationsAccessor:
         assert len(v["invalid"]) == 2
         assert v["unresolved_fks"] == []
 
+    def test_partial_missing_tables_yield_empty_lists(self, lq):
+        """One dq_* table missing → empty list for that kind; others populated.
+
+        Regression guard for ADO #56366: Meridian-shaped log layouts that
+        ship some but not all deltagen_dq_* tables should still report the
+        violations that ARE available.
+        """
+        def fake_query(sql, params=None):
+            if "deltagen_dq_nulls" in sql:
+                raise RuntimeError(
+                    "('42S02', \"[42S02] [Microsoft]...Invalid object name 'log.deltagen_dq_nulls'.\")"
+                )
+            if "deltagen_dq_invalid" in sql:
+                return [{"col": "b"}]
+            if "deltagen_unresolved_fks" in sql:
+                return [{"col": "c"}, {"col": "d"}]
+            return []
+
+        with patch.object(lq, "query", side_effect=fake_query):
+            v = lq.get_dq_violations("d_x", load_id="L1")
+        assert v["nulls"] == []
+        assert len(v["invalid"]) == 1
+        assert len(v["unresolved_fks"]) == 2
+
+    def test_all_missing_tables_yield_all_empty(self, lq):
+        """All three dq_* tables missing (Meridian today) → all-empty dict;
+        no exception bubbles, no warning needed."""
+        def fake_query(sql, params=None):
+            raise RuntimeError(
+                "('42S02', \"[42S02] Invalid object name (some dq table).\")"
+            )
+
+        with patch.object(lq, "query", side_effect=fake_query):
+            v = lq.get_dq_violations("d_x", load_id="L1")
+        assert v == {"nulls": [], "invalid": [], "unresolved_fks": []}
+
+    def test_non_missing_object_error_still_raises(self, lq):
+        """Permission denied / network failure on one table must NOT be
+        swallowed — only the specific 'Invalid object name' / 42S02 case is
+        tolerated."""
+        def fake_query(sql, params=None):
+            if "deltagen_dq_nulls" in sql:
+                return [{"col": "a"}]
+            if "deltagen_dq_invalid" in sql:
+                raise PermissionError("connection refused")
+            return []
+
+        with patch.object(lq, "query", side_effect=fake_query):
+            with pytest.raises(PermissionError):
+                lq.get_dq_violations("d_x", load_id="L1")
+
 
 class TestSimpleAccessors:
     def test_get_row_count(self, lq):

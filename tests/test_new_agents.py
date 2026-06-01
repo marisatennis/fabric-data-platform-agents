@@ -368,7 +368,11 @@ class TestObserver:
         assert result.artifacts["observation_report"]["verdict"] == "pass"
 
     @pytest.mark.asyncio
-    async def test_no_run_verdict_when_metrics_empty(self, mock_runtime, context):
+    async def test_empty_metrics_falls_through_to_pass_no_metrics(self, mock_runtime, context):
+        """Pre-#56366: empty run_rows produced verdict='no_run' which then
+        thrashed Loop B. Post-#56366: empty rows trigger the same
+        no-observability fallback as a missing table (pass_no_metrics).
+        Tighten back to a real signal once #56385 lands."""
         agent = Observer(mock_runtime)
         context.artifacts["table_name"] = "t"
         context.artifacts["load_id"] = "missing"
@@ -379,7 +383,7 @@ class TestObserver:
         with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
             result = await agent.execute(task="observe", context=context)
 
-        assert result.output["verdict"] == "no_run"
+        assert result.output["verdict"] == "pass_no_metrics"
 
     @pytest.mark.asyncio
     async def test_run_failed_verdict_when_status_not_succeeded(self, mock_runtime, context):
@@ -429,6 +433,72 @@ class TestObserver:
 
         assert len(result.output["dq_samples"]["nulls"]) == 5
         assert result.output["dq_counts"]["nulls"] == 50
+
+    @pytest.mark.asyncio
+    async def test_pass_when_run_metrics_present_but_dq_tables_missing(self, mock_runtime, context):
+        """Meridian's case (ADO #56366): run_metrics exists, dq_* are
+        absent. Observer must NOT fall through to pass_no_metrics — it
+        should report verdict=pass because the run succeeded and we have
+        the data the engagement actually logs."""
+        agent = Observer(mock_runtime)
+        context.artifacts["table_name"] = "user"
+        context.artifacts["load_id"] = "load-meridian-1"
+
+        lh_instance = MagicMock()
+        lh_instance.get_run_metrics.return_value = [{"status": "succeeded", "rows": 12}]
+        # get_dq_violations now tolerates per-table missing internally and
+        # returns empty lists for the absent ones.
+        lh_instance.get_dq_violations.return_value = {
+            "nulls": [], "invalid": [], "unresolved_fks": [],
+        }
+        with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
+            result = await agent.execute(task="observe", context=context)
+
+        assert result.output["verdict"] == "pass"
+        assert result.output["log_layer_available"] is True
+
+    @pytest.mark.asyncio
+    async def test_pass_no_metrics_when_run_metrics_table_missing(self, mock_runtime, context):
+        """When the spine table itself (deltagen_run_metrics) is absent we
+        still need to fall back to pass_no_metrics — the workflow has no
+        observability to act on."""
+        agent = Observer(mock_runtime)
+        context.artifacts["table_name"] = "user"
+        context.artifacts["load_id"] = "load-x"
+
+        lh_instance = MagicMock()
+        lh_instance.get_run_metrics.side_effect = RuntimeError(
+            "('42S02', \"[42S02] Invalid object name 'log.deltagen_run_metrics'.\")"
+        )
+        # No dq query should happen if run_metrics raises — but stub it so
+        # any accidental call would be visible.
+        lh_instance.get_dq_violations.return_value = {}
+        with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
+            result = await agent.execute(task="observe", context=context)
+
+        assert result.output["verdict"] == "pass_no_metrics"
+        assert result.output["log_layer_available"] is False
+        lh_instance.get_dq_violations.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_pass_no_metrics_when_run_metrics_returns_no_rows(self, mock_runtime, context):
+        """run_metrics table exists but no row matched the lookup (the most
+        common cause today is the table-name-prefix mismatch tracked in
+        ADO #56385). Treat the same as 'no observability' so the workflow
+        doesn't thrash Loop B on a build that actually succeeded."""
+        agent = Observer(mock_runtime)
+        context.artifacts["table_name"] = "user"
+        context.artifacts["load_id"] = "load-no-row"
+
+        lh_instance = MagicMock()
+        lh_instance.get_run_metrics.return_value = []
+        lh_instance.get_dq_violations.return_value = {}
+        with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
+            result = await agent.execute(task="observe", context=context)
+
+        assert result.output["verdict"] == "pass_no_metrics"
+        assert result.output["log_layer_available"] is False
+        lh_instance.get_dq_violations.assert_not_called()
 
 
 # =============================================================================
