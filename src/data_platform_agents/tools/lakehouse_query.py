@@ -124,20 +124,36 @@ class LakehouseQuery:
         )
 
     def get_dq_violations(self, table_name: str, load_id: str) -> dict[str, list[dict[str, Any]]]:
-        """Fetch null + invalid + unresolved-FK DQ violations for one run."""
-        nulls = self.query(
-            "SELECT * FROM log.deltagen_dq_nulls WHERE table_name = ? AND load_id = ?",
-            (table_name, load_id),
-        )
-        invalid = self.query(
-            "SELECT * FROM log.deltagen_dq_invalid WHERE table_name = ? AND load_id = ?",
-            (table_name, load_id),
-        )
-        unresolved = self.query(
-            "SELECT * FROM log.deltagen_unresolved_fks WHERE table_name = ? AND load_id = ?",
-            (table_name, load_id),
-        )
-        return {"nulls": nulls, "invalid": invalid, "unresolved_fks": unresolved}
+        """Fetch null + invalid + unresolved-FK DQ violations for one run.
+
+        Each violation table is queried independently. A missing table
+        (``42S02 Invalid object name``) is logged at info level and yields
+        an empty list for that kind — so engagement-specific log layouts
+        that don't ship one of these tables (e.g. Meridian, which has its
+        own ``silver_dq_*`` shape) still report whatever IS available
+        instead of collapsing the whole log layer to "unavailable".
+        Non-missing-object errors still raise. (ADO #56366.)
+        """
+        queries = [
+            ("nulls",          "log.deltagen_dq_nulls"),
+            ("invalid",        "log.deltagen_dq_invalid"),
+            ("unresolved_fks", "log.deltagen_unresolved_fks"),
+        ]
+        results: dict[str, list[dict[str, Any]]] = {}
+        for key, table in queries:
+            try:
+                results[key] = self.query(
+                    f"SELECT * FROM {table} WHERE table_name = ? AND load_id = ?",
+                    (table_name, load_id),
+                )
+            except Exception as e:
+                msg = str(e)
+                if "Invalid object name" in msg or "42S02" in msg:
+                    self.log.info("dq_table_unavailable", table=table)
+                    results[key] = []
+                else:
+                    raise
+        return results
 
     def get_row_count(self, schema: str, table_name: str) -> int:
         """Total row count for a table. Used by Reconciler row-count assertions."""
