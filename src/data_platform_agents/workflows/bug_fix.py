@@ -192,7 +192,13 @@ class BugFixWorkflow(BaseWorkflow):
                 self.log.warning("fix_validation_failed", error=validate_result.error)
 
             # Step 4: Update ticket
-            if ticket_id:
+            # Only call ADO update_progress when ticket_id is a numeric ADO
+            # work-item ID. String/synthetic IDs (e.g. "MANUAL-0", a UUID,
+            # or an empty value) are valid workflow inputs — used for local
+            # runs without a real ticket — but ADO's REST endpoint rejects
+            # non-numeric IDs. Matches the isdigit() guard used elsewhere in
+            # ado_integrator.py. (ADO #55656)
+            if ticket_id and str(ticket_id).strip().isdigit():
                 step4 = self._add_step(result, "update_ticket", "ADOIntegrator")
                 self.log.info("step_4_update_ticket")
 
@@ -212,6 +218,12 @@ class BugFixWorkflow(BaseWorkflow):
                     context=context,
                 )
                 self._complete_step(step4, ado_result)
+            elif ticket_id:
+                self.log.info(
+                    "skipping_ado_update_non_numeric_ticket",
+                    ticket_id=ticket_id,
+                    reason="ADO REST API requires numeric work-item IDs",
+                )
 
             return self._finalize_result(result, True)
 
