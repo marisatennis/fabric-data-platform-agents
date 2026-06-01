@@ -52,6 +52,7 @@ from .decision import (
     EmailEvidence,
     MeetingEvidence,
     SignedDocEvidence,
+    TeamsCardEvidence,
 )
 from .questionnaire import QuestionnaireResponse
 from .signoff import SignOffCovers, SignOffPack, SignOffStatus, Signer
@@ -98,6 +99,7 @@ __all__ = [
     "EmailEvidence",
     "MeetingEvidence",
     "SignedDocEvidence",
+    "TeamsCardEvidence",
     # questionnaire
     "QuestionnaireResponse",
     # signoff

@@ -75,11 +75,27 @@ class SignedDocEvidence(_EvidenceBase):
     evidence_ref: str = Field(min_length=1, description="Path under 04-evidence/")
 
 
+class TeamsCardEvidence(_EvidenceBase):
+    """Approval given by clicking Approve on a Teams adaptive card. First-class
+    evidence (per design) — the approver's Teams identity (AAD) + the time of
+    the click + the decision the card was about are the proof."""
+
+    type: Literal["teams-card"] = "teams-card"
+    approver_aad_id: str = Field(min_length=1, description="AAD object id of the clicker")
+    approver_name: str = Field(min_length=1)
+    approver_email: Email | None = None
+    responded_at: datetime
+    conversation_id: str | None = Field(
+        default=None, description="Teams conversation/thread the card was posted in")
+    card_prompt: str = Field(min_length=1, description="The decision text the card asked them to approve")
+
+
 ApprovalEvidence = Annotated[
-    Union[EmailEvidence, MeetingEvidence, SignedDocEvidence],
+    Union[EmailEvidence, MeetingEvidence, SignedDocEvidence, TeamsCardEvidence],
     Field(discriminator="type"),
 ]
-"""Discriminated union of the three approval-evidence forms."""
+"""Discriminated union of the approval-evidence forms (email / meeting /
+signed-doc / Teams adaptive card)."""
 
 
 # ----- decision record ----------------------------------------------------
