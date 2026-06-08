@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from data_platform_agents.tools.reconciliation import (
+from data_platform_agents.build.tools.reconciliation import (
     AssertionResult,
     ReconciliationReport,
     ReconciliationSpec,

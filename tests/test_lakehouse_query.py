@@ -17,7 +17,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from data_platform_agents.tools.lakehouse_query import (
+from data_platform_agents.build.tools.lakehouse_query import (
     LakehouseEndpoint,
     LakehouseQuery,
 )
@@ -30,7 +30,7 @@ def lq(monkeypatch):
     monkeypatch.setenv("FABRIC_SQL_ENDPOINT_DATABASE", "log")
     fake_token = MagicMock()
     fake_token.token = "abc.def.ghi"
-    with patch("data_platform_agents.tools.lakehouse_query.DefaultAzureCredential") as cred:
+    with patch("data_platform_agents.build.tools.lakehouse_query.DefaultAzureCredential") as cred:
         cred.return_value.get_token.return_value = fake_token
         yield LakehouseQuery()
 
@@ -53,7 +53,7 @@ class TestConfiguration:
 
     def test_explicit_endpoint_overrides_env(self, monkeypatch):
         ep = LakehouseEndpoint(server="custom.dw.fabric", database="silver")
-        with patch("data_platform_agents.tools.lakehouse_query.DefaultAzureCredential"):
+        with patch("data_platform_agents.build.tools.lakehouse_query.DefaultAzureCredential"):
             lq = LakehouseQuery(endpoint=ep)
         assert lq.endpoint.server == "custom.dw.fabric"
         assert lq.endpoint.database == "silver"

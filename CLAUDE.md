@@ -13,9 +13,14 @@ autonomously. Eight agents (`MappingParser`, `ConfigGenerator`,
 `FabricUploader`) orchestrated by `EndToEndTableWorkflow`. Provider-agnostic
 backend (Anthropic / Azure OpenAI).
 
+**Repo structure (3 suites over a shared `core/`).** This platform runs the engagement pipeline `discovery → modelling → build`:
+- `src/data_platform_agents/discovery/` — requirements catalogue + decisions (built)
+- `src/data_platform_agents/modelling/` — the missing middle #56410–13 (skeleton)
+- `src/data_platform_agents/build/` — **this CLAUDE.md's focus**: ticket → table → PR. The build agents/workflows/foundry/tools live under `build/` (moved here from the top level in the 3-suite reorg). See the top-level `README.md` and each suite's `README.md`.
+
 ## The 14-step workflow (current main)
 
-`src/data_platform_agents/workflows/end_to_end_table.py::execute()`.
+`src/data_platform_agents/build/workflows/end_to_end_table.py::execute()`.
 
 1. `parse_mapping` — MappingParser (LLM)  *(skipped when `--from-yaml` set, #56364)*
 2. `generate_yaml` — ConfigGenerator (LLM)  *(skipped when `--from-yaml` set)*
@@ -122,7 +127,7 @@ Engagement-specific silver `source_system` values (Meridian: `crm`,
 Source-of-truth for silver `source_system` rules:
 
 - `ALLOWED_SOURCE_SYSTEMS` resolved by
-  `src/data_platform_agents/tools/silver_routing.py`:
+  `src/data_platform_agents/build/tools/silver_routing.py`:
   `SILVER_ALLOWED_SOURCE_SYSTEMS` env > `silver.allowed_source_systems` in
   `config/settings.yaml` > BM default (`{salesforce, sharepoint, adls,
   mapping, transform}`).
@@ -132,7 +137,7 @@ Source-of-truth for silver `source_system` rules:
   divergence test in `tests/test_silver_routing.py`.
 - Silver mapping-doc template: `docs/mapping_templates/silver.md`.
 
-## YAML-derived DQ tests (`tools/yaml_tests.py`)
+## YAML-derived DQ tests (`build/tools/yaml_tests.py`)
 
 Tests are derived from the generated YAML and embedded in the PR description.
 Check kinds:
@@ -187,7 +192,7 @@ Check kinds:
   ask "what real YAML shape have I not tested? what placeholder substitution
   could break the compiler? what failure mode would slip through?"
 - **Code-enforced invariants, not prompt-only.** Routing rules, allowed-value
-  sets, and structural guards live in code (`tools/silver_routing.py`,
+  sets, and structural guards live in code (`build/tools/silver_routing.py`,
   `discovery/guards.py`) and are unit-tested. Prompt instructions are a
   secondary defence — never the only one.
 - **Silver epic (#56291) decomposition:** source-aligned vs transform vs
@@ -207,12 +212,12 @@ A green run for your branch should match this baseline, not zero failures.
 
 ## Useful files
 
-- Workflow: `src/data_platform_agents/workflows/end_to_end_table.py`
-- Silver routing: `src/data_platform_agents/tools/silver_routing.py`
-- DQ tests: `src/data_platform_agents/tools/yaml_tests.py`
-- ADO + PR mechanics: `src/data_platform_agents/agents/ado_integrator.py`
+- Workflow: `src/data_platform_agents/build/workflows/end_to_end_table.py`
+- Silver routing: `src/data_platform_agents/build/tools/silver_routing.py`
+- DQ tests: `src/data_platform_agents/build/tools/yaml_tests.py`
+- ADO + PR mechanics: `src/data_platform_agents/build/agents/ado_integrator.py`
   (LLM tools + `_open_pr_deterministic` for commit / tests / PR)
-- Fabric SQL + REST: `src/data_platform_agents/tools/fabric_tools.py`
+- Fabric SQL + REST: `src/data_platform_agents/build/tools/fabric_tools.py`
 - Env config: `.env` + `.env.{bronze,silver,gold}` at repo root
   (`FABRIC_WORKSPACE_ID`, `FABRIC_LAKEHOUSE_ID`, `FABRIC_SQL_ENDPOINT_SERVER`,
   `FABRIC_SQL_ENDPOINT_DATABASE`, `AZURE_DEVOPS_ORG`, `AZURE_DEVOPS_PROJECT`,

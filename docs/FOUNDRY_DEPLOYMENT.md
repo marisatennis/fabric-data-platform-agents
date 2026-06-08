@@ -9,7 +9,7 @@ This guide explains how to deploy the Phase-3 Foundry coordinator + the ADO webh
           │
           ▼
 ┌─────────────────────────┐
-│  FastAPI webhook        │  uvicorn data_platform_agents.foundry.webhook:app
+│  FastAPI webhook        │  uvicorn data_platform_agents.build.foundry.webhook:app
 │  /ado-webhook           │  (Container App / Functions / VM)
 └────────────┬────────────┘
              │ dispatch_ticket()
@@ -71,7 +71,7 @@ REPO_PATH="/repos/data-platform"
 pip install -e ".[foundry]"
 
 # Local smoke test
-uvicorn data_platform_agents.foundry.webhook:app --host 0.0.0.0 --port 8080
+uvicorn data_platform_agents.build.foundry.webhook:app --host 0.0.0.0 --port 8080
 
 # Health check
 curl http://localhost:8080/healthz
@@ -151,7 +151,7 @@ COPY . /app
 WORKDIR /app
 RUN pip install -e ".[foundry]"
 EXPOSE 8080
-CMD ["uvicorn", "data_platform_agents.foundry.webhook:app", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["uvicorn", "data_platform_agents.build.foundry.webhook:app", "--host", "0.0.0.0", "--port", "8080"]
 ```
 
 ## Observability

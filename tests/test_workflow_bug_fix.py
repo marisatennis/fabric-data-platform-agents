@@ -12,8 +12,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from data_platform_agents.workflows.base import WorkflowStatus
-from data_platform_agents.workflows.bug_fix import BugFixWorkflow
+from data_platform_agents.build.workflows.base import WorkflowStatus
+from data_platform_agents.build.workflows.bug_fix import BugFixWorkflow
 
 
 @pytest.fixture

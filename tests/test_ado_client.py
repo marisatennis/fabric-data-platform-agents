@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from data_platform_agents.tools.ado_tools import ADOClient
+from data_platform_agents.build.tools.ado_tools import ADOClient
 
 
 @pytest.fixture

@@ -21,8 +21,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from data_platform_agents.core.base_agent import AgentContext
-from data_platform_agents.workflows.base import WorkflowStatus
-from data_platform_agents.workflows.end_to_end_table import EndToEndTableWorkflow
+from data_platform_agents.build.workflows.base import WorkflowStatus
+from data_platform_agents.build.workflows.end_to_end_table import EndToEndTableWorkflow
 
 
 @pytest.fixture
@@ -133,7 +133,7 @@ class TestAssertTableBuilt:
     @pytest.mark.asyncio
     async def test_returns_false_when_table_does_not_exist(self, workflow):
         with patch(
-            "data_platform_agents.tools.fabric_tools.FabricClient"
+            "data_platform_agents.build.tools.fabric_tools.FabricClient"
         ) as mock_client_cls:
             mock_client = MagicMock()
             mock_client.validate_table_exists = AsyncMock(return_value=False)
@@ -145,9 +145,9 @@ class TestAssertTableBuilt:
     @pytest.mark.asyncio
     async def test_returns_false_when_row_count_is_zero(self, workflow):
         with (
-            patch("data_platform_agents.tools.fabric_tools.FabricClient") as mock_cls,
+            patch("data_platform_agents.build.tools.fabric_tools.FabricClient") as mock_cls,
             patch(
-                "data_platform_agents.tools.fabric_tools.execute_sql_query.func",
+                "data_platform_agents.build.tools.fabric_tools.execute_sql_query.func",
                 new_callable=AsyncMock,
                 return_value={"rows": [[0]], "error": None},
             ),
@@ -162,9 +162,9 @@ class TestAssertTableBuilt:
     @pytest.mark.asyncio
     async def test_returns_true_with_row_count_when_populated(self, workflow):
         with (
-            patch("data_platform_agents.tools.fabric_tools.FabricClient") as mock_cls,
+            patch("data_platform_agents.build.tools.fabric_tools.FabricClient") as mock_cls,
             patch(
-                "data_platform_agents.tools.fabric_tools.execute_sql_query.func",
+                "data_platform_agents.build.tools.fabric_tools.execute_sql_query.func",
                 new_callable=AsyncMock,
                 return_value={"rows": [[42]], "error": None},
             ),
@@ -183,9 +183,9 @@ class TestAssertTableBuilt:
         monkeypatch.setattr(workflow, "_assert_row_count_backoff_seconds", 0.0)
 
         with (
-            patch("data_platform_agents.tools.fabric_tools.FabricClient") as mock_cls,
+            patch("data_platform_agents.build.tools.fabric_tools.FabricClient") as mock_cls,
             patch(
-                "data_platform_agents.tools.fabric_tools.execute_sql_query.func",
+                "data_platform_agents.build.tools.fabric_tools.execute_sql_query.func",
                 new_callable=AsyncMock,
                 side_effect=RuntimeError("transient sql lag"),
             ) as mock_sql,
@@ -215,9 +215,9 @@ class TestAssertTableBuilt:
             return {"rows": [[7]], "error": None}
 
         with (
-            patch("data_platform_agents.tools.fabric_tools.FabricClient") as mock_cls,
+            patch("data_platform_agents.build.tools.fabric_tools.FabricClient") as mock_cls,
             patch(
-                "data_platform_agents.tools.fabric_tools.execute_sql_query.func",
+                "data_platform_agents.build.tools.fabric_tools.execute_sql_query.func",
                 new=flaky_sql,
             ),
         ):

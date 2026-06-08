@@ -60,7 +60,7 @@ Existing agents marked with ✓; new agents with ◆; agents that need significa
 
 ## New Capabilities (shared tools, not agents)
 
-These are infrastructure the agents use. They live in `src/data_platform_agents/tools/` (replacing the current stubs).
+These are infrastructure the agents use. They live in `src/data_platform_agents/build/tools/` (replacing the current stubs).
 
 ### 1. `tools/fabric_client.py` — Fabric REST API wrapper
 - SPN auth via Key Vault (`fabric_libs.auth.keyvault`)

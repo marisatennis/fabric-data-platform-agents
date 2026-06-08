@@ -15,7 +15,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from data_platform_agents.agents import (
+from data_platform_agents.build.agents import (
     Executor,
     FabricUploader,
     Observer,
@@ -68,7 +68,7 @@ class TestWorkspacePoolManager:
         agent = WorkspacePoolManager(mock_runtime)
         ctx = AgentContext(workflow_id="wf", ticket_id=None)
         # Need to patch LakehouseQuery since the agent imports inside execute()
-        with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery"):
+        with patch("data_platform_agents.build.tools.lakehouse_query.LakehouseQuery"):
             result = await agent.execute(task="lease", context=ctx)
         assert result.status == AgentStatus.FAILED
         assert "ticket_id" in result.error
@@ -88,7 +88,7 @@ class TestWorkspacePoolManager:
         conn.__enter__ = MagicMock(return_value=conn)
         conn.__exit__ = MagicMock(return_value=False)
 
-        with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery") as MockLH:
+        with patch("data_platform_agents.build.tools.lakehouse_query.LakehouseQuery") as MockLH:
             instance = MockLH.return_value
             instance._connect.return_value = conn
             result = await agent.execute(task="lease", context=context)
@@ -111,7 +111,7 @@ class TestWorkspacePoolManager:
         conn.__enter__ = MagicMock(return_value=conn)
         conn.__exit__ = MagicMock(return_value=False)
 
-        with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery") as MockLH:
+        with patch("data_platform_agents.build.tools.lakehouse_query.LakehouseQuery") as MockLH:
             MockLH.return_value._connect.return_value = conn
             result = await agent.execute(task="lease", context=context)
 
@@ -129,7 +129,7 @@ class TestWorkspacePoolManager:
         conn.__enter__ = MagicMock(return_value=conn)
         conn.__exit__ = MagicMock(return_value=False)
 
-        with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery") as MockLH:
+        with patch("data_platform_agents.build.tools.lakehouse_query.LakehouseQuery") as MockLH:
             MockLH.return_value._connect.return_value = conn
             result = await agent.execute(task="release", context=context)
 
@@ -142,7 +142,7 @@ class TestWorkspacePoolManager:
     @pytest.mark.asyncio
     async def test_release_without_pool_artifact_fails(self, mock_runtime, context):
         agent = WorkspacePoolManager(mock_runtime)
-        with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery"):
+        with patch("data_platform_agents.build.tools.lakehouse_query.LakehouseQuery"):
             result = await agent.execute(task="release", context=context)
         assert result.status == AgentStatus.FAILED
         assert "workspace_pool" in result.error
@@ -184,7 +184,7 @@ class TestFabricUploader:
         client.list_items = AsyncMock(return_value=[lh_item])
         client.upload_to_lakehouse_files = AsyncMock(return_value=None)
 
-        with patch("data_platform_agents.tools.fabric_tools.FabricClient", return_value=client):
+        with patch("data_platform_agents.build.tools.fabric_tools.FabricClient", return_value=client):
             result = await agent.execute(task="upload", context=context)
 
         assert result.status == AgentStatus.COMPLETED
@@ -211,7 +211,7 @@ class TestFabricUploader:
         client = MagicMock()
         # No lakehouse named "silver" in the workspace
         client.list_items = AsyncMock(return_value=[])
-        with patch("data_platform_agents.tools.fabric_tools.FabricClient", return_value=client):
+        with patch("data_platform_agents.build.tools.fabric_tools.FabricClient", return_value=client):
             result = await agent.execute(task="upload", context=context)
 
         assert result.status == AgentStatus.FAILED
@@ -231,7 +231,7 @@ class TestFabricUploader:
 
         client = MagicMock()
         client.upsert_item = AsyncMock(return_value=MagicMock(id="nb-1"))
-        with patch("data_platform_agents.tools.fabric_tools.FabricClient", return_value=client):
+        with patch("data_platform_agents.build.tools.fabric_tools.FabricClient", return_value=client):
             result = await agent.execute(task="upload", context=context)
 
         assert result.status == AgentStatus.COMPLETED
@@ -268,7 +268,7 @@ class TestExecutor:
         context.artifacts["layer"] = "silver"
         context.artifacts["run_files"] = ["customer.yaml"]
 
-        from data_platform_agents.tools.fabric_tools import NotebookRunStatus
+        from data_platform_agents.build.tools.fabric_tools import NotebookRunStatus
 
         client = MagicMock()
         nb = MagicMock(id="nb-silver-orch", type="Notebook")
@@ -281,7 +281,7 @@ class TestExecutor:
         run_result.error_message = None
         client.execute_notebook = AsyncMock(return_value=run_result)
 
-        with patch("data_platform_agents.tools.fabric_tools.FabricClient", return_value=client):
+        with patch("data_platform_agents.build.tools.fabric_tools.FabricClient", return_value=client):
             result = await agent.execute(task="run", context=context)
 
         assert result.status == AgentStatus.COMPLETED
@@ -303,7 +303,7 @@ class TestExecutor:
 
         client = MagicMock()
         client.list_items = AsyncMock(return_value=[])
-        with patch("data_platform_agents.tools.fabric_tools.FabricClient", return_value=client):
+        with patch("data_platform_agents.build.tools.fabric_tools.FabricClient", return_value=client):
             result = await agent.execute(task="run", context=context)
 
         assert result.status == AgentStatus.FAILED
@@ -315,7 +315,7 @@ class TestExecutor:
         context.artifacts["workspace_pool"] = pool_artifact
         context.artifacts["layer"] = "gold"
 
-        from data_platform_agents.tools.fabric_tools import NotebookRunStatus
+        from data_platform_agents.build.tools.fabric_tools import NotebookRunStatus
 
         client = MagicMock()
         nb = MagicMock(id="n", type="Notebook")
@@ -328,7 +328,7 @@ class TestExecutor:
         run_result.error_message = "boom"
         client.execute_notebook = AsyncMock(return_value=run_result)
 
-        with patch("data_platform_agents.tools.fabric_tools.FabricClient", return_value=client):
+        with patch("data_platform_agents.build.tools.fabric_tools.FabricClient", return_value=client):
             result = await agent.execute(task="run", context=context)
 
         assert result.status == AgentStatus.FAILED
@@ -344,7 +344,7 @@ class TestObserver:
     @pytest.mark.asyncio
     async def test_missing_table_or_load_id_fails(self, mock_runtime, context):
         agent = Observer(mock_runtime)
-        with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery"):
+        with patch("data_platform_agents.build.tools.lakehouse_query.LakehouseQuery"):
             result = await agent.execute(task="observe", context=context)
         assert result.status == AgentStatus.FAILED
         assert "table_name or load_id" in result.error
@@ -360,7 +360,7 @@ class TestObserver:
         lh_instance.get_dq_violations.return_value = {
             "nulls": [], "invalid": [], "unresolved_fks": [],
         }
-        with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
+        with patch("data_platform_agents.build.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
             result = await agent.execute(task="observe", context=context)
 
         assert result.status == AgentStatus.COMPLETED
@@ -380,7 +380,7 @@ class TestObserver:
         lh_instance = MagicMock()
         lh_instance.get_run_metrics.return_value = []
         lh_instance.get_dq_violations.return_value = {"nulls": [], "invalid": [], "unresolved_fks": []}
-        with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
+        with patch("data_platform_agents.build.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
             result = await agent.execute(task="observe", context=context)
 
         assert result.output["verdict"] == "pass_no_metrics"
@@ -394,7 +394,7 @@ class TestObserver:
         lh_instance = MagicMock()
         lh_instance.get_run_metrics.return_value = [{"status": "failed", "error": "x"}]
         lh_instance.get_dq_violations.return_value = {"nulls": [], "invalid": [], "unresolved_fks": []}
-        with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
+        with patch("data_platform_agents.build.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
             result = await agent.execute(task="observe", context=context)
 
         assert result.output["verdict"] == "run_failed"
@@ -410,7 +410,7 @@ class TestObserver:
         lh_instance.get_dq_violations.return_value = {
             "nulls": [], "invalid": [], "unresolved_fks": [{"fk_id": "NO_IFA_42"}],
         }
-        with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
+        with patch("data_platform_agents.build.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
             result = await agent.execute(task="observe", context=context)
 
         assert result.output["verdict"] == "unresolved_fks"
@@ -428,7 +428,7 @@ class TestObserver:
         lh_instance.get_dq_violations.return_value = {
             "nulls": many_violations, "invalid": [], "unresolved_fks": [],
         }
-        with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
+        with patch("data_platform_agents.build.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
             result = await agent.execute(task="observe", context=context)
 
         assert len(result.output["dq_samples"]["nulls"]) == 5
@@ -451,7 +451,7 @@ class TestObserver:
         lh_instance.get_dq_violations.return_value = {
             "nulls": [], "invalid": [], "unresolved_fks": [],
         }
-        with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
+        with patch("data_platform_agents.build.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
             result = await agent.execute(task="observe", context=context)
 
         assert result.output["verdict"] == "pass"
@@ -473,7 +473,7 @@ class TestObserver:
         # No dq query should happen if run_metrics raises — but stub it so
         # any accidental call would be visible.
         lh_instance.get_dq_violations.return_value = {}
-        with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
+        with patch("data_platform_agents.build.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
             result = await agent.execute(task="observe", context=context)
 
         assert result.output["verdict"] == "pass_no_metrics"
@@ -493,7 +493,7 @@ class TestObserver:
         lh_instance = MagicMock()
         lh_instance.get_run_metrics.return_value = []
         lh_instance.get_dq_violations.return_value = {}
-        with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
+        with patch("data_platform_agents.build.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
             result = await agent.execute(task="observe", context=context)
 
         assert result.output["verdict"] == "pass_no_metrics"
@@ -531,7 +531,7 @@ class TestReconciler:
 
         lh_instance = MagicMock()
         lh_instance.get_row_count.return_value = 100
-        with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
+        with patch("data_platform_agents.build.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
             result = await agent.execute(task="reconcile", context=context)
 
         assert result.status == AgentStatus.COMPLETED  # row_count_min=1, actual=100 -> pass
@@ -548,7 +548,7 @@ class TestReconciler:
 
         lh_instance = MagicMock()
         lh_instance.get_row_count.return_value = 100
-        with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
+        with patch("data_platform_agents.build.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
             result = await agent.execute(task="reconcile", context=context)
 
         assert result.output["spec_source"] == "repo"
@@ -564,7 +564,7 @@ class TestReconciler:
             {"spec_yaml": "table: d_z\nassertions:\n  row_count_min: 1\n"}
         ]
         lh_instance.get_row_count.return_value = 100
-        with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
+        with patch("data_platform_agents.build.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
             result = await agent.execute(task="reconcile", context=context)
 
         assert result.output["spec_source"] == "control_table"
@@ -577,7 +577,7 @@ class TestReconciler:
 
         lh_instance = MagicMock()
         lh_instance.query.return_value = []  # empty control table
-        with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
+        with patch("data_platform_agents.build.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
             result = await agent.execute(task="reconcile", context=context)
 
         assert result.status == AgentStatus.FAILED
@@ -595,7 +595,7 @@ class TestReconciler:
 
         lh_instance = MagicMock()
         lh_instance.get_row_count.return_value = 0  # below the min
-        with patch("data_platform_agents.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
+        with patch("data_platform_agents.build.tools.lakehouse_query.LakehouseQuery", return_value=lh_instance):
             result = await agent.execute(task="reconcile", context=context)
 
         assert result.status == AgentStatus.FAILED
