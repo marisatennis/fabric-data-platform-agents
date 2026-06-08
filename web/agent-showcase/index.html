@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Discovery Agent — KPMG</title>
+<link rel="icon" href="../brand/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../brand/theme.css">
+<style>
+  /* Brand tokens (colours / fonts / logo) live in brand/theme.css — edit there to re-theme. */
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--sans);color:var(--ink);background:var(--bg);line-height:1.5}
+  a{color:var(--navy2)}
+  header{background:linear-gradient(125deg,var(--navy2),var(--navy) 55%,var(--ink));color:#fff;padding:30px 24px 26px}
+  header .wrap{max-width:1080px;margin:0 auto}
+  header h1{margin:0 0 6px;font-size:30px;letter-spacing:-.02em}
+  header p{margin:0;opacity:.92;max-width:760px}
+  .pill{display:inline-block;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);
+    padding:3px 10px;border-radius:999px;font-size:12px;margin:10px 6px 0 0}
+  nav{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line);
+    box-shadow:0 1px 0 rgba(13,30,80,.04)}
+  nav .wrap{max-width:1080px;margin:0 auto;display:flex;gap:4px;overflow-x:auto;padding:0 16px}
+  nav button{appearance:none;border:0;background:none;font:inherit;color:var(--slate);
+    padding:14px 14px;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;font-weight:600}
+  nav button:hover{color:var(--navy)}
+  nav button.active{color:var(--navy);border-bottom-color:var(--navy)}
+  main{max-width:1080px;margin:0 auto;padding:26px 16px 80px}
+  section{display:none;animation:fade .25s ease}
+  section.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  h2{font-size:22px;margin:4px 0 4px;letter-spacing:-.01em}
+  h2 .sub{display:block;font-size:13px;color:var(--slate);font-weight:500;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+  .grid{display:grid;gap:14px}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+  .g3{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+  .chip{display:inline-block;background:var(--chip);color:var(--navy);border-radius:999px;
+    font-size:11px;font-weight:700;padding:3px 9px;letter-spacing:.02em}
+  .chip.ok{background:#e6f6ee;color:var(--good)} .chip.gap{background:#fdeccd;color:var(--warn)}
+  .muted{color:var(--slate)} .mono{font-family:var(--mono);font-size:12.5px}
+  /* pipeline */
+  .pipe{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:14px 0}
+  .stage{flex:1 1 120px;min-width:120px;background:#fff;border:1px solid var(--line);border-radius:12px;
+    padding:12px 12px;cursor:pointer;transition:.15s;position:relative}
+  .stage:hover{border-color:var(--sky);transform:translateY(-2px)}
+  .stage.sel{border-color:var(--navy);box-shadow:0 0 0 2px rgba(0,51,141,.15)}
+  .stage .n{font-size:11px;color:var(--sky);font-weight:800}
+  .stage .t{font-weight:700;font-size:13.5px;margin-top:2px}
+  .stage .arrow{position:absolute;right:-7px;top:50%;color:#cbd5e1;font-size:14px}
+  .detail{padding:18px;margin-top:8px}
+  .detail h3{margin:0 0 2px;font-size:17px}
+  .kv{display:grid;grid-template-columns:130px 1fr;gap:6px 14px;margin-top:10px;font-size:14px}
+  .kv .k{color:var(--slate);font-weight:600}
+  .guard{background:#f0f7ff;border-left:3px solid var(--sky);padding:8px 12px;border-radius:6px;margin-top:10px;font-size:13.5px}
+  /* agent cards */
+  .agent{padding:16px}
+  .agent h3{margin:0;font-size:16px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .agent .role{color:var(--slate);font-size:13px;margin:6px 0 8px}
+  .agent .g{font-size:12.5px;color:var(--ink);background:#f0f7ff;border-radius:8px;padding:8px 10px}
+  /* scenario */
+  .scn-controls{display:flex;gap:8px;align-items:center;margin:12px 0;flex-wrap:wrap}
+  .btn{appearance:none;border:1px solid var(--navy);background:var(--navy);color:#fff;border-radius:9px;
+    padding:9px 16px;font:inherit;font-weight:700;cursor:pointer}
+  .btn.ghost{background:#fff;color:var(--navy)} .btn:disabled{opacity:.4;cursor:not-allowed}
+  .progress{flex:1;height:7px;background:#e6ecf7;border-radius:99px;overflow:hidden;min-width:120px}
+  .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--navy),var(--sky));width:0;transition:.4s}
+  .step{padding:18px}
+  .step .badge{font-size:12px;font-weight:800;color:var(--sky)}
+  .step h3{margin:4px 0 6px;font-size:18px}
+  .bubble{background:#0b1220;color:#d7e3ff;border-radius:10px;padding:12px 14px;font-family:var(--mono);
+    font-size:12.5px;white-space:pre-wrap;margin:10px 0;overflow-x:auto}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .tag{font-size:12px;background:var(--chip);color:var(--navy);border-radius:8px;padding:6px 10px;font-weight:600}
+  .tag.add{background:#e6f6ee;color:var(--good)} .tag.flag{background:#fdeccd;color:var(--warn)}
+  .tag.sup{background:#fde8ef;color:#9d174d}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--slate);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  .legend{font-size:12px;color:var(--slate);margin-top:6px}
+  .foot{color:var(--slate);font-size:12px;margin-top:18px;text-align:center}
+  .ok-dot{color:var(--good)} .warn-dot{color:var(--warn)}
+  ul.tight{margin:8px 0;padding-left:20px} ul.tight li{margin:3px 0}
+
+section#catalogue h3{font-size:16px;color:var(--navy);margin:22px 0 8px;scroll-margin-top:60px;border-top:1px solid var(--line);padding-top:16px}
+section#catalogue h3:first-of-type{border-top:0}
+.cathead h2{font-size:22px}
+table.cat{width:100%;border-collapse:collapse;font-size:12.5px}
+table.cat th{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--slate);text-align:left;border-bottom:2px solid var(--line);padding:6px 7px;white-space:nowrap}
+table.cat td{border-bottom:1px solid var(--line);padding:8px 7px;vertical-align:top}
+table.cat tr:hover td{background:#fafcff}
+.pill{font-size:10.5px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.id{font-family:var(--mono);font-size:11.5px;font-weight:700;color:var(--navy)}
+.reflink{font-family:var(--mono);font-size:11.5px;font-weight:700;color:#0369a1;background:#eef6ff;border:1px solid #dbeafe;border-radius:5px;padding:0 5px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.reflink:hover{background:#d9ebff}
+.kv{font-family:var(--mono);font-size:11px;background:#f1f5f9;border-radius:5px;padding:0 5px}
+.chip{display:inline-flex;flex-direction:column;line-height:1.1}.chip .crole{font-size:10px;color:var(--slate)}
+.chip.tbd{color:#b45309;font-weight:700}
+.cite{font-size:10px;background:#f0f7ff;color:#0369a1;border-radius:5px;padding:1px 5px;cursor:help;border:1px solid #dbeafe;margin-right:3px}
+.cites{margin-top:4px;display:flex;gap:4px;flex-wrap:wrap}
+.retired td{opacity:.5}.retired .id{text-decoration:line-through}.sup{font-size:11px;color:#9d174d;margin-top:3px}
+.tg{font-size:12px;color:var(--slate);font-weight:400;margin-left:10px}
+.srccard,.factcard{border:1px solid var(--line);border-radius:11px;padding:12px;margin-bottom:11px;background:#fcfdff;scroll-margin-top:60px}
+.srchead{font-size:14px;display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.owners{display:flex;gap:20px;flex-wrap:wrap;margin:9px 0;font-size:12.5px}
+.owners .lab{display:block;font-size:10px;text-transform:uppercase;color:var(--slate)}
+.srcmeta{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--slate)}
+.oq{border:1px solid var(--line);border-left:4px solid #f59e0b;border-radius:10px;padding:10px 12px;margin-bottom:9px;background:#fffdf6;scroll-margin-top:60px}
+.oq.contra{border-left-color:#b91c1c;background:#fff6f6}
+.oqtop{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-bottom:3px}.qtext{font-weight:600}
+tr[id]{scroll-margin-top:60px}
+.flash{animation:fl 1.6s ease}@keyframes fl{0%,40%{background:#fff3bf!important}100%{background:transparent}}
+.raw{background:#0b1220;color:#dbe7ff;padding:14px;border-radius:10px;overflow:auto;font-family:var(--mono);font-size:11.5px;max-height:60vh;white-space:pre}
+svg.concept{width:100%;max-width:600px;height:auto;display:block;margin:0 auto}
+svg.concept .cl{stroke:#c7d2e8;stroke-width:1.5}
+svg.concept .cnode rect{fill:#eef2fb;stroke:#b9c6e8}
+svg.concept .cnode.fact rect{fill:#00338d;stroke:#00338d}
+svg.concept .cnode.dim{cursor:pointer}svg.concept .cnode.dim:hover rect{fill:#dbe9ff}
+svg.concept .ct{text-anchor:middle;font:700 12px var(--mono,monospace);fill:#0b1220}
+svg.concept .ctf{fill:#fff}svg.concept .cts{text-anchor:middle;font:10px sans-serif;fill:#fff;opacity:.9}
+svg.concept .cnode.dim .cts{fill:#64748b}
+/* logical model — ERD + per-entity column tables */
+svg.erd{width:100%;max-width:680px;height:auto;display:block;margin:8px auto 2px}
+svg.erd .ent rect.box{fill:#fff;stroke:#b9c6e8;stroke-width:1.3}
+svg.erd .ent.fact rect.box{stroke:#00338d;stroke-width:1.6}
+svg.erd .ent{cursor:pointer}
+svg.erd .ent:hover rect.box{fill:#f5f9ff}
+svg.erd .eh{font:700 12.5px var(--mono,monospace);fill:#0b1220}
+svg.erd .ent.fact .eh{fill:#00338d}
+svg.erd .er{font:11px var(--mono,monospace);fill:#334155}
+svg.erd .er.k{fill:#00338d;font-weight:700}
+svg.erd .erel{stroke:#94a3b8;stroke-width:1.5}
+svg.erd .erel.broken{stroke:#b91c1c;stroke-dasharray:5 4}
+svg.erd .elab{font:10px var(--mono,monospace);fill:#475569}
+svg.erd .elab.broken{fill:#b91c1c;font-weight:700;cursor:pointer}
+.lment{border:1px solid var(--line);border-radius:11px;padding:12px;margin-bottom:11px;background:#fcfdff;scroll-margin-top:60px}
+.lment .mono{font-family:var(--mono);font-size:12px}
+.kbadge{font-family:var(--mono);font-size:10px;font-weight:700;border-radius:5px;padding:1px 6px;white-space:nowrap}
+.kbadge.pk{background:#00338d;color:#fff}.kbadge.nk{background:#e7f0ff;color:#00338d}
+.kbadge.fk{background:#e6f6ee;color:#0a7d4d}.kbadge.scd{background:#f1f5f9;color:#475569}
+.kbadge.bad{background:#fde7e7;color:#b91c1c}
+
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brandbar">
+      <img src="../brand/logo.svg" alt="KPMG" class="logo">
+      <span class="eyebrow">Microsoft Fabric · Data Platform</span>
+    </div>
+    <h1>Discovery Agent</h1>
+    <p>An AI agent for the <b>pre-build discovery phase</b> of a Fabric data-platform engagement. It ingests
+    meeting transcripts, emails and questionnaires, and maintains a citation-backed <b>requirements catalog</b>,
+    an ADR-style <b>decision log</b>, and surfaces contradictions &amp; gaps — to cut billable discovery hours
+    and produce a defensible trail of who decided what, and why.</p>
+    <div>
+      <span class="pill">6 sub-agents + workflow</span>
+      <span class="pill">Foundry coordinator</span>
+      <span class="pill">Teams bot</span>
+      <span class="pill">Verified live on gpt-5.4 (Foundry, uksouth)</span>
+    </div>
+  </div>
+</header>
+
+<nav><div class="wrap" id="tabs">
+  <button data-t="overview" class="active">Overview</button>
+  <button data-t="pipeline">Pipeline</button>
+  <button data-t="inout">Inputs &amp; outputs</button>
+  <button data-t="catalogue">Live catalogue</button>
+  <button data-t="agents">The agents</button>
+  <button data-t="scenario">Scenario walkthrough</button>
+  <button data-t="roadmap">Bigger picture</button>
+  <button data-t="guarantees">Guarantees</button>
+  <button data-t="status">Status &amp; gaps</button>
+</div></nav>
+
+<main>
+<!-- OVERVIEW -->
+<section id="overview" class="active">
+  <h2>What it does <span class="sub">One ingestion event in → an updated, defensible engagement record out.</span></h2>
+  <div class="grid g3" style="margin-top:14px">
+    <div class="card agent"><h3>📥 Ingest anything</h3><p class="role">A Teams meeting transcript, a forwarded client email, or a filled-in questionnaire. The agent normalizes each into structured, redacted text.</p></div>
+    <div class="card agent"><h3>🧾 Build the catalog</h3><p class="role">Every requirement, decision and open question is extracted <b>with a verbatim citation</b> back to the source, and written into a structured catalog &amp; decision log.</p></div>
+    <div class="card agent"><h3>🔎 Surface the hard bits</h3><p class="role">Contradictions across meetings, missing owners, and unanswered questions are flagged — then turned into a draft next-meeting agenda and follow-up emails for the consultant.</p></div>
+  </div>
+
+  <div class="card detail" style="margin-top:16px">
+    <h3>Why it matters</h3>
+    <div class="kv">
+      <div class="k">Goal</div><div>Reduce consultant hours in discovery (target ~40%) and make the offering cheaper.</div>
+      <div class="k">Defensibility</div><div>Every requirement cites its source; every approved decision carries real approval evidence. Wins the “who approved that?” argument 18 months later.</div>
+      <div class="k">Human-in-the-loop</div><div>The agent <b>flags, the human decides</b>. It never auto-resolves a contradiction, never sends an email, never invents an approver.</div>
+      <div class="k">Client-facing</div><div>The engagement repo is itself a client deliverable — internal-grade structure, client-presentable surface (Teams + SharePoint).</div>
+    </div>
+  </div>
+
+  <div class="card detail" style="margin-top:16px">
+    <h3>The headline run (real, live gpt-5.4)</h3>
+    <p class="muted" style="margin-top:2px">Two meetings ingested for a sample asset-management engagement (“Meridian”). Numbers below are from an actual end-to-end run.</p>
+    <div class="grid g3" style="margin-top:6px">
+      <div class="card agent"><h3 style="font-size:30px;color:var(--navy)">22</h3><div class="muted">cited items extracted across two meetings — 0 hallucinated citations</div></div>
+      <div class="card agent"><h3 style="font-size:30px;color:var(--navy)">4</h3><div class="muted">decisions tracked as ADRs; the decision-log index matched the ADRs 1:1</div></div>
+      <div class="card agent"><h3 style="font-size:30px;color:var(--navy)">2</h3><div class="muted">genuine contradictions surfaced as open questions — neither auto-resolved</div></div>
+    </div>
+    <p class="muted" style="margin-top:12px">Jump to <a href="#" onclick="go('scenario');return false">the scenario walkthrough</a> to step through it.</p>
+  </div>
+</section>
+
+<!-- PIPELINE -->
+<section id="pipeline">
+  <h2>The pipeline <span class="sub">One ingestion event runs through seven stages against a single engagement repo. Click a stage.</span></h2>
+  <div class="pipe" id="pipe"></div>
+  <div class="card detail" id="stageDetail"></div>
+</section>
+
+<!-- IN / OUT -->
+<section id="inout">
+  <h2>Inputs &amp; outputs <span class="sub">Three ways data comes in; one coherent engagement record comes out.</span></h2>
+  <div class="grid g3" id="pathGrid" style="margin-top:14px"></div>
+
+  <div class="card detail" style="margin-top:16px">
+    <h3>What the agent produces (the engagement repo)</h3>
+    <table><thead><tr><th>Output</th><th>What it is</th><th>Written by</th></tr></thead><tbody id="outRows"></tbody></table>
+  </div>
+
+  <div class="card detail" style="margin-top:16px">
+    <h3>Trace one requirement, end to end</h3>
+    <p class="muted" style="margin-top:2px">The same item as it moves from raw transcript → cited extraction → catalog → (later) refined.</p>
+    <div id="trace"></div>
+  </div>
+
+  <div class="card detail" style="margin-top:16px">
+    <h3>Trace one decision, end to end</h3>
+    <div id="traceDec"></div>
+  </div>
+</section>
+
+<section id="catalogue"><div class="cathead"><h2 style="margin:0">Requirements catalogue — Meridian Capital</h2><div class="muted">Fabric Data Platform — Adviser Analytics · phase <span class="pill" style="color:#00338d;background:#e7f0ff">design_refinement</span> · <span class="pill" style="color:#b45309;background:#fdeccd">in-review</span></div><p class="muted small">Rendered from the real <span class="mono">requirements-catalog.yaml</span>. Click any <a class="reflink">ID</a> to jump to it.</p><a href="../catalog-explorer/index.html" class="btn" style="text-decoration:none;display:inline-flex;align-items:center;gap:8px;margin-top:8px">📖 Open the full catalogue explorer<span style="opacity:.82;font-weight:500"> — a navigable, searchable site →</span></a></div><h3 id="cat-conceptual">Conceptual model <span class="muted small">— which dimensions relate to which fact (click a node)</span></h3><div class="card detail" style="padding:14px"><svg viewBox="0 0 560 300" class="concept" xmlns="http://www.w3.org/2000/svg"><line x1="280.0" y1="150.0" x2="280.0" y2="45.0" class="cl"/><line x1="280.0" y1="150.0" x2="420.9456344659174" y2="202.5" class="cl"/><line x1="280.0" y1="150.0" x2="139.05436553408262" y2="202.50000000000003" class="cl"/><g class="cnode fact"><rect x="202.0" y="124.0" width="156" height="52" rx="10"/><text x="280.0" y="146.0" class="ct ctf">f_aum_snapshot</text><text x="280.0" y="163.0" class="cts">fact · adviser x month</text></g><g class="cnode dim" onclick="goRef('item-D-001')"><rect x="214.0" y="26.0" width="132" height="38" rx="9"/><text x="280.0" y="43.0" class="ct">d_adviser</text><text x="280.0" y="57.0" class="cts">D-001</text></g><g class="cnode dim" onclick="goRef('item-D-002')"><rect x="354.9456344659174" y="183.5" width="132" height="38" rx="9"/><text x="420.9456344659174" y="200.5" class="ct">d_region</text><text x="420.9456344659174" y="214.5" class="cts">D-002</text></g><g class="cnode dim" onclick="goRef('item-D-003')"><rect x="73.05436553408262" y="183.50000000000003" width="132" height="38" rx="9"/><text x="139.05436553408262" y="200.50000000000003" class="ct">d_product</text><text x="139.05436553408262" y="214.50000000000003" class="cts">D-003</text></g></svg><div class="muted small" style="text-align:center">★ schema for <b>f_aum_snapshot</b> — sourced from <a class="reflink" onclick="return goRef('item-SE-002')">SE-002</a></div></div><h3 id="cat-logical">Logical model <span class="muted small">— entities, columns, keys &amp; relationships · the modeller (#56412) output</span></h3><div class="card detail" style="padding:14px"><svg viewBox="0 0 660 362" class="erd" xmlns="http://www.w3.org/2000/svg"><line class="erel" x1="107" y1="130" x2="250" y2="212"/><line class="erel" x1="330" y1="130" x2="330" y2="212"/><line class="erel broken" x1="551" y1="130" x2="410" y2="212"/><text class="elab" x="150" y="176">FK_AdviserID</text><text class="elab" x="338" y="176">FK_RegionID</text><text class="elab broken" x="452" y="182" onclick="return goRef('item-DQ-001')">FK_ProductID ⚠ DQ-001</text><g class="ent" onclick="goRef('lm-d_adviser')"><rect class="box" x="15" y="18" width="185" height="112" rx="9"/><text class="eh" x="25" y="37">d_adviser</text><line x1="15" y1="46" x2="200" y2="46" stroke="#dbe3f0"/><text class="er k" x="25" y="64">AdviserID · PK</text><text class="er k" x="25" y="82">AdviserNaturalID · NK</text><text class="er" x="25" y="100">AdviserName</text><text class="er" x="25" y="118" fill="#64748b">… +SCD2 audit cols</text></g><g class="ent" onclick="goRef('lm-d_region')"><rect class="box" x="237" y="18" width="185" height="112" rx="9"/><text class="eh" x="247" y="37">d_region</text><line x1="237" y1="46" x2="422" y2="46" stroke="#dbe3f0"/><text class="er k" x="247" y="64">RegionID · PK</text><text class="er k" x="247" y="82">RegionNaturalID · NK</text><text class="er" x="247" y="100">RegionName</text><text class="er" x="247" y="118" fill="#64748b">RegionCode · SCD1</text></g><g class="ent" onclick="goRef('lm-d_product')"><rect class="box" x="459" y="18" width="185" height="112" rx="9"/><text class="eh" x="469" y="37">d_product</text><line x1="459" y1="46" x2="644" y2="46" stroke="#dbe3f0"/><text class="er k" x="469" y="64">ProductID · PK</text><text class="er k" x="469" y="82">ProductNaturalID · NK</text><text class="er" x="469" y="100">ProductName</text><text class="er" x="469" y="118" fill="#64748b">… +SCD2 audit cols</text></g><g class="ent fact" onclick="goRef('lm-f_aum_snapshot')"><rect class="box" x="185" y="212" width="290" height="142" rx="9"/><text class="eh" x="195" y="231">f_aum_snapshot</text><line x1="185" y1="240" x2="475" y2="240" stroke="#9bb4d6"/><text class="er k" x="195" y="258">AUMSnapshotNaturalID · NK</text><text class="er k" x="195" y="278">FK_AdviserID → d_adviser</text><text class="er k" x="195" y="298">FK_RegionID → d_region</text><text class="er" x="195" y="318" fill="#b91c1c">FK_ProductID → d_product ⚠</text><text class="er" x="195" y="338" fill="#64748b">+ MonthEnd, AUM, AUM_PriorMonth</text></g></svg><div class="muted small" style="text-align:center">Star schema · <b>f_aum_snapshot</b> grain adviser × month · 3 conformed dimensions. <span style="color:#b91c1c">⚠ FK_ProductID unresolved — see <a class="reflink" onclick="return goRef('item-DQ-001')">DQ-001</a></span>. Click an entity for its columns.</div></div><div class="legend" style="margin:6px 0 12px"><span class="kbadge pk">PK</span> surrogate &nbsp; <span class="kbadge nk">NK</span> natural &nbsp; <span class="kbadge fk">FK</span> foreign key &nbsp; <span class="kbadge scd">SCD2</span> history &nbsp; <span class="kbadge bad">⚠</span> DQ flag</div><div class="lment" id="lm-d_adviser"><div class="srchead"><span class="id">d_adviser</span> <b>dimension</b> <span class="muted">grain adviser · SCD2 · from <a class="reflink" onclick="return goRef('item-SE-001')">SE-001</a></span></div><table class="cat"><thead><tr><th>Column</th><th>Type</th><th>Null?</th><th>Key</th><th>Notes</th></tr></thead><tbody><tr><td class="mono">AdviserID</td><td class="mono">string</td><td class="muted">no</td><td><span class="kbadge pk">PK</span></td><td>Surrogate — deterministic hash of the natural key</td></tr><tr><td class="mono">AdviserNaturalID</td><td class="mono">string</td><td class="muted">no</td><td><span class="kbadge nk">NK</span></td><td>adviser_ref from the CRM</td></tr><tr><td class="mono">AdviserName</td><td class="mono">string</td><td class="muted">yes</td><td></td><td></td></tr><tr><td class="mono">AdviserEmail</td><td class="mono">string</td><td class="muted">yes</td><td></td><td><span class="pill" style="color:#b91c1c;background:#fde7e7">PII</span></td></tr><tr><td class="mono">RegionName</td><td class="mono">string</td><td class="muted">yes</td><td></td><td>Descriptive — adviser home region</td></tr><tr><td class="mono">Status</td><td class="mono">string</td><td class="muted">no</td><td></td><td>default 'active'</td></tr><tr><td class="mono">Valid_From</td><td class="mono">timestamp</td><td class="muted">no</td><td><span class="kbadge scd">SCD2</span></td><td>effective-from</td></tr><tr><td class="mono">Valid_To</td><td class="mono">timestamp</td><td class="muted">yes</td><td><span class="kbadge scd">SCD2</span></td><td>null = current row</td></tr><tr><td class="mono">Is_Current</td><td class="mono">boolean</td><td class="muted">no</td><td><span class="kbadge scd">SCD2</span></td><td>current-row flag</td></tr></tbody></table></div><div class="lment" id="lm-d_region"><div class="srchead"><span class="id">d_region</span> <b>dimension</b> <span class="muted">grain region · SCD1</span></div><table class="cat"><thead><tr><th>Column</th><th>Type</th><th>Null?</th><th>Key</th><th>Notes</th></tr></thead><tbody><tr><td class="mono">RegionID</td><td class="mono">string</td><td class="muted">no</td><td><span class="kbadge pk">PK</span></td><td>Surrogate</td></tr><tr><td class="mono">RegionNaturalID</td><td class="mono">string</td><td class="muted">no</td><td><span class="kbadge nk">NK</span></td><td>region_ref</td></tr><tr><td class="mono">RegionName</td><td class="mono">string</td><td class="muted">yes</td><td></td><td></td></tr><tr><td class="mono">RegionCode</td><td class="mono">string</td><td class="muted">yes</td><td></td><td></td></tr></tbody></table></div><div class="lment" id="lm-d_product"><div class="srchead"><span class="id">d_product</span> <b>dimension</b> <span class="muted">grain product line · SCD2 · <span style="color:#b45309">status: draft (<a class="reflink" onclick="return goRef('item-D-003')">D-003</a>)</span></span></div><table class="cat"><thead><tr><th>Column</th><th>Type</th><th>Null?</th><th>Key</th><th>Notes</th></tr></thead><tbody><tr><td class="mono">ProductID</td><td class="mono">string</td><td class="muted">no</td><td><span class="kbadge pk">PK</span></td><td>Surrogate</td></tr><tr><td class="mono">ProductNaturalID</td><td class="mono">string</td><td class="muted">no</td><td><span class="kbadge nk">NK</span></td><td>product_ref</td></tr><tr><td class="mono">ProductName</td><td class="mono">string</td><td class="muted">yes</td><td></td><td></td></tr><tr><td class="mono">ProductLine</td><td class="mono">string</td><td class="muted">yes</td><td></td><td></td></tr><tr><td class="mono">Valid_From</td><td class="mono">timestamp</td><td class="muted">no</td><td><span class="kbadge scd">SCD2</span></td><td></td></tr><tr><td class="mono">Valid_To</td><td class="mono">timestamp</td><td class="muted">yes</td><td><span class="kbadge scd">SCD2</span></td><td></td></tr><tr><td class="mono">Is_Current</td><td class="mono">boolean</td><td class="muted">no</td><td><span class="kbadge scd">SCD2</span></td><td></td></tr></tbody></table></div><div class="lment" id="lm-f_aum_snapshot"><div class="srchead"><span class="id">f_aum_snapshot</span> <b>fact</b> <span class="muted">grain adviser × month · from <a class="reflink" onclick="return goRef('item-SE-002')">SE-002</a></span></div><table class="cat"><thead><tr><th>Column</th><th>Type</th><th>Null?</th><th>Key</th><th>Notes</th></tr></thead><tbody><tr><td class="mono">AUMSnapshotNaturalID</td><td class="mono">string</td><td class="muted">no</td><td><span class="kbadge nk">NK</span></td><td>composite adviser_ref|month_end</td></tr><tr><td class="mono">FK_AdviserID</td><td class="mono">string</td><td class="muted">no</td><td><span class="kbadge fk">FK → d_adviser</span></td><td></td></tr><tr><td class="mono">FK_RegionID</td><td class="mono">string</td><td class="muted">no</td><td><span class="kbadge fk">FK → d_region</span></td><td></td></tr><tr><td class="mono">FK_ProductID</td><td class="mono">string</td><td class="muted">no</td><td><span class="kbadge fk">FK → d_product</span> <span class="kbadge bad">⚠ <a class="reflink" onclick="return goRef('item-DQ-001')" style="color:#b91c1c;background:transparent;border:0;padding:0">DQ-001</a></span></td><td>100% 'NO_PRODUCT' — silver→product join broken</td></tr><tr><td class="mono">MonthEnd</td><td class="mono">date</td><td class="muted">no</td><td><span class="kbadge scd">grain</span></td><td>snapshot month-end</td></tr><tr><td class="mono">AUM</td><td class="mono">decimal(18,2)</td><td class="muted">no</td><td></td><td>measure (<a class="reflink" onclick="return goRef('item-M-001')">M-001</a>)</td></tr><tr><td class="mono">AUM_PriorMonth</td><td class="mono">decimal(18,2)</td><td class="muted">yes</td><td></td><td>measure — for MoM % (<a class="reflink" onclick="return goRef('item-M-002')">M-002</a>)</td></tr><tr><td class="mono">LastModifiedDate</td><td class="mono">timestamp</td><td class="muted">no</td><td><span class="kbadge scd">watermark</span></td><td>incremental key</td></tr></tbody></table></div><h3 id="cat-uc">1 · Use cases</h3><table class="cat"><thead><tr><th>ID</th><th>Use case</th><th>Sponsor</th><th>Success criteria</th><th>Status</th><th>Links</th></tr></thead><tbody><tr id="item-UC-001"><td class="id">UC-001</td><td><b>Month-end board reporting</b><div class="muted">Board, Exec</div></td><td><span class="chip" title="Chief Distribution Officer · alex.hardy@meridiancapital.com">Alex Hardy<span class="crole">Chief Distribution Officer</span></span></td><td>Board pack auto-produced by 5th working day with adviser performance by region and product line</td><td><span class="pill" style="color:#0a7d4d;background:#e6f6ee">approved</span></td><td><a class="reflink" onclick="return goRef('item-D-0003')">D-0003</a><div class="cites"><span class="cite" title="questionnaire Q2.2">📋 Q2.2</span><span class="cite" title="the month-end board pack has to show adviser-level performance broken down by region">🎙 00:00:14</span></div></td></tr><tr id="item-UC-002"><td class="id">UC-002</td><td><b>Adviser performance monitoring</b><div class="muted">Distribution leadership, Regional heads</div></td><td><span class="chip" title="Head of Distribution Ops · maria.okafor@meridiancapital.com">Maria Okafor<span class="crole">Head of Distribution Ops</span></span></td><td>Early-warning view of advisers whose AUM is declining, refreshed for regional heads</td><td><span class="pill" style="color:#00338d;background:#e7f0ff">confirmed</span></td><td><span class="muted">—</span><div class="cites"><span class="cite" title="questionnaire Q2.3">📋 Q2.3</span><span class="cite" title="flag any adviser whose AUM dropped more than ten percent month on month">🎙 00:00:25</span></div></td></tr></tbody></table><h3 id="cat-us">2 · User stories <label class="tg"><input type="checkbox" id="hideRetired"> hide retired</label></h3><table class="cat" id="storyTable"><thead><tr><th>ID</th><th>Story</th><th>Use case</th><th>Owner</th><th>Sources</th><th>Metrics</th><th>Status</th><th>Src</th></tr></thead><tbody><tr id="item-US-001" class="retired"><td class="id">US-001</td><td>As a board member I want the month-end board pack to show adviser performance by region<div class="sup">→ superseded by <a class="reflink" onclick="return goRef('item-US-010')">US-010</a></div></td><td><a class="reflink" onclick="return goRef('item-UC-001')">UC-001</a></td><td><span class="chip" title="CDO · alex.hardy@meridiancapital.com">Alex Hardy<span class="crole">CDO</span></span></td><td><a class="reflink" onclick="return goRef('item-S-001')">S-001</a> <a class="reflink" onclick="return goRef('item-S-002')">S-002</a></td><td><a class="reflink" onclick="return goRef('item-M-001')">M-001</a></td><td><span class="pill" style="color:#00338d;background:#e7f0ff">confirmed</span></td><td><div class="cites"><span class="cite" title="adviser-level performance broken down by region">🎙 00:00:14</span></div></td></tr><tr id="item-US-010"><td class="id">US-010</td><td>As a board member I want the month-end board pack to show adviser performance by region AND product line, monthly</td><td><a class="reflink" onclick="return goRef('item-UC-001')">UC-001</a></td><td><span class="chip" title="CDO · alex.hardy@meridiancapital.com">Alex Hardy<span class="crole">CDO</span></span></td><td><a class="reflink" onclick="return goRef('item-S-001')">S-001</a> <a class="reflink" onclick="return goRef('item-S-002')">S-002</a></td><td><a class="reflink" onclick="return goRef('item-M-001')">M-001</a></td><td><span class="pill" style="color:#00338d;background:#e7f0ff">confirmed</span></td><td><div class="cites"><span class="cite" title="by region AND product line now, still monthly">🎙 00:00:08</span></div></td></tr><tr id="item-US-002" class="retired"><td class="id">US-002</td><td>As a regional head I want advisers flagged when AUM drops &gt;10% month-on-month<div class="sup">→ superseded by <a class="reflink" onclick="return goRef('item-D-0004')">D-0004</a></div></td><td><a class="reflink" onclick="return goRef('item-UC-002')">UC-002</a></td><td><span class="chip" title="Head of Distribution Ops · maria.okafor@meridiancapital.com">Maria Okafor<span class="crole">Head of Distribution Ops</span></span></td><td><a class="reflink" onclick="return goRef('item-S-002')">S-002</a></td><td><a class="reflink" onclick="return goRef('item-M-002')">M-002</a></td><td><span class="pill" style="color:#00338d;background:#e7f0ff">confirmed</span></td><td><div class="cites"><span class="cite" title="dropped more than ten percent month on month">🎙 00:00:25</span></div></td></tr><tr id="item-US-003"><td class="id">US-003</td><td>As a regional head I want a self-service dashboard refreshed daily</td><td><a class="reflink" onclick="return goRef('item-UC-002')">UC-002</a></td><td><span class="chip" title="Head of Distribution Ops · maria.okafor@meridiancapital.com">Maria Okafor<span class="crole">Head of Distribution Ops</span></span></td><td><a class="reflink" onclick="return goRef('item-S-001')">S-001</a> <a class="reflink" onclick="return goRef('item-S-002')">S-002</a></td><td><span class="muted">—</span></td><td><span class="pill" style="color:#00338d;background:#e7f0ff">confirmed</span></td><td><div class="cites"><span class="cite" title="a self-service dashboard they can look at themselves, refreshed daily">🎙 00:00:33</span></div></td></tr><tr id="item-US-005"><td class="id">US-005</td><td>As a board member I want the AUM trend over the last 12 months, not just a snapshot</td><td><a class="reflink" onclick="return goRef('item-UC-001')">UC-001</a></td><td><span class="chip" title="CDO · alex.hardy@meridiancapital.com">Alex Hardy<span class="crole">CDO</span></span></td><td><a class="reflink" onclick="return goRef('item-S-002')">S-002</a></td><td><a class="reflink" onclick="return goRef('item-M-003')">M-003</a></td><td><span class="pill" style="color:#00338d;background:#e7f0ff">confirmed</span></td><td><div class="cites"><span class="cite" title="the AUM trend over the last twelve months, not just a snapshot">🎙 00:01:46</span></div></td></tr><tr id="item-US-011"><td class="id">US-011</td><td>As an auditor I want a data-lineage view showing where each reported figure came from</td><td><a class="reflink" onclick="return goRef('item-UC-001')">UC-001</a></td><td><span class="chip tbd" title="Auditor">TBD<span class="crole">Auditor</span></span></td><td><span class="muted">—</span></td><td><span class="muted">—</span></td><td><span class="pill" style="color:#64748b;background:#eef2f7">draft</span></td><td><div class="cites"><span class="cite" title="a data lineage view showing where each reported figure came from">🎙 00:02:20</span></div></td></tr></tbody></table><h3 id="cat-src">3 · Source systems</h3><div class="srccard" id="item-S-001"><div class="srchead"><span class="id">S-001</span> <b>Salesforce CRM</b> <span class="muted">Salesforce</span> <span class="pill" style="color:#0a7d4d;background:#e6f6ee">approved</span></div><div class="owners"><div><span class="lab">Business</span><span class="chip" title="Head of Distribution Ops · maria.okafor@meridiancapital.com">Maria Okafor<span class="crole">Head of Distribution Ops</span></span></div><div><span class="lab">Technical</span><span class="chip" title="CRM Platform Lead · dev.patel@meridiancapital.com">Dev Patel<span class="crole">CRM Platform Lead</span></span></div><div><span class="lab">Data</span><span class="chip" title="Head of Distribution Ops · maria.okafor@meridiancapital.com">Maria Okafor<span class="crole">Head of Distribution Ops</span></span></div></div><div class="srcmeta"><span>Access: <b>REST API (Bulk API 2.0) + nightly export</b></span><span>Refresh: <b>nightly</b></span><span>Volume: <b>2,400,000 rows, 18.0 GB, +12.0%/yr</b></span><span>Class: <b>confidential</b></span><span class="pill" style="color:#b91c1c;background:#fde7e7">PII: name, email, phone</span></div><div class="cites"><span class="cite" title="questionnaire Q4.1 (S-1)">📋 Q4.1 (S-1)</span><span class="cite" title="the CRM. All the client-to-adviser mapping is in the CRM">🎙 00:00:55</span></div></div><div class="srccard" id="item-S-002"><div class="srchead"><span class="id">S-002</span> <b>Finance / AUM ledger</b> <span class="muted">In-house (Oracle)</span> <span class="pill" style="color:#00338d;background:#e7f0ff">confirmed</span></div><div class="owners"><div><span class="lab">Business</span><span class="chip" title="Finance Director · raj.singh@meridiancapital.com">Raj Singh<span class="crole">Finance Director</span></span></div><div><span class="lab">Technical</span><span class="chip" title="CRM Platform Lead · dev.patel@meridiancapital.com">Dev Patel<span class="crole">CRM Platform Lead</span></span></div><div><span class="lab">Data</span><span class="chip" title="Finance Director · raj.singh@meridiancapital.com">Raj Singh<span class="crole">Finance Director</span></span></div></div><div class="srcmeta"><span>Access: <b>DB read replica (ODBC)</b></span><span>Refresh: <b>nightly</b></span><span>Volume: <b>58,000,000 rows, 140.0 GB, +20.0%/yr</b></span><span>Class: <b>internal</b></span><span class="muted">no PII</span></div><div class="cites"><span class="cite" title="questionnaire Q4.1 (S-2)">📋 Q4.1 (S-2)</span><span class="cite" title="the AUM numbers come out of the finance system">🎙 00:01:26</span></div></div><div class="srccard" id="item-S-003"><div class="srchead"><span class="id">S-003</span> <b>Custodian feed</b> <span class="muted">Multiple custodians</span> <span class="pill" style="color:#64748b;background:#eef2f7">draft</span></div><div class="owners"><div><span class="lab">Business</span><span class="chip" title="Finance Director · raj.singh@meridiancapital.com">Raj Singh<span class="crole">Finance Director</span></span></div><div><span class="lab">Technical</span><span class="chip tbd" title="stakeholder">TBD<span class="crole">stakeholder</span></span></div><div><span class="lab">Data</span><span class="chip tbd" title="stakeholder">TBD<span class="crole">stakeholder</span></span></div></div><div class="srcmeta"><span>Access: <b>—</b></span><span>Refresh: <b>weekly file drop</b></span><span>Volume: <b>—</b></span><span>Class: <b>—</b></span><span class="muted">no PII</span></div><div class="cites"><span class="cite" title="questionnaire Q4.1 (S-3)">📋 Q4.1 (S-3)</span></div></div><h3 id="cat-dq">4 · Data-quality findings</h3><table class="cat"><thead><tr><th>ID</th><th>Source</th><th>Issue</th><th>Sev</th><th>Affects</th><th>Owner</th><th>Remediation</th><th>Status</th></tr></thead><tbody><tr id="item-DQ-001"><td class="id">DQ-001</td><td><a class="reflink" onclick="return goRef('item-S-002')">S-002</a></td><td>FK_ProductID is 100% &#x27;NO_PRODUCT&#x27; on the AUM snapshot — silver→product join broken</td><td><span class="pill" style="color:#b91c1c;background:#fde7e7">high</span></td><td><a class="reflink" onclick="return goRef('item-US-010')">US-010</a></td><td><span class="chip" title="Finance Director · raj.singh@meridiancapital.com">Raj Singh<span class="crole">Finance Director</span></span></td><td>Confirm product key mapping in finance ledger; fix silver join before product-line reporting</td><td><span class="pill" style="color:#b45309;background:#fdeccd">open</span></td></tr><tr id="item-DQ-002"><td class="id">DQ-002</td><td><a class="reflink" onclick="return goRef('item-S-001')">S-001</a></td><td>Wealth-team advisers are not yet in the CRM — still on the old spreadsheet</td><td><span class="pill" style="color:#b45309;background:#fdeccd">medium</span></td><td><a class="reflink" onclick="return goRef('item-US-001')">US-001</a> <a class="reflink" onclick="return goRef('item-US-010')">US-010</a></td><td><span class="chip" title="Head of Distribution Ops · maria.okafor@meridiancapital.com">Maria Okafor<span class="crole">Head of Distribution Ops</span></span></td><td>Migrate wealth-team advisers to CRM, or define an interim source</td><td><span class="pill" style="color:#b45309;background:#fdeccd">open</span></td></tr></tbody></table><h3 id="cat-se">5 · Conformed silver entities</h3><table class="cat"><thead><tr><th>ID</th><th>Entity</th><th>Grain</th><th>Business key</th><th>SCD</th><th>Owner</th><th>Sources</th><th>Status</th></tr></thead><tbody><tr id="item-SE-001"><td class="id">SE-001</td><td><b>conformed_adviser</b></td><td>one row per adviser</td><td><span class="kv">adviser_ref</span></td><td>scd2</td><td><span class="chip" title="Head of Distribution Ops · maria.okafor@meridiancapital.com">Maria Okafor<span class="crole">Head of Distribution Ops</span></span></td><td><a class="reflink" onclick="return goRef('item-S-001')">S-001</a></td><td><span class="pill" style="color:#00338d;background:#e7f0ff">confirmed</span></td></tr><tr id="item-SE-002"><td class="id">SE-002</td><td><b>aum_snapshot</b></td><td>one row per adviser per month</td><td><span class="kv">adviser_ref</span> <span class="kv">month_end</span></td><td>none</td><td><span class="chip" title="Finance Director · raj.singh@meridiancapital.com">Raj Singh<span class="crole">Finance Director</span></span></td><td><a class="reflink" onclick="return goRef('item-S-002')">S-002</a></td><td><span class="pill" style="color:#00338d;background:#e7f0ff">confirmed</span></td></tr></tbody></table><h3 id="cat-matrix">6 · Fact × Dimension × Metric matrix</h3><div class="factcard"><div class="srchead"><b class="mono">f_aum_snapshot</b> <span class="muted">grain adviser x month</span> · owner <span class="chip" title="Finance Director · raj.singh@meridiancapital.com">Raj Singh<span class="crole">Finance Director</span></span></div><div class="muted small" style="margin:5px 0">conformed dims: <a class="reflink" onclick="return goRef('item-d_adviser')">d_adviser</a> <a class="reflink" onclick="return goRef('item-d_region')">d_region</a> <a class="reflink" onclick="return goRef('item-d_product')">d_product</a> · from <a class="reflink" onclick="return goRef('item-SE-002')">SE-002</a></div><table class="cat"><thead><tr><th>ID</th><th>Metric</th><th>Definition</th><th>Used by</th><th>Placement</th><th>Owner</th><th>Status</th></tr></thead><tbody><tr id="item-M-001"><td class="id">M-001</td><td><b>AUM</b><div class="muted">AUM (month-end), AUM by region, AUM by product line</div></td><td>Assets under management at month-end, summed to the reporting grain</td><td><a class="reflink" onclick="return goRef('item-US-010')">US-010</a></td><td>Board pack p.1; regional dashboard</td><td><span class="chip" title="Finance Director · raj.singh@meridiancapital.com">Raj Singh<span class="crole">Finance Director</span></span></td><td><span class="pill" style="color:#00338d;background:#e7f0ff">confirmed</span></td></tr><tr id="item-M-002"><td class="id">M-002</td><td><b>AUM MoM change %</b><div class="muted">MoM %, MoM % vs PY</div></td><td>(AUM_this_month - AUM_prior_month) / AUM_prior_month</td><td><a class="reflink" onclick="return goRef('item-US-002')">US-002</a></td><td>Adviser early-warning view</td><td><span class="chip" title="Head of Distribution Ops · maria.okafor@meridiancapital.com">Maria Okafor<span class="crole">Head of Distribution Ops</span></span></td><td><span class="pill" style="color:#64748b;background:#eef2f7">draft</span></td></tr><tr id="item-M-003"><td class="id">M-003</td><td><b>AUM 12-month trend</b><div class="muted">rolling 12m, YTD, FYTD</div></td><td>AUM by month over a rolling 12-month window</td><td><a class="reflink" onclick="return goRef('item-US-005')">US-005</a></td><td>Board pack trend chart</td><td><span class="chip" title="Finance Director · raj.singh@meridiancapital.com">Raj Singh<span class="crole">Finance Director</span></span></td><td><span class="pill" style="color:#00338d;background:#e7f0ff">confirmed</span></td></tr></tbody></table></div><h3 id="cat-dim">7 · Dimensions</h3><table class="cat"><thead><tr><th>ID</th><th>Dimension</th><th>Grain</th><th>SCD</th><th>Source SE</th><th>Owner</th><th>Status</th></tr></thead><tbody><tr id="item-D-001"><td class="id">D-001</td><td><b>d_adviser</b></td><td>adviser</td><td>scd2</td><td><a class="reflink" onclick="return goRef('item-SE-001')">SE-001</a></td><td><span class="chip" title="Head of Distribution Ops · maria.okafor@meridiancapital.com">Maria Okafor<span class="crole">Head of Distribution Ops</span></span></td><td><span class="pill" style="color:#00338d;background:#e7f0ff">confirmed</span></td></tr><tr id="item-D-002"><td class="id">D-002</td><td><b>d_region</b></td><td>region</td><td>scd1</td><td>—</td><td><span class="chip" title="Head of Distribution Ops · maria.okafor@meridiancapital.com">Maria Okafor<span class="crole">Head of Distribution Ops</span></span></td><td><span class="pill" style="color:#00338d;background:#e7f0ff">confirmed</span></td></tr><tr id="item-D-003"><td class="id">D-003</td><td><b>d_product</b></td><td>product line</td><td>scd2</td><td>—</td><td><span class="chip" title="Finance Director · raj.singh@meridiancapital.com">Raj Singh<span class="crole">Finance Director</span></span></td><td><span class="pill" style="color:#64748b;background:#eef2f7">draft</span></td></tr></tbody></table><h3 id="cat-nfr">8 · Non-functional requirements</h3><table class="cat"><thead><tr><th>ID</th><th>Category</th><th>Requirement</th><th>Target</th><th>Owner</th><th>Status</th></tr></thead><tbody><tr id="item-NFR-001"><td class="id">NFR-001</td><td>SLA</td><td>Board pack ready by the 5th working day of the month</td><td><b>&lt;= 5th working day, 99% of months</b></td><td><span class="chip" title="CDO · alex.hardy@meridiancapital.com">Alex Hardy<span class="crole">CDO</span></span></td><td><span class="pill" style="color:#00338d;background:#e7f0ff">confirmed</span></td></tr><tr id="item-NFR-002"><td class="id">NFR-002</td><td>Data residency</td><td>All client data remains in the UK region</td><td><b>UK South only; no cross-region replication</b></td><td><span class="chip" title="CRM Platform Lead · dev.patel@meridiancapital.com">Dev Patel<span class="crole">CRM Platform Lead</span></span></td><td><span class="pill" style="color:#00338d;background:#e7f0ff">confirmed</span></td></tr><tr id="item-NFR-003"><td class="id">NFR-003</td><td>Retention</td><td>Retain monthly AUM snapshots</td><td><b>7 years</b></td><td><span class="chip" title="Finance Director · raj.singh@meridiancapital.com">Raj Singh<span class="crole">Finance Director</span></span></td><td><span class="pill" style="color:#64748b;background:#eef2f7">draft</span></td></tr></tbody></table><h3 id="cat-oq">9 · Open questions &amp; contradictions</h3><div class="oq " id="item-OQ-001"><div class="oqtop"><span class="id">OQ-001</span><span class="pill" style="color:#b45309;background:#fdeccd">open</span><span class="muted small">→ resolve in sources_quality</span><span class="chip" title="Finance Director · raj.singh@meridiancapital.com">Raj Singh<span class="crole">Finance Director</span></span></div><div class="qtext">Which system owns the fee data — CRM or finance?</div><div class="muted small">surfaced from: transcript kickoff @ 00:01:38: &#x27;let&#x27;s park the fee ownership question&#x27;</div></div><div class="oq " id="item-OQ-002"><div class="oqtop"><span class="id">OQ-002</span><span class="pill" style="color:#b45309;background:#fdeccd">open</span><span class="muted small">→ resolve in design_refinement</span></div><div class="qtext">Reporting cutoff: 5th working day or 5th calendar day?</div><div class="muted small">surfaced from: transcript kickoff @ 00:01:58</div></div><div class="oq contra" id="item-OQ-003"><div class="oqtop"><span class="id">OQ-003</span><span class="pill" style="color:#b45309;background:#fdeccd">open</span><span class="muted small">→ resolve in sources_quality</span></div><div class="qtext">⚠ CONTRADICTION (requirement-vs-requirement): is the client source of truth the CRM (kickoff) or the finance system (follow-up)?</div><div class="muted small">surfaced from: A) US-003 &#x27;CRM is the source of truth&#x27;  vs  B) follow-up @ 00:02:10 &#x27;finance system should own the client list, not the CRM&#x27;</div></div><h3 id="cat-dec">10 · Decision log</h3><table class="cat"><thead><tr><th>ID</th><th>Decision</th><th>Status</th><th>Decided</th><th>Approver</th><th>Evidence</th><th>Affects</th></tr></thead><tbody><tr id="item-D-0001"><td class="id">D-0001</td><td><b>Use the CRM as the system of record for the client-adviser relationship</b></td><td><span class="pill" style="color:#0a7d4d;background:#e6f6ee">approved</span></td><td>2026-05-12</td><td>Priya Shah</td><td>meeting</td><td><a class="reflink" onclick="return goRef('item-US-003')">US-003</a> <a class="reflink" onclick="return goRef('item-S-001')">S-001</a></td></tr><tr id="item-D-0002"><td class="id">D-0002</td><td><b>Defer the fee-data ownership decision until Raj is present</b></td><td><span class="pill" style="color:#b45309;background:#fdeccd">proposed</span></td><td>—</td><td>Raj Singh</td><td>—</td><td><span class="muted">—</span> <span class="muted">—</span></td></tr><tr id="item-D-0003"><td class="id">D-0003</td><td><b>Self-service dashboard refresh frequency set to daily</b></td><td><span class="pill" style="color:#0a7d4d;background:#e6f6ee">approved</span></td><td>2026-05-19</td><td>Maria Okafor</td><td>teams-card</td><td><a class="reflink" onclick="return goRef('item-US-003')">US-003</a> <span class="muted">—</span></td></tr><tr id="item-D-0004"><td class="id">D-0004</td><td><b>Drop the 10% AUM-drop flag from the current phase scope</b></td><td><span class="pill" style="color:#0a7d4d;background:#e6f6ee">approved</span></td><td>2026-05-19</td><td>Alex Hardy</td><td>meeting</td><td><a class="reflink" onclick="return goRef('item-US-002')">US-002</a> <span class="muted">—</span></td></tr></tbody></table><h3 id="cat-resp">Logged questionnaire response</h3><p class="muted small">Submitted by Priya Shah (Meridian Capital) on 2026-05-08.</p><table class="cat"><thead><tr><th>Q-ID</th><th>Answer</th></tr></thead><tbody><tr><td class="id">Q1.1</td><td>Alex Hardy, Chief Distribution Officer, alex.hardy@meridiancapital.com</td></tr><tr><td class="id">Q1.5</td><td>Dev Patel, CRM Platform Lead (technical approver)</td></tr><tr><td class="id">Q1.6</td><td>Alex Hardy, CDO (business approver)</td></tr><tr><td class="id">Q2.2</td><td>The month-end board pack, produced automatically by the 5th working day</td></tr><tr><td class="id">Q2.3</td><td>a) Which advisers are under-performing? b) AUM by region and product line? c) 12-month AUM trend?</td></tr><tr><td class="id">Q3.2</td><td>Month-end takes 3 days of manual Excel; no single adviser view</td></tr><tr><td class="id">Q4.1 (S-1)</td><td>Salesforce CRM</td></tr><tr><td class="id">Q4.2 (S-1)</td><td>Maria Okafor, Head of Distribution Ops</td></tr><tr><td class="id">Q4.7 (S-1)</td><td>Modified-date column (SystemModstamp)</td></tr><tr><td class="id">Q4.8 (S-1)</td><td>Yes — name, email, phone</td></tr><tr><td class="id">Q4.1 (S-2)</td><td>Finance / AUM ledger (Oracle, in-house)</td></tr><tr><td class="id">Q8.2</td><td>All client data must remain in the UK</td></tr></tbody></table><details style="margin-top:14px"><summary class="muted">▸ raw requirements-catalog.yaml (verify the schema)</summary><pre class="raw">frontmatter:
+  template_version: &#x27;0.2&#x27;
+  template_type: requirements-catalog
+  engagement:
+    client: Meridian Capital
+    project: Fabric Data Platform — Adviser Analytics
+    start_date: &#x27;2026-05-12&#x27;
+  phase: design_refinement
+  phase_signoff:
+    use_case: SO-001
+    data_custodians: SO-002
+  status: in-review
+  linked_questionnaire: 00-intake/responses/2026-05-08-meridian-intake.md
+  linked_decisions_dir: 03-decisions/records
+use_cases:
+- id: UC-001
+  title: Month-end board reporting
+  audience: Board, Exec
+  sponsor:
+    name: Alex Hardy
+    role: Chief Distribution Officer
+    email: alex.hardy@meridiancapital.com
+  success_criteria: Board pack auto-produced by 5th working day with adviser performance
+    by region and product line
+  status: approved
+  source:
+  - type: questionnaire
+    ref: Q2.2
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:00:14
+    quote: the month-end board pack has to show adviser-level performance broken down
+      by region
+  linked_decisions:
+  - D-0003
+- id: UC-002
+  title: Adviser performance monitoring
+  audience: Distribution leadership, Regional heads
+  sponsor:
+    name: Maria Okafor
+    role: Head of Distribution Ops
+    email: maria.okafor@meridiancapital.com
+  success_criteria: Early-warning view of advisers whose AUM is declining, refreshed
+    for regional heads
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q2.3
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:00:25
+    quote: flag any adviser whose AUM dropped more than ten percent month on month
+  linked_decisions: []
+user_stories:
+- superseded_by: US-010
+  id: US-001
+  story: As a board member I want the month-end board pack to show adviser performance
+    by region
+  use_case: UC-001
+  owner:
+    name: Alex Hardy
+    role: CDO
+    email: alex.hardy@meridiancapital.com
+  linked_sources:
+  - S-001
+  - S-002
+  linked_metrics:
+  - M-001
+  status: confirmed
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:00:14
+    quote: adviser-level performance broken down by region
+  linked_decisions: []
+- id: US-010
+  story: As a board member I want the month-end board pack to show adviser performance
+    by region AND product line, monthly
+  use_case: UC-001
+  owner:
+    name: Alex Hardy
+    role: CDO
+    email: alex.hardy@meridiancapital.com
+  linked_sources:
+  - S-001
+  - S-002
+  linked_metrics:
+  - M-001
+  status: confirmed
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/followup-2026-05-19.vtt
+    timestamp: 00:00:08
+    quote: by region AND product line now, still monthly
+  linked_decisions: []
+- superseded_by: D-0004
+  id: US-002
+  story: As a regional head I want advisers flagged when AUM drops &gt;10% month-on-month
+  use_case: UC-002
+  owner:
+    name: Maria Okafor
+    role: Head of Distribution Ops
+    email: maria.okafor@meridiancapital.com
+  linked_sources:
+  - S-002
+  linked_metrics:
+  - M-002
+  status: confirmed
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:00:25
+    quote: dropped more than ten percent month on month
+  linked_decisions: []
+- id: US-003
+  story: As a regional head I want a self-service dashboard refreshed daily
+  use_case: UC-002
+  owner:
+    name: Maria Okafor
+    role: Head of Distribution Ops
+    email: maria.okafor@meridiancapital.com
+  linked_sources:
+  - S-001
+  - S-002
+  linked_metrics: []
+  status: confirmed
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:00:33
+    quote: a self-service dashboard they can look at themselves, refreshed daily
+  linked_decisions:
+  - D-0003
+- id: US-005
+  story: As a board member I want the AUM trend over the last 12 months, not just
+    a snapshot
+  use_case: UC-001
+  owner:
+    name: Alex Hardy
+    role: CDO
+    email: alex.hardy@meridiancapital.com
+  linked_sources:
+  - S-002
+  linked_metrics:
+  - M-003
+  status: confirmed
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:01:46
+    quote: the AUM trend over the last twelve months, not just a snapshot
+  linked_decisions: []
+- id: US-011
+  story: As an auditor I want a data-lineage view showing where each reported figure
+    came from
+  use_case: UC-001
+  owner:
+    name: TBD
+    role: Auditor
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/followup-2026-05-19.vtt
+    timestamp: 00:02:20
+    quote: a data lineage view showing where each reported figure came from
+  linked_decisions: []
+sources:
+- id: S-001
+  name: Salesforce CRM
+  vendor: Salesforce
+  business_owner:
+    name: Maria Okafor
+    role: Head of Distribution Ops
+    email: maria.okafor@meridiancapital.com
+  technical_owner:
+    name: Dev Patel
+    role: CRM Platform Lead
+    email: dev.patel@meridiancapital.com
+  data_owner:
+    name: Maria Okafor
+    role: Head of Distribution Ops
+    email: maria.okafor@meridiancapital.com
+  access_method: REST API (Bulk API 2.0) + nightly export
+  refresh_cadence: nightly
+  volume:
+    largest_table_rows: 2400000
+    total_gb: 18.0
+    annual_growth_pct: 12.0
+  change_detection: SystemModstamp (modified-date)
+  contains_pii: true
+  pii_categories:
+  - name
+  - email
+  - phone
+  data_classification: confidential
+  status: approved
+  source:
+  - type: questionnaire
+    ref: Q4.1 (S-1)
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:00:55
+    quote: the CRM. All the client-to-adviser mapping is in the CRM
+  linked_decisions:
+  - D-0001
+- id: S-002
+  name: Finance / AUM ledger
+  vendor: In-house (Oracle)
+  business_owner:
+    name: Raj Singh
+    role: Finance Director
+    email: raj.singh@meridiancapital.com
+  technical_owner:
+    name: Dev Patel
+    role: CRM Platform Lead
+    email: dev.patel@meridiancapital.com
+  data_owner:
+    name: Raj Singh
+    role: Finance Director
+    email: raj.singh@meridiancapital.com
+  access_method: DB read replica (ODBC)
+  refresh_cadence: nightly
+  volume:
+    largest_table_rows: 58000000
+    total_gb: 140.0
+    annual_growth_pct: 20.0
+  change_detection: CDC (ledger)
+  contains_pii: false
+  pii_categories: []
+  data_classification: internal
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q4.1 (S-2)
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:01:26
+    quote: the AUM numbers come out of the finance system
+  linked_decisions: []
+- id: S-003
+  name: Custodian feed
+  vendor: Multiple custodians
+  business_owner:
+    name: Raj Singh
+    role: Finance Director
+    email: raj.singh@meridiancapital.com
+  technical_owner:
+    name: TBD
+    role: stakeholder
+  data_owner:
+    name: TBD
+    role: stakeholder
+  refresh_cadence: weekly file drop
+  volume: {}
+  pii_categories: []
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q4.1 (S-3)
+  linked_decisions: []
+data_quality_findings:
+- id: DQ-001
+  source_id: S-002
+  issue: FK_ProductID is 100% &#x27;NO_PRODUCT&#x27; on the AUM snapshot — silver→product join
+    broken
+  severity: high
+  affects_user_stories:
+  - US-010
+  owner:
+    name: Raj Singh
+    role: Finance Director
+    email: raj.singh@meridiancapital.com
+  remediation: Confirm product key mapping in finance ledger; fix silver join before
+    product-line reporting
+  status: open
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:01:31
+    quote: the AUM numbers come out of the finance system. Different team owns that
+- id: DQ-002
+  source_id: S-001
+  issue: Wealth-team advisers are not yet in the CRM — still on the old spreadsheet
+  severity: medium
+  affects_user_stories:
+  - US-001
+  - US-010
+  owner:
+    name: Maria Okafor
+    role: Head of Distribution Ops
+    email: maria.okafor@meridiancapital.com
+  remediation: Migrate wealth-team advisers to CRM, or define an interim source
+  status: open
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:01:05
+    quote: the wealth team advisers aren&#x27;t actually in the CRM yet
+silver_entities:
+- id: SE-001
+  name: conformed_adviser
+  grain: one row per adviser
+  business_key:
+  - adviser_ref
+  scd: scd2
+  data_owner:
+    name: Maria Okafor
+    role: Head of Distribution Ops
+    email: maria.okafor@meridiancapital.com
+  sources:
+  - S-001
+  sensitivity: confidential
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q4.1 (S-1)
+  linked_decisions: []
+- id: SE-002
+  name: aum_snapshot
+  grain: one row per adviser per month
+  business_key:
+  - adviser_ref
+  - month_end
+  scd: none
+  data_owner:
+    name: Raj Singh
+    role: Finance Director
+    email: raj.singh@meridiancapital.com
+  sources:
+  - S-002
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q4.1 (S-2)
+  linked_decisions: []
+facts:
+- name: f_aum_snapshot
+  grain: adviser x month
+  source_silver_entities:
+  - SE-002
+  conformed_dimensions:
+  - d_adviser
+  - d_region
+  - d_product
+  owner:
+    name: Raj Singh
+    role: Finance Director
+    email: raj.singh@meridiancapital.com
+  metrics:
+  - id: M-001
+    name: AUM
+    variations:
+    - AUM (month-end)
+    - AUM by region
+    - AUM by product line
+    definition: Assets under management at month-end, summed to the reporting grain
+    used_by_stories:
+    - US-010
+    placement: Board pack p.1; regional dashboard
+    metric_owner:
+      name: Raj Singh
+      role: Finance Director
+      email: raj.singh@meridiancapital.com
+    status: confirmed
+    source:
+    - type: transcript
+      sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+      timestamp: 00:00:14
+      quote: adviser-level performance broken down by region
+  - id: M-002
+    name: AUM MoM change %
+    variations:
+    - MoM %
+    - MoM % vs PY
+    definition: (AUM_this_month - AUM_prior_month) / AUM_prior_month
+    used_by_stories:
+    - US-002
+    placement: Adviser early-warning view
+    metric_owner:
+      name: Maria Okafor
+      role: Head of Distribution Ops
+      email: maria.okafor@meridiancapital.com
+    status: draft
+    source:
+    - type: transcript
+      sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+      timestamp: 00:00:25
+      quote: dropped more than ten percent month on month
+  - id: M-003
+    name: AUM 12-month trend
+    variations:
+    - rolling 12m
+    - YTD
+    - FYTD
+    definition: AUM by month over a rolling 12-month window
+    used_by_stories:
+    - US-005
+    placement: Board pack trend chart
+    metric_owner:
+      name: Raj Singh
+      role: Finance Director
+      email: raj.singh@meridiancapital.com
+    status: confirmed
+    source:
+    - type: transcript
+      sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+      timestamp: 00:01:46
+      quote: the AUM trend over the last twelve months
+dimensions:
+- id: D-001
+  name: d_adviser
+  grain: adviser
+  scd: scd2
+  source_silver_entity: SE-001
+  data_owner:
+    name: Maria Okafor
+    role: Head of Distribution Ops
+    email: maria.okafor@meridiancapital.com
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q4.1 (S-1)
+- id: D-002
+  name: d_region
+  grain: region
+  scd: scd1
+  data_owner:
+    name: Maria Okafor
+    role: Head of Distribution Ops
+    email: maria.okafor@meridiancapital.com
+  status: confirmed
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:00:14
+    quote: broken down by region
+- id: D-003
+  name: d_product
+  grain: product line
+  scd: scd2
+  data_owner:
+    name: Raj Singh
+    role: Finance Director
+    email: raj.singh@meridiancapital.com
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/followup-2026-05-19.vtt
+    timestamp: 00:00:08
+    quote: by region AND product line
+nfrs:
+- id: NFR-001
+  category: SLA
+  requirement: Board pack ready by the 5th working day of the month
+  target: &lt;= 5th working day, 99% of months
+  owner:
+    name: Alex Hardy
+    role: CDO
+    email: alex.hardy@meridiancapital.com
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q1.3
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:01:58
+    quote: is it the fifth working day of the month or the fifth calendar day
+- id: NFR-002
+  category: Data residency
+  requirement: All client data remains in the UK region
+  target: UK South only; no cross-region replication
+  owner:
+    name: Dev Patel
+    role: CRM Platform Lead
+    email: dev.patel@meridiancapital.com
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q8.2
+- id: NFR-003
+  category: Retention
+  requirement: Retain monthly AUM snapshots
+  target: 7 years
+  owner:
+    name: Raj Singh
+    role: Finance Director
+    email: raj.singh@meridiancapital.com
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q8.4
+open_questions:
+- id: OQ-001
+  question: Which system owns the fee data — CRM or finance?
+  surfaced_from: &#x27;transcript kickoff @ 00:01:38: &#x27;&#x27;let&#x27;&#x27;s park the fee ownership question&#x27;&#x27;&#x27;
+  phase_to_resolve_in: sources_quality
+  owner:
+    name: Raj Singh
+    role: Finance Director
+    email: raj.singh@meridiancapital.com
+  status: open
+- id: OQ-002
+  question: &#x27;Reporting cutoff: 5th working day or 5th calendar day?&#x27;
+  surfaced_from: transcript kickoff @ 00:01:58
+  phase_to_resolve_in: design_refinement
+  status: open
+- id: OQ-003
+  question: &#x27;CONTRADICTION (requirement-vs-requirement): is the client source of truth
+    the CRM (kickoff) or the finance system (follow-up)?&#x27;
+  surfaced_from: A) US-003 &#x27;CRM is the source of truth&#x27;  vs  B) follow-up @ 00:02:10
+    &#x27;finance system should own the client list, not the CRM&#x27;
+  phase_to_resolve_in: sources_quality
+  status: open
+decision_log_index:
+- id: D-0001
+  title: Use the CRM as the system of record for the client-adviser relationship
+  status: approved
+  date_decided: &#x27;2026-05-12&#x27;
+  approver: Priya Shah
+  affects:
+  - S-001
+  - US-003
+- id: D-0002
+  title: Defer the fee-data ownership decision until Raj is present
+  status: proposed
+  affects:
+  - OQ-001
+- id: D-0003
+  title: Self-service dashboard refresh frequency set to daily
+  status: approved
+  date_decided: &#x27;2026-05-19&#x27;
+  approver: Maria Okafor
+  affects:
+  - US-003
+- id: D-0004
+  title: Drop the 10% AUM-drop flag from the current phase scope
+  status: approved
+  date_decided: &#x27;2026-05-19&#x27;
+  approver: Alex Hardy
+  affects:
+  - US-002
+</pre></details></section>
+
+<!-- AGENTS -->
+<section id="agents">
+  <h2>The agents <span class="sub">Each one enforces its own guardrail <b>in code</b>, not just in the prompt. All merged to <span class="mono">main</span>.</span></h2>
+  <div class="grid g2" id="agentGrid" style="margin-top:14px"></div>
+</section>
+
+<!-- SCENARIO -->
+<section id="scenario">
+  <h2>Scenario: the Meridian engagement <span class="sub">Two meetings, ingested one after another. Step through what the agent actually did (live gpt-5.4).</span></h2>
+  <div class="scn-controls">
+    <button class="btn ghost" id="prev">‹ Back</button>
+    <button class="btn" id="next">Next ›</button>
+    <div class="progress"><i id="bar"></i></div>
+    <span class="muted mono" id="stepNum"></span>
+  </div>
+  <div class="card step" id="scnStep"></div>
+  <div class="legend">Legend: <span class="tag add">added</span> <span class="tag sup">superseded (refined / retired)</span> <span class="tag flag">flagged for the consultant</span></div>
+</section>
+
+<!-- ROADMAP -->
+<section id="roadmap">
+  <h2>The bigger picture <span class="sub">Discovery is one of three layers. Two more sit between it and the build agents.</span></h2>
+  <p class="muted">A client engagement runs left → right. <b>Discovery</b> is built. The <b>modelling &amp; mapping</b> layer is newly ticketed (the missing middle). <b>Build</b> already exists and consumes a mapping file.</p>
+  <div class="grid g3" id="layerGrid" style="margin-top:14px"></div>
+
+  <div class="card detail" style="margin-top:16px">
+    <h3>The handoff that ties it together</h3>
+    <div class="bubble">approved requirements catalogue  ──▶  conceptual + logical model  ──▶  source-to-target mapping file  ──▶  BUILD agents  ──▶  tested table + PR
+        (discovery, built)              (modeller #56412)        (mapper #56413, → build's MappingParser)     (existing)</div>
+    <p class="muted">The mapper's output is exactly what the build agents' <span class="mono">MappingParser</span> already reads — so the modelling/mapping layer is the clean bridge between “what the client wants” and “the table that gets built”.</p>
+  </div>
+
+  <div class="card detail" style="margin-top:16px">
+    <h3>Newly created tickets (this layer was missing)</h3>
+    <table><thead><tr><th>Ticket</th><th>Agent</th><th>Role</th></tr></thead><tbody id="newRows"></tbody></table>
+  </div>
+</section>
+
+<!-- GUARANTEES -->
+<section id="guarantees">
+  <h2>Code-enforced guarantees <span class="sub">The trust story — each is a structural invariant with unit tests, not a prompt instruction.</span></h2>
+  <div class="grid g2" id="guarGrid" style="margin-top:14px"></div>
+</section>
+
+<!-- STATUS -->
+<section id="status">
+  <h2>Status &amp; honest gaps <span class="sub">What's shipped, and what's deliberately not done yet.</span></h2>
+  <div class="card detail">
+    <h3>✅ In <span class="mono">main</span> (tested, live-verified)</h3>
+    <table><thead><tr><th>Component</th><th>Ticket</th><th>What</th></tr></thead><tbody id="doneRows"></tbody></table>
+  </div>
+  <div class="card detail" style="margin-top:14px">
+    <h3>🚧 Remaining</h3>
+    <table><thead><tr><th>Item</th><th>Ticket</th><th>Note</th></tr></thead><tbody id="todoRows"></tbody></table>
+  </div>
+  <div class="card detail" style="margin-top:14px">
+    <h3>⚠ Where I'm not confident — the testing</h3>
+    <ul class="tight">
+      <li>Every LLM-backed agent is unit-tested with a <b>mocked model</b> — that proves the plumbing and guardrails, not the model's judgment or that the real prompts produce valid output.</li>
+      <li>There is <b>no committed real-LLM / precision-recall eval harness</b> yet (the live checks were throwaway scripts). Quality is currently eyeballed, not measured.</li>
+      <li>Two real bugs this build (decision-tracker dedup; decision-index divergence) were caught by <b>manual audit, not the test suite</b> — evidence the mock-only strategy has a blind spot.</li>
+      <li><b>#55695</b> is scoped to close exactly this: a labelled eval set + scored harness + a scaffolded-repo integration test. It should land before shadow mode.</li>
+    </ul>
+  </div>
+</section>
+
+<p class="foot">Generated from real end-to-end runs of the discovery agent on gpt-5.4 (Azure AI Foundry, ai-colleagues, uksouth). Open this file in any browser — no internet required.</p>
+</main>
+
+<script>
+/* ---------------- data ---------------- */
+const STAGES = [
+  {n:"01",t:"Normalize",d:"Parse the raw artifact into structured, redacted text.",kind:"det",cat:false,
+    io:{in:".vtt transcript / .eml email / .md questionnaire (raw)",out:"Typed object: speaker turns + timestamps, or email headers+body, or question-id→answer"},
+    detail:"Turns a Teams <code>.vtt</code> transcript, an <code>.eml</code> email, or a markdown questionnaire into a typed object — speaker turns with timestamps, email headers + body, or question-id → answer. PII is redacted; nothing is interpreted yet.",
+    guard:"Pure parsing — deterministic, no model. Redaction is applied before anything leaves the parser."},
+  {n:"02",t:"Extract",d:"Pull cited requirements, decisions & open questions.",kind:"llm",cat:false,
+    io:{in:"Normalized artifact",out:"4 streams — stated reqs, implied reqs, decisions, open questions — each with a verbatim citation"},
+    detail:"A high-recall pass emits four streams — stated requirements, implied requirements, decisions, open questions. <b>Every item must carry a citation</b> (the verbatim quote + where it came from).",
+    guard:"verify_citation() confirms the quote actually appears in the artifact at the cited spot. Hallucinated or mis-timed citations are dropped, not emitted. (Meridian: 22 items, 0 dropped, 0 fabricated.)"},
+  {n:"03",t:"Contradiction-find",d:"Compare against the established catalog.",kind:"llm",cat:true,
+    io:{in:"New extraction + current catalog",out:"Open questions, each carrying BOTH conflicting sources"},
+    detail:"Runs <b>before</b> the catalog is updated, comparing the new extraction against what's already agreed: questionnaire-vs-transcript, transcript-vs-transcript across meetings, requirement-vs-approved-decision.",
+    guard:"Never auto-resolves. Each genuine conflict becomes one open question carrying BOTH conflicting sources, for the consultant to settle."},
+  {n:"04",t:"Catalog-maintain",d:"Write requirements into the catalog.",kind:"mix",cat:true,
+    io:{in:"Extraction + current catalog",out:"Updated catalog: user stories / use cases (with owners + source citations)"},
+    detail:"Maps extracted items to user stories / use cases with owners, and merges them. The LLM proposes; a <b>deterministic merge engine</b> applies. A refined requirement <b>supersedes</b> the old one (kept, linked — never deleted); an exact re-run is skipped (idempotent).",
+    guard:"High precision: approved items are never mutated by construction; the merge engine is deterministic and schema-gated. Anti-staleness via supersession."},
+  {n:"05",t:"Decision-track",d:"Draft & manage ADRs.",kind:"mix",cat:true,
+    io:{in:"Extracted decisions",out:"ADR records (proposed→approved/…); a deterministic lifecycle state machine"},
+    detail:"Each detected decision becomes a proposed Architecture Decision Record. A light LLM drafts the ADR body; a <b>deterministic lifecycle state machine</b> (proposed → approved / rejected / superseded) enforces the rules; ADRs link to the requirements they affect.",
+    guard:"An ADR can only become 'approved' with real approval evidence + a named approver + a date — the schema refuses otherwise."},
+  {n:"06",t:"Sync index",d:"Project the decision log from the ADRs.",kind:"det",cat:true,
+    io:{in:"ADR records",out:"Catalog decision-log index = 1:1 projection of the ADRs"},
+    detail:"The catalog's decision-log index is regenerated as a faithful 1:1 projection of the ADR records — so it can never drift from, or point at, a decision that isn't a real ADR.",
+    guard:"Single source of truth: the index IS the ADR ids. (Meridian: index = ADRs = D-0001..D-0004, verified linked across both ingests.)"},
+  {n:"07",t:"Gap-analyse",d:"Draft the agenda & follow-up emails.",kind:"mix",cat:false,
+    io:{in:"Current catalog + phase",out:"Next-meeting agenda + follow-up email DRAFTS (read-only on the catalog)"},
+    detail:"Against the phase checklist (deterministic), finds what's still missing — unassigned owners, unanswered questions, missing source detail — then an LLM drafts the next-meeting agenda plus follow-up emails to the right client contacts.",
+    guard:"Drafts-only: a hard policy refuses to send. Emails go to the consultant to review and send. (This is where most of the billable-hour saving comes from.)"},
+];
+const KIND={llm:{lbl:"🧠 Reasoning (LLM)",c:"#fde8ef",t:"#9d174d"},det:{lbl:"⚙️ Deterministic",c:"#e6f6ee",t:"#0a7d4d"},mix:{lbl:"🧠+⚙️ LLM + deterministic core",c:"#eef2fb",t:"#00338d"}};
+
+const AGENTS = [
+  {e:"🪪",t:"Extraction sub-agent",tk:"#55682",r:"One artifact in → four cited streams out. High recall, mandatory citations.",g:"Refuses any item without a citation that resolves verbatim against the artifact."},
+  {e:"🗂️",t:"Catalog maintainer",tk:"#55684",r:"Writes extraction into the requirements catalog with high precision.",g:"Preserves approved items by construction; idempotent; refine → supersede (anti-staleness)."},
+  {e:"⚖️",t:"Decision tracker",tk:"#55683",r:"ADR lifecycle state machine; drafts ADRs from detected decisions.",g:"No 'approved' without evidence + named approver + date; legal transitions only."},
+  {e:"🔀",t:"Contradiction finder",tk:"#55685",r:"Cross-artifact conflict detection — the “engage the consultant” moment.",g:"Never auto-resolves; emits an open question with both conflicting sources."},
+  {e:"✍️",t:"Approval capture",tk:"#55688",r:"Email reply / meeting / Teams card → verified approval evidence → approved ADR.",g:"Quote must appear verbatim; structured fields from the artifact; no fabricated approver."},
+  {e:"🧭",t:"Gap analyst",tk:"#55686",r:"Phase-checklist gaps → next-meeting agenda + follow-up email drafts.",g:"Drafts-only — hard-blocked from sending."},
+  {e:"🔗",t:"Intake workflow",tk:"#55689",r:"Chains all six stages over one ingestion event; emits a run summary.",g:"Ordered so contradictions are checked pre-write and the decision index is synced from ADRs."},
+  {e:"☁️",t:"Foundry coordinator",tk:"#55687",r:"Top-level agent in ai-colleagues (uksouth) with 4 high-level tools.",g:"Multi-tenant (engagement_id per call); model-swap layer — swap a model with zero call-site changes."},
+  {e:"💬",t:"Teams bot",tk:"#55692",r:"Chat surface + adaptive-card approvals in the engagement channel.",g:"A card approval is captured as first-class evidence with the clicker's identity."},
+];
+
+const GUARANTEES = [
+  {t:"Mandatory, real citations",d:"No requirement or decision is recorded without a citation whose verbatim quote is found in the source. Fabricated quotes are dropped."},
+  {t:"Approved items are immutable",d:"The catalog maintainer only appends; an approved requirement is never silently mutated or deleted."},
+  {t:"No stale requirements",d:"A refined requirement supersedes the old one with an audit link; a de-scoping decision surfaces the requirement for retirement — nothing lingers silently."},
+  {t:"Contradictions are surfaced, never resolved",d:"Every conflict becomes an open question with both sources attached. The human decides."},
+  {t:"No fabricated approvers",d:"A decision can't be marked approved without real evidence and a named, attributable approver (email / meeting / Teams card)."},
+  {t:"Decision-log integrity",d:"The catalog's decision index is a projection of the actual ADRs — it can never reference a decision that isn't a real record."},
+  {t:"Drafts-only outreach",d:"The agent never sends an email. Follow-ups are drafts for the consultant to review and send."},
+  {t:"Reproducibility",d:"Every write logs the prompt version, model, and input hashes — so any catalog change can be explained and re-run."},
+];
+
+const DONE = [
+  ["Extraction sub-agent","#55682","Cited 4-stream extraction"],
+  ["Catalog maintainer","#55684","Schema-aware writes + anti-staleness"],
+  ["Decision tracker","#55683","ADR lifecycle (+ dedup / approver fixes)"],
+  ["Contradiction finder","#55685","Cross-artifact conflicts → open questions"],
+  ["Approval capture","#55688","Email / meeting / Teams-card evidence → approved ADR"],
+  ["Gap analyst","#55686","Per-phase gaps → agenda + draft emails"],
+  ["Intake workflow","#55689","Chains all six end-to-end"],
+  ["Foundry coordinator","#55687","ai-colleagues agent + model-swap layer"],
+  ["Teams bot","#55692","Chat + adaptive-card approvals"],
+];
+const TODO = [
+  ["Discovery test / eval pack","#55695","Real-LLM eval harness + precision/recall + scaffolded-repo integration test. Do next."],
+  ["Shadow mode","#55696","Run alongside a live engagement without writing — safe trial. After #55695."],
+  ["FabricClient port","#55660","Standing decision: bring it from claude-foundry into main."],
+  ["Deploy-time wiring","—","Foundry agent registration, Bot Service HTTP host, SharePoint artifact fetcher."],
+  ["Audit follow-ups","#56368–71","ADR provenance, OQ structured provenance, contradiction reconciliation, write transactionality."],
+];
+
+/* The Meridian scenario — real outputs from the live run */
+const SCENARIO = [
+  {badge:"MEETING 1 · NORMALIZE + EXTRACT",h:"Kickoff transcript ingested",
+   body:`[00:00:14] Alex: the month-end board pack has to show adviser-level performance broken down by region.\n[00:00:25] Alex: flag any adviser whose AUM dropped more than 10% month on month.\n[00:00:55] Alex: let's lock that in — the CRM is the system of record. Everyone happy? \n[00:01:38] Priya: let's park the fee-data ownership question until Raj is in the room.`,
+   note:"The extractor returned 14 cited items — every one with a verbatim quote + timestamp. Nothing hallucinated.",
+   tags:[["add","14 cited items"],["add","0 dropped / 0 fabricated"]]},
+  {badge:"MEETING 1 · CATALOG",h:"8 user stories written, with owners & sources",
+   body:`US-001  Board pack: adviser performance by region\nUS-002  Flag advisers with >10% MoM AUM drop\nUS-003  Self-service dashboard for regional heads\nUS-005  12-month AUM trend (not just a snapshot)\nUS-006  Integrate CRM relationship data with finance AUM data`,
+   note:"Stated and implied requirements became draft user stories under business use cases. Owners default to “TBD” where the meeting didn't name one — the gap analyst chases those later.",
+   tags:[["add","+8 user stories"],["add","+ use cases"]]},
+  {badge:"MEETING 1 · DECISIONS",h:"2 decisions tracked as ADRs",
+   body:`D-0001  Use the CRM as the system of record for the client–adviser relationship   [agreed]\nD-0002  Defer the fee-data ownership decision until Raj is present                  [deferred]`,
+   note:"Note the agent correctly recorded the parked item as a *deferral* — it did NOT invent an agreement that wasn't made.",
+   tags:[["add","D-0001 agreed"],["add","D-0002 deferred"]]},
+  {badge:"MEETING 1 · GAPS",h:"19 gaps → agenda + 1 follow-up email draft",
+   body:`Draft email → Priya Shah <priya@meridian.com>   re: OQ-001\nSubject: Draft: Clarification needed on fee-data ownership\n\n"...could you confirm the appropriate owner for the fee data, or who we should contact?"`,
+   note:"Only contacts with a known email get a draft; TBD-owner items go on the agenda instead. The email is a DRAFT — never sent.",
+   tags:[["flag","19 gaps for the agenda"],["add","1 email draft"]]},
+  {badge:"MEETING 2 · CONTRADICTION",h:"Follow-up meeting conflicts surfaced — not resolved",
+   body:`OPEN QUESTION (requirement-vs-requirement, high):\n  A) "CRM is the source of truth for the client list"   [US-003]\n  B) "the finance system should own the client list, not the CRM"   [transcript @ 00:02:10]\n\n→ Surfaced for the consultant to settle. Both sources attached.`,
+   note:"2 genuine contradictions were caught. The agent attaches both citations and stops — it never picks a winner.",
+   tags:[["flag","2 contradictions → open questions"]]},
+  {badge:"MEETING 2 · CATALOG",h:"A requirement refined — old one retired, not deleted",
+   body:`US-001  Board pack: adviser performance by region        → SUPERSEDED by US-010\nUS-010  Board pack: adviser performance by region AND product line, monthly\n\n(1 duplicate re-statement was skipped — idempotent.)`,
+   note:"The sharper requirement supersedes the original, with an audit link. The stale version is retired but kept for the trail.",
+   tags:[["sup","US-001 → US-010"],["add","+ data-lineage requirement"],["add","duplicate skipped"]]},
+  {badge:"MEETING 2 · DECISIONS + INTEGRITY",h:"4 ADRs, and the decision log stays honest",
+   body:`D-0001  CRM is system of record          [agreed]\nD-0002  Fee-data ownership deferred       [deferred]\nD-0003  Dashboard refresh = daily          [agreed]\nD-0004  10% AUM-drop flag dropped this phase [agreed]\n\ndecision_log_index == ADR records  ==  [D-0001 … D-0004]   ✓ linked`,
+   note:"Across two ingests the catalog's decision index matched the real ADRs 1:1 — the integrity guarantee that makes the decision log defensible.",
+   tags:[["add","D-0003, D-0004"],["add","index = ADRs ✓"]]},
+  {badge:"ANY TIME · TEAMS",h:"Approve a decision from a Teams card",
+   body:`[Adaptive card in the engagement channel]\n  Decision approval requested — D-0001\n  "Use the CRM as the system of record"\n  [ Approve ]   [ Reject ]\n\nPriya clicks Approve → recorded as TeamsCardEvidence (her identity + time)\n→ D-0001 transitions to APPROVED with real, attributable evidence.`,
+   note:"The consultant or client can also just ask the bot questions — answered strictly from the catalog, with no speculation.",
+   tags:[["add","card approval → approved ADR"]]},
+];
+
+/* ---------------- render ---------------- */
+function el(html){const t=document.createElement('template');t.innerHTML=html.trim();return t.content.firstChild;}
+
+// pipeline
+const pipe=document.getElementById('pipe'), stageDetail=document.getElementById('stageDetail');
+STAGES.forEach((s,i)=>{
+  const k=KIND[s.kind];
+  const dot=s.kind==="llm"?"🧠":s.kind==="det"?"⚙️":"🧠⚙️";
+  const node=el(`<div class="stage" data-i="${i}"><div class="n">STAGE ${s.n}</div><div class="t">${s.t}</div>
+    <div class="muted" style="font-size:11.5px;margin-top:4px">${s.d}</div>
+    <div style="margin-top:7px;display:flex;gap:4px;flex-wrap:wrap">
+      <span style="font-size:10px;font-weight:700;background:${k.c};color:${k.t};border-radius:6px;padding:2px 6px">${dot}</span>
+      ${s.cat?'<span style="font-size:10px;font-weight:700;background:#e7f0ff;color:#00338d;border-radius:6px;padding:2px 6px">writes catalog</span>':''}
+    </div>
+    ${i<STAGES.length-1?'<span class="arrow">▸</span>':''}</div>`);
+  node.onclick=()=>selStage(i);
+  pipe.appendChild(node);
+});
+function selStage(i){
+  document.querySelectorAll('.stage').forEach(n=>n.classList.toggle('sel',+n.dataset.i===i));
+  const s=STAGES[i], k=KIND[s.kind];
+  stageDetail.innerHTML=`<h3>${s.n} · ${s.t}</h3>
+    <div class="row" style="margin:2px 0 8px">
+      <span class="tag" style="background:${k.c};color:${k.t}">${k.lbl}</span>
+      <span class="tag" style="background:${s.cat?'#e7f0ff':'#eef2f7'};color:${s.cat?'#00338d':'#64748b'}">${s.cat?'✍️ writes the requirements catalogue':'does not write the catalogue'}</span>
+    </div>
+    <p>${s.detail}</p>
+    <div class="kv"><div class="k">Input</div><div>${s.io.in}</div><div class="k">Output</div><div>${s.io.out}</div></div>
+    <div class="guard"><b>Guardrail —</b> ${s.guard}</div>`;
+}
+selStage(0);
+// pipeline legend
+pipe.insertAdjacentHTML('afterend','<div class="legend" style="margin:-4px 0 0">🧠 reasoning (LLM judgment) · ⚙️ deterministic (pure code) · 🧠⚙️ LLM proposes, deterministic core applies · <b>writes catalog</b> = mutates the requirements catalogue / decision log</div>');
+
+// agents
+const ag=document.getElementById('agentGrid');
+AGENTS.forEach(a=>ag.appendChild(el(`<div class="card agent">
+  <h3><span>${a.e} ${a.t}</span> <span class="chip ok">${a.tk} · live</span></h3>
+  <div class="role">${a.r}</div><div class="g"><b>Guardrail:</b> ${a.g}</div></div>`)));
+
+// guarantees
+const gg=document.getElementById('guarGrid');
+GUARANTEES.forEach(g=>gg.appendChild(el(`<div class="card agent"><h3>🛡️ ${g.t}</h3><div class="role">${g.d}</div></div>`)));
+
+// status tables
+const dr=document.getElementById('doneRows');
+DONE.forEach(r=>dr.appendChild(el(`<tr><td><b>${r[0]}</b></td><td class="mono">${r[1]}</td><td class="muted">${r[2]}</td></tr>`)));
+const tr=document.getElementById('todoRows');
+TODO.forEach(r=>tr.appendChild(el(`<tr><td><b>${r[0]}</b></td><td class="mono">${r[1]}</td><td class="muted">${r[2]}</td></tr>`)));
+
+// scenario stepper
+let step=0;
+const scnStep=document.getElementById('scnStep'), bar=document.getElementById('bar'),
+      stepNum=document.getElementById('stepNum');
+function renderStep(){
+  const s=SCENARIO[step];
+  scnStep.innerHTML=`<div class="badge">${s.badge}</div><h3>${s.h}</h3>
+    <div class="bubble">${s.body.replace(/</g,'&lt;')}</div>
+    <p class="muted">${s.note}</p>
+    <div class="row">${s.tags.map(t=>`<span class="tag ${t[0]}">${t[1]}</span>`).join('')}</div>`;
+  bar.style.width=((step+1)/SCENARIO.length*100)+'%';
+  stepNum.textContent=`${step+1} / ${SCENARIO.length}`;
+  document.getElementById('prev').disabled=step===0;
+  document.getElementById('next').disabled=step===SCENARIO.length-1;
+}
+document.getElementById('next').onclick=()=>{if(step<SCENARIO.length-1){step++;renderStep();}};
+document.getElementById('prev').onclick=()=>{if(step>0){step--;renderStep();}};
+renderStep();
+
+// ---- inputs & outputs ----
+const PATHS=[
+  {e:"🎙️",t:"Meeting transcript",in:"Teams <code>.vtt</code> export — speaker turns with timestamps",
+   out:"Requirements, decisions &amp; open questions, each cited to a timestamped quote"},
+  {e:"✉️",t:"Forwarded email",in:"<code>.eml</code> — headers + body (e.g. a client reply)",
+   out:"Cited items by message-id; approval replies become approval evidence"},
+  {e:"📋",t:"Questionnaire",in:"Filled-in intake questionnaire (markdown, question-id → answer)",
+   out:"Cited items by question-id; structured engagement metadata"},
+];
+const pg=document.getElementById('pathGrid');
+PATHS.forEach(p=>pg.appendChild(el(`<div class="card agent"><h3>${p.e} ${p.t}</h3>
+  <div class="kv" style="grid-template-columns:54px 1fr"><div class="k">In</div><div>${p.in}</div>
+  <div class="k">Out</div><div>${p.out}</div></div></div>`)));
+
+const OUTPUTS=[
+  ["Requirements catalogue","Use cases, user stories (with owners), sources, fact×dim×metric matrix — the headline deliverable","Catalog maintainer (#55684)"],
+  ["Decision log (ADRs)","One Architecture Decision Record per decision, with lifecycle + approval evidence","Decision tracker (#55683)"],
+  ["Open questions","Contradictions &amp; unresolved items, each with its sources","Contradiction finder (#55685) + maintainer"],
+  ["Next-meeting agenda","What's still missing for the phase, as a draft agenda","Gap analyst (#55686)"],
+  ["Follow-up email drafts","Draft emails to the client contacts who can close gaps (never sent)","Gap analyst (#55686)"],
+  ["Write log","Every catalog/decision write, with prompt version + model + input hashes","All write paths (reproducibility)"],
+];
+const outR=document.getElementById('outRows');
+OUTPUTS.forEach(r=>outR.appendChild(el(`<tr><td><b>${r[0]}</b></td><td class="muted">${r[1]}</td><td class="mono">${r[2]}</td></tr>`)));
+
+function traceBox(label,kind,text){
+  const tag=kind?`<span class="tag ${kind[0]}" style="margin-bottom:6px;display:inline-block">${kind[1]}</span>`:'';
+  return `<div style="margin:8px 0">${tag}<div class="muted" style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em">${label}</div>
+    <div class="bubble" style="margin:4px 0">${text.replace(/</g,'&lt;').replace(/&lt;b&gt;/g,'<b>').replace(/&lt;\/b&gt;/g,'</b>')}</div></div>
+    <div style="text-align:center;color:#94a3b8">▼</div>`;
+}
+document.getElementById('trace').innerHTML=
+  traceBox("Raw transcript (input)",["","Meeting 1"],'[00:00:14] Alex Hardy: the month-end board pack has to show adviser-level performance broken down by region.')+
+  traceBox("Extract → cited requirement",["add","Extractor"],'{ "stream":"stated_requirement",\n  "text":"Board pack: adviser performance by region",\n  "citation":{ "type":"transcript","timestamp":"00:00:14",\n     "quote":"...adviser-level performance broken down by region" } }')+
+  traceBox("Catalog → user story (with owner + source)",["add","Catalog maintainer"],'US-001  story: "Board pack: adviser performance by region"\n        use_case: UC-001 (Board reporting)   owner: TBD\n        source: [transcript @ 00:00:14]   status: draft')+
+  traceBox("Meeting 2 refines it → superseded, not deleted",["sup","Maintainer (anti-staleness)"],'US-001  → superseded_by US-010\nUS-010  "...by region AND product line, monthly"  (audit trail kept)').replace(/<div style="text-align:center;color:#94a3b8">▼<\/div>$/,'');
+document.getElementById('traceDec').innerHTML=
+  traceBox("Raw transcript (input)",["","Meeting 1"],'[00:00:55] Alex Hardy: let\'s lock that in — the CRM is the system of record. Everyone happy? Good.')+
+  traceBox("Extract → decision",["add","Extractor"],'{ "stream":"decision","summary":"CRM is the system of record",\n  "decided_by":"Alex Hardy","citation":{...@00:00:55} }')+
+  traceBox("Decision tracker → proposed ADR",["add","Decision tracker"],'D-0001  "Use the CRM as the system of record"   status: proposed\n        (approver: TBD until sign-off)')+
+  traceBox("Teams card Approve → approved with evidence",["add","Approval capture / Teams"],'D-0001  status: APPROVED\n        approver: Priya Shah   evidence: TeamsCardEvidence (identity + timestamp)').replace(/<div style="text-align:center;color:#94a3b8">▼<\/div>$/,'');
+
+// ---- roadmap ----
+const LAYERS=[
+  {e:"🧭",t:"1 · Discovery",st:["chip ok","BUILT"],d:"Ingest → cited catalog, decision log, contradictions, gaps.",
+   ag:["Extractor","Catalog maintainer","Decision tracker","Contradiction finder","Approval capture","Gap analyst","+ workflow, Foundry coordinator, Teams bot"],
+   note:"New ticket here: question-generation agent (#56414)."},
+  {e:"🧩",t:"2 · Modelling &amp; mapping",st:["chip gap","TICKETED — not built"],d:"Approved catalog + real source schemas → models → mapping files.",
+   ag:["Source discovery / profiling (#56411)","Conceptual + logical modeller (#56412)","Source-to-target mapper (#56413)"],
+   note:"Umbrella #56410 — the missing middle that produces the mapping file."},
+  {e:"🏗️",t:"3 · Build",st:["chip","EXISTS (separate)"],d:"Mapping file → built + tested Fabric table + PR.",
+   ag:["MappingParser","ConfigGenerator","PipelineValidator","Executor","Observer","Reconciler","ADOIntegrator","…"],
+   note:"Already in production; consumes the mapper's output via MappingParser."},
+];
+const lg=document.getElementById('layerGrid');
+LAYERS.forEach(l=>lg.appendChild(el(`<div class="card agent"><h3 style="align-items:flex-start"><span>${l.e} ${l.t}</span><span class="${l.st[0]}">${l.st[1]}</span></h3>
+  <div class="role">${l.d}</div>
+  <ul class="tight" style="font-size:13px">${l.ag.map(a=>`<li>${a}</li>`).join('')}</ul>
+  <div class="g" style="margin-top:4px">${l.note}</div></div>`)));
+const NEW=[
+  ["#56410","Modelling &amp; mapping layer","Umbrella for the missing middle"],
+  ["#56411","Source discovery &amp; schema-profiling","Read + profile the real source schemas; ground the catalog's data sections"],
+  ["#56412","Conceptual &amp; logical modeller","Approved requirements → entities, relationships, conformed dims/facts, keys"],
+  ["#56413","Source-to-target mapper","Logical model + schemas → bronze/silver/gold mapping files (→ build)"],
+  ["#56414","Question-generation agent","Initial questionnaire + follow-up questions to ask the client (discovery)"],
+];
+const nr=document.getElementById('newRows');
+NEW.forEach(r=>nr.appendChild(el(`<tr><td class="mono">${r[0]}</td><td><b>${r[1]}</b></td><td class="muted">${r[2]}</td></tr>`)));
+
+
+function goRef(id){go('catalogue');var t=document.getElementById(id);if(t){setTimeout(function(){t.scrollIntoView({behavior:'smooth',block:'center'});t.classList.add('flash');setTimeout(function(){t.classList.remove('flash')},1600)},70);}return false;}
+document.getElementById('hideRetired')&&document.getElementById('hideRetired').addEventListener('change',function(e){document.querySelectorAll('#storyTable tr.retired').forEach(function(r){r.style.display=e.target.checked?'none':''})});
+
+// tabs
+function go(t){
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.t===t));
+  document.querySelectorAll('main section').forEach(s=>s.classList.toggle('active',s.id===t));
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.t));
+</script>
+</body>
+</html>

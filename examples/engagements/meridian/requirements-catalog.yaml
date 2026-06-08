@@ -1,0 +1,602 @@
+frontmatter:
+  template_version: '0.2'
+  template_type: requirements-catalog
+  engagement:
+    client: Meridian Capital
+    project: Fabric Data Platform — Adviser Analytics
+    start_date: '2026-05-12'
+  phase: design_refinement
+  phase_signoff:
+    use_case: SO-001
+    data_custodians: SO-002
+  status: in-review
+  linked_questionnaire: 00-intake/responses/2026-05-08-meridian-intake.md
+  linked_decisions_dir: 03-decisions/records
+use_cases:
+- id: UC-001
+  title: Month-end board reporting
+  audience: Board, Exec
+  sponsor:
+    name: Alex Hardy
+    role: Chief Distribution Officer
+    email: alex.hardy@meridiancapital.com
+  success_criteria: Board pack auto-produced by 5th working day with adviser performance
+    by region and product line
+  status: approved
+  source:
+  - type: questionnaire
+    ref: Q2.2
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:00:14
+    quote: the month-end board pack has to show adviser-level performance broken down
+      by region
+  linked_decisions:
+  - D-0003
+- id: UC-002
+  title: Adviser performance monitoring
+  audience: Distribution leadership, Regional heads
+  sponsor:
+    name: Maria Okafor
+    role: Head of Distribution Ops
+    email: maria.okafor@meridiancapital.com
+  success_criteria: Early-warning view of advisers whose AUM is declining, refreshed
+    for regional heads
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q2.3
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:00:25
+    quote: flag any adviser whose AUM dropped more than ten percent month on month
+  linked_decisions: []
+user_stories:
+- superseded_by: US-010
+  id: US-001
+  story: As a board member I want the month-end board pack to show adviser performance
+    by region
+  use_case: UC-001
+  owner:
+    name: Alex Hardy
+    role: CDO
+    email: alex.hardy@meridiancapital.com
+  linked_sources:
+  - S-001
+  - S-002
+  linked_metrics:
+  - M-001
+  status: confirmed
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:00:14
+    quote: adviser-level performance broken down by region
+  linked_decisions: []
+- id: US-010
+  story: As a board member I want the month-end board pack to show adviser performance
+    by region AND product line, monthly
+  use_case: UC-001
+  owner:
+    name: Alex Hardy
+    role: CDO
+    email: alex.hardy@meridiancapital.com
+  linked_sources:
+  - S-001
+  - S-002
+  linked_metrics:
+  - M-001
+  status: confirmed
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/followup-2026-05-19.vtt
+    timestamp: 00:00:08
+    quote: by region AND product line now, still monthly
+  linked_decisions: []
+- superseded_by: D-0004
+  id: US-002
+  story: As a regional head I want advisers flagged when AUM drops >10% month-on-month
+  use_case: UC-002
+  owner:
+    name: Maria Okafor
+    role: Head of Distribution Ops
+    email: maria.okafor@meridiancapital.com
+  linked_sources:
+  - S-002
+  linked_metrics:
+  - M-002
+  status: confirmed
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:00:25
+    quote: dropped more than ten percent month on month
+  linked_decisions: []
+- id: US-003
+  story: As a regional head I want a self-service dashboard refreshed daily
+  use_case: UC-002
+  owner:
+    name: Maria Okafor
+    role: Head of Distribution Ops
+    email: maria.okafor@meridiancapital.com
+  linked_sources:
+  - S-001
+  - S-002
+  linked_metrics: []
+  status: confirmed
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:00:33
+    quote: a self-service dashboard they can look at themselves, refreshed daily
+  linked_decisions:
+  - D-0003
+- id: US-005
+  story: As a board member I want the AUM trend over the last 12 months, not just
+    a snapshot
+  use_case: UC-001
+  owner:
+    name: Alex Hardy
+    role: CDO
+    email: alex.hardy@meridiancapital.com
+  linked_sources:
+  - S-002
+  linked_metrics:
+  - M-003
+  status: confirmed
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:01:46
+    quote: the AUM trend over the last twelve months, not just a snapshot
+  linked_decisions: []
+- id: US-011
+  story: As an auditor I want a data-lineage view showing where each reported figure
+    came from
+  use_case: UC-001
+  owner:
+    name: TBD
+    role: Auditor
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/followup-2026-05-19.vtt
+    timestamp: 00:02:20
+    quote: a data lineage view showing where each reported figure came from
+  linked_decisions: []
+sources:
+- id: S-001
+  name: Salesforce CRM
+  vendor: Salesforce
+  business_owner:
+    name: Maria Okafor
+    role: Head of Distribution Ops
+    email: maria.okafor@meridiancapital.com
+  technical_owner:
+    name: Dev Patel
+    role: CRM Platform Lead
+    email: dev.patel@meridiancapital.com
+  data_owner:
+    name: Maria Okafor
+    role: Head of Distribution Ops
+    email: maria.okafor@meridiancapital.com
+  access_method: REST API (Bulk API 2.0) + nightly export
+  refresh_cadence: nightly
+  volume:
+    largest_table_rows: 2400000
+    total_gb: 18.0
+    annual_growth_pct: 12.0
+  change_detection: SystemModstamp (modified-date)
+  contains_pii: true
+  pii_categories:
+  - name
+  - email
+  - phone
+  data_classification: confidential
+  status: approved
+  source:
+  - type: questionnaire
+    ref: Q4.1 (S-1)
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:00:55
+    quote: the CRM. All the client-to-adviser mapping is in the CRM
+  linked_decisions:
+  - D-0001
+- id: S-002
+  name: Finance / AUM ledger
+  vendor: In-house (Oracle)
+  business_owner:
+    name: Raj Singh
+    role: Finance Director
+    email: raj.singh@meridiancapital.com
+  technical_owner:
+    name: Dev Patel
+    role: CRM Platform Lead
+    email: dev.patel@meridiancapital.com
+  data_owner:
+    name: Raj Singh
+    role: Finance Director
+    email: raj.singh@meridiancapital.com
+  access_method: DB read replica (ODBC)
+  refresh_cadence: nightly
+  volume:
+    largest_table_rows: 58000000
+    total_gb: 140.0
+    annual_growth_pct: 20.0
+  change_detection: CDC (ledger)
+  contains_pii: false
+  pii_categories: []
+  data_classification: internal
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q4.1 (S-2)
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:01:26
+    quote: the AUM numbers come out of the finance system
+  linked_decisions: []
+- id: S-003
+  name: Custodian feed
+  vendor: Multiple custodians
+  business_owner:
+    name: Raj Singh
+    role: Finance Director
+    email: raj.singh@meridiancapital.com
+  technical_owner:
+    name: TBD
+    role: stakeholder
+  data_owner:
+    name: TBD
+    role: stakeholder
+  refresh_cadence: weekly file drop
+  volume: {}
+  pii_categories: []
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q4.1 (S-3)
+  linked_decisions: []
+data_quality_findings:
+- id: DQ-001
+  source_id: S-002
+  issue: FK_ProductID is 100% 'NO_PRODUCT' on the AUM snapshot — silver→product join
+    broken
+  severity: high
+  affects_user_stories:
+  - US-010
+  owner:
+    name: Raj Singh
+    role: Finance Director
+    email: raj.singh@meridiancapital.com
+  remediation: Confirm product key mapping in finance ledger; fix silver join before
+    product-line reporting
+  status: open
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:01:31
+    quote: the AUM numbers come out of the finance system. Different team owns that
+- id: DQ-002
+  source_id: S-001
+  issue: Wealth-team advisers are not yet in the CRM — still on the old spreadsheet
+  severity: medium
+  affects_user_stories:
+  - US-001
+  - US-010
+  owner:
+    name: Maria Okafor
+    role: Head of Distribution Ops
+    email: maria.okafor@meridiancapital.com
+  remediation: Migrate wealth-team advisers to CRM, or define an interim source
+  status: open
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:01:05
+    quote: the wealth team advisers aren't actually in the CRM yet
+silver_entities:
+- id: SE-001
+  name: conformed_adviser
+  grain: one row per adviser
+  business_key:
+  - adviser_ref
+  scd: scd2
+  data_owner:
+    name: Maria Okafor
+    role: Head of Distribution Ops
+    email: maria.okafor@meridiancapital.com
+  sources:
+  - S-001
+  sensitivity: confidential
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q4.1 (S-1)
+  linked_decisions: []
+- id: SE-002
+  name: aum_snapshot
+  grain: one row per adviser per month
+  business_key:
+  - adviser_ref
+  - month_end
+  scd: none
+  data_owner:
+    name: Raj Singh
+    role: Finance Director
+    email: raj.singh@meridiancapital.com
+  sources:
+  - S-002
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q4.1 (S-2)
+  linked_decisions: []
+facts:
+- name: f_aum_snapshot
+  grain: adviser x month
+  source_silver_entities:
+  - SE-002
+  conformed_dimensions:
+  - d_adviser
+  - d_region
+  - d_product
+  owner:
+    name: Raj Singh
+    role: Finance Director
+    email: raj.singh@meridiancapital.com
+  metrics:
+  - id: M-001
+    name: AUM
+    variations:
+    - AUM (month-end)
+    - AUM by region
+    - AUM by product line
+    definition: Assets under management at month-end, summed to the reporting grain
+    used_by_stories:
+    - US-010
+    placement: Board pack p.1; regional dashboard
+    metric_owner:
+      name: Raj Singh
+      role: Finance Director
+      email: raj.singh@meridiancapital.com
+    status: confirmed
+    source:
+    - type: transcript
+      sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+      timestamp: 00:00:14
+      quote: adviser-level performance broken down by region
+  - id: M-002
+    name: AUM MoM change %
+    variations:
+    - MoM %
+    - MoM % vs PY
+    definition: (AUM_this_month - AUM_prior_month) / AUM_prior_month
+    used_by_stories:
+    - US-002
+    placement: Adviser early-warning view
+    metric_owner:
+      name: Maria Okafor
+      role: Head of Distribution Ops
+      email: maria.okafor@meridiancapital.com
+    status: draft
+    source:
+    - type: transcript
+      sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+      timestamp: 00:00:25
+      quote: dropped more than ten percent month on month
+  - id: M-003
+    name: AUM 12-month trend
+    variations:
+    - rolling 12m
+    - YTD
+    - FYTD
+    definition: AUM by month over a rolling 12-month window
+    used_by_stories:
+    - US-005
+    placement: Board pack trend chart
+    metric_owner:
+      name: Raj Singh
+      role: Finance Director
+      email: raj.singh@meridiancapital.com
+    status: confirmed
+    source:
+    - type: transcript
+      sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+      timestamp: 00:01:46
+      quote: the AUM trend over the last twelve months
+dimensions:
+- id: D-001
+  name: d_adviser
+  grain: adviser
+  scd: scd2
+  source_silver_entity: SE-001
+  data_owner:
+    name: Maria Okafor
+    role: Head of Distribution Ops
+    email: maria.okafor@meridiancapital.com
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q4.1 (S-1)
+- id: D-002
+  name: d_region
+  grain: region
+  scd: scd1
+  data_owner:
+    name: Maria Okafor
+    role: Head of Distribution Ops
+    email: maria.okafor@meridiancapital.com
+  status: confirmed
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:00:14
+    quote: broken down by region
+- id: D-003
+  name: d_product
+  grain: product line
+  scd: scd2
+  data_owner:
+    name: Raj Singh
+    role: Finance Director
+    email: raj.singh@meridiancapital.com
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/followup-2026-05-19.vtt
+    timestamp: 00:00:08
+    quote: by region AND product line
+logical_model:
+  generated_by: modeller-agent (#56412)
+  note: Column-level logical model derived from the approved dimensions/facts above.
+    Surrogate (PK) / natural (NK) keys, SCD2 audit columns, and FK relationships make
+    this the contract the source-to-target mapper (#56413) and build agents consume.
+  entities:
+  - id: d_adviser
+    kind: dimension
+    grain: adviser
+    scd: scd2
+    source_silver_entity: SE-001
+    columns:
+    - {name: AdviserID, data_type: string, nullable: false, key: surrogate, description: Surrogate — deterministic hash of the natural key}
+    - {name: AdviserNaturalID, data_type: string, nullable: false, key: natural, description: adviser_ref from the CRM}
+    - {name: AdviserName, data_type: string, nullable: true}
+    - {name: AdviserEmail, data_type: string, nullable: true, pii: true}
+    - {name: RegionName, data_type: string, nullable: true, description: Descriptive — adviser home region}
+    - {name: Status, data_type: string, nullable: false, default: active}
+    - {name: Valid_From, data_type: timestamp, nullable: false, key: scd2}
+    - {name: Valid_To, data_type: timestamp, nullable: true, key: scd2, description: null = current row}
+    - {name: Is_Current, data_type: boolean, nullable: false, key: scd2}
+  - id: d_region
+    kind: dimension
+    grain: region
+    scd: scd1
+    columns:
+    - {name: RegionID, data_type: string, nullable: false, key: surrogate}
+    - {name: RegionNaturalID, data_type: string, nullable: false, key: natural}
+    - {name: RegionName, data_type: string, nullable: true}
+    - {name: RegionCode, data_type: string, nullable: true}
+  - id: d_product
+    kind: dimension
+    grain: product line
+    scd: scd2
+    columns:
+    - {name: ProductID, data_type: string, nullable: false, key: surrogate}
+    - {name: ProductNaturalID, data_type: string, nullable: false, key: natural}
+    - {name: ProductName, data_type: string, nullable: true}
+    - {name: ProductLine, data_type: string, nullable: true}
+    - {name: Valid_From, data_type: timestamp, nullable: false, key: scd2}
+    - {name: Valid_To, data_type: timestamp, nullable: true, key: scd2}
+    - {name: Is_Current, data_type: boolean, nullable: false, key: scd2}
+  - id: f_aum_snapshot
+    kind: fact
+    grain: adviser x month
+    source_silver_entity: SE-002
+    columns:
+    - {name: AUMSnapshotNaturalID, data_type: string, nullable: false, key: natural, description: composite adviser_ref|month_end}
+    - {name: FK_AdviserID, data_type: string, nullable: false, key: foreign, references: d_adviser.AdviserID}
+    - {name: FK_RegionID, data_type: string, nullable: false, key: foreign, references: d_region.RegionID}
+    - {name: FK_ProductID, data_type: string, nullable: false, key: foreign, references: d_product.ProductID, dq_flag: DQ-001, note: 100% 'NO_PRODUCT' — silver→product join broken}
+    - {name: MonthEnd, data_type: date, nullable: false, key: grain, description: snapshot month-end}
+    - {name: AUM, data_type: 'decimal(18,2)', nullable: false, measure: true}
+    - {name: AUM_PriorMonth, data_type: 'decimal(18,2)', nullable: true, measure: true, description: 'for MoM % (M-002)'}
+    - {name: LastModifiedDate, data_type: timestamp, nullable: false, key: watermark, description: incremental key}
+  relationships:
+  - {from: f_aum_snapshot, from_column: FK_AdviserID, to: d_adviser, to_column: AdviserID, cardinality: many-to-one}
+  - {from: f_aum_snapshot, from_column: FK_RegionID, to: d_region, to_column: RegionID, cardinality: many-to-one}
+  - {from: f_aum_snapshot, from_column: FK_ProductID, to: d_product, to_column: ProductID, cardinality: many-to-one, status: broken, dq_flag: DQ-001}
+nfrs:
+- id: NFR-001
+  category: SLA
+  requirement: Board pack ready by the 5th working day of the month
+  target: <= 5th working day, 99% of months
+  owner:
+    name: Alex Hardy
+    role: CDO
+    email: alex.hardy@meridiancapital.com
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q1.3
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/meridian/transcripts/kickoff-2026-05-12.vtt
+    timestamp: 00:01:58
+    quote: is it the fifth working day of the month or the fifth calendar day
+- id: NFR-002
+  category: Data residency
+  requirement: All client data remains in the UK region
+  target: UK South only; no cross-region replication
+  owner:
+    name: Dev Patel
+    role: CRM Platform Lead
+    email: dev.patel@meridiancapital.com
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q8.2
+- id: NFR-003
+  category: Retention
+  requirement: Retain monthly AUM snapshots
+  target: 7 years
+  owner:
+    name: Raj Singh
+    role: Finance Director
+    email: raj.singh@meridiancapital.com
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q8.4
+open_questions:
+- id: OQ-001
+  question: Which system owns the fee data — CRM or finance?
+  surfaced_from: 'transcript kickoff @ 00:01:38: ''let''s park the fee ownership question'''
+  phase_to_resolve_in: sources_quality
+  owner:
+    name: Raj Singh
+    role: Finance Director
+    email: raj.singh@meridiancapital.com
+  status: open
+- id: OQ-002
+  question: 'Reporting cutoff: 5th working day or 5th calendar day?'
+  surfaced_from: transcript kickoff @ 00:01:58
+  phase_to_resolve_in: design_refinement
+  status: open
+- id: OQ-003
+  question: 'CONTRADICTION (requirement-vs-requirement): is the client source of truth
+    the CRM (kickoff) or the finance system (follow-up)?'
+  surfaced_from: A) US-003 'CRM is the source of truth'  vs  B) follow-up @ 00:02:10
+    'finance system should own the client list, not the CRM'
+  phase_to_resolve_in: sources_quality
+  status: open
+decision_log_index:
+- id: D-0001
+  title: Use the CRM as the system of record for the client-adviser relationship
+  status: approved
+  date_decided: '2026-05-12'
+  approver: Priya Shah
+  affects:
+  - S-001
+  - US-003
+- id: D-0002
+  title: Defer the fee-data ownership decision until Raj is present
+  status: proposed
+  affects:
+  - OQ-001
+- id: D-0003
+  title: Self-service dashboard refresh frequency set to daily
+  status: approved
+  date_decided: '2026-05-19'
+  approver: Maria Okafor
+  affects:
+  - US-003
+- id: D-0004
+  title: Drop the 10% AUM-drop flag from the current phase scope
+  status: approved
+  date_decided: '2026-05-19'
+  approver: Alex Hardy
+  affects:
+  - US-002
