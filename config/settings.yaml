@@ -19,7 +19,7 @@ azure:
     lakehouse_id: ${FABRIC_LAKEHOUSE_ID}
 
 # Silver-layer routing — allowed source_system values for this engagement.
-# The routing helper (tools/silver_routing.py) writes silver YAMLs to
+# The routing helper (build/tools/silver_routing.py) writes silver YAMLs to
 # datalake/inputs/silver/{source_system}/{name}.yaml and rejects values not
 # in this set.
 #
