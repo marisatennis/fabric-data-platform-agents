@@ -13,7 +13,7 @@ import textwrap
 
 import pytest
 
-from data_platform_agents.tools.yaml_tests import (
+from data_platform_agents.build.tools.yaml_tests import (
     TestCheck,
     _extract_fks,
     _extract_grain,

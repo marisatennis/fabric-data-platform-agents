@@ -13,7 +13,7 @@ import httpx
 import pytest
 import respx
 
-from data_platform_agents.tools.fabric_tools import (
+from data_platform_agents.build.tools.fabric_tools import (
     FABRIC_API_BASE,
     FabricClient,
     ItemInfo,
@@ -34,7 +34,7 @@ def client(monkeypatch):
     monkeypatch.setenv("FABRIC_LAKEHOUSE_ID", "lh-default")
     fake_token = MagicMock()
     fake_token.token = "fake-token"
-    with patch("data_platform_agents.tools.fabric_tools.DefaultAzureCredential") as cred:
+    with patch("data_platform_agents.build.tools.fabric_tools.DefaultAzureCredential") as cred:
         cred.return_value.get_token.return_value = fake_token
         yield FabricClient()
 

@@ -4,7 +4,8 @@ __pycache__/
 *$py.class
 *.so
 .Python
-build/
+# build output at repo root only (not the src .../build/ source package)
+/build/
 develop-eggs/
 dist/
 downloads/

@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from data_platform_agents.foundry.coordinator import (
+from data_platform_agents.build.foundry.coordinator import (
     FoundryConfig,
     FoundryCoordinator,
     build_workflow_tool_def,
@@ -89,7 +89,7 @@ def coordinator_with_mock_project(monkeypatch):
         repo_path="/repos/x",
     )
     # Avoid initialising the real AgentRuntime (needs Anthropic key)
-    with patch("data_platform_agents.foundry.coordinator.AgentRuntime"):
+    with patch("data_platform_agents.build.foundry.coordinator.AgentRuntime"):
         coord = FoundryCoordinator(cfg)
     fake_project = MagicMock()
     coord._project = fake_project
@@ -163,7 +163,7 @@ class TestDispatchTicket:
 
         # Patch the workflow so we don't need full plumbing
         with patch(
-            "data_platform_agents.foundry.coordinator.EndToEndTableWorkflow"
+            "data_platform_agents.build.foundry.coordinator.EndToEndTableWorkflow"
         ) as MockWorkflow:
             workflow_instance = MockWorkflow.return_value
             wf_result = MagicMock()
@@ -171,7 +171,7 @@ class TestDispatchTicket:
             workflow_instance.execute = AsyncMock(return_value=wf_result)
             # Make sleeping a no-op
             monkeypatch.setattr(
-                "data_platform_agents.foundry.coordinator.asyncio.sleep",
+                "data_platform_agents.build.foundry.coordinator.asyncio.sleep",
                 AsyncMock(return_value=None),
             )
 
@@ -216,7 +216,7 @@ class TestDispatchTicket:
         project.agents.list_messages.return_value.data = []
 
         monkeypatch.setattr(
-            "data_platform_agents.foundry.coordinator.asyncio.sleep",
+            "data_platform_agents.build.foundry.coordinator.asyncio.sleep",
             AsyncMock(return_value=None),
         )
 

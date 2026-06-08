@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from data_platform_agents.core.base_agent import AgentContext
-from data_platform_agents.workflows.end_to_end_table import EndToEndTableWorkflow
+from data_platform_agents.build.workflows.end_to_end_table import EndToEndTableWorkflow
 
 
 @pytest.fixture

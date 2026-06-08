@@ -26,7 +26,7 @@ except ImportError:
     pass
 
 from .core.runtime import AgentRuntime
-from .workflows import (
+from .build.workflows import (
     BugFixWorkflow,
     EndToEndTableWorkflow,
     NewTableWorkflow,

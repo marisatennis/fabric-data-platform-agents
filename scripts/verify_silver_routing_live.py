@@ -41,17 +41,17 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from data_platform_agents.core.base_agent import AgentContext  # noqa: E402
-from data_platform_agents.tools.fabric_tools import (  # noqa: E402
+from data_platform_agents.build.tools.fabric_tools import (  # noqa: E402
     ONELAKE_API_BASE,
     FabricClient,
 )
-from data_platform_agents.tools.file_tools import _parse_mapping_content  # noqa: E402
-from data_platform_agents.tools.silver_routing import (  # noqa: E402
+from data_platform_agents.build.tools.file_tools import _parse_mapping_content  # noqa: E402
+from data_platform_agents.build.tools.silver_routing import (  # noqa: E402
     ALLOWED_SOURCE_SYSTEMS,
     InvalidSourceSystemError,
     compute_silver_remote_path,
 )
-from data_platform_agents.workflows.end_to_end_table import (  # noqa: E402
+from data_platform_agents.build.workflows.end_to_end_table import (  # noqa: E402
     EndToEndTableWorkflow,
 )
 

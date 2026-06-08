@@ -1,5 +1,7 @@
 # Deployment Architecture & Compute Options
 
+> **Suite structure:** the platform is three agent suites over a shared `core/` (`discovery → modelling → build`); see the top-level `README.md`. This document is about *where* the orchestration runs, independent of which suite.
+
 This document explains **where the agents run**, **what compute they use**, and **how to deploy to Azure AI Foundry**.
 
 ## Architecture Overview
@@ -187,7 +189,7 @@ az containerapp create \
 ```python
 # function_app.py
 import azure.functions as func
-from data_platform_agents.workflows import NewTableWorkflow
+from data_platform_agents.build.workflows import NewTableWorkflow
 from data_platform_agents.core.runtime import AgentRuntime
 
 app = func.FunctionApp()

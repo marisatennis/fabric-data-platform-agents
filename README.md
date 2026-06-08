@@ -1,287 +1,116 @@
 # Data Platform Agents
 
-A **generic multi-agent framework** for automating Fabric/Medallion data platform tasks. Use it across multiple projects - not tied to any specific implementation.
-
-## What It Does
+A multi-agent platform that automates a Fabric/Medallion data-platform engagement
+end to end — from the **first client conversation** to a **built, tested table with
+a PR**. The work is organised as **three agent suites** over a shared core, mirroring
+the real engagement pipeline:
 
 ```
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│  INPUT                           AGENTS                         OUTPUT          │
-├─────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                 │
-│  Mapping File (MD)  ──▶  MappingParser ──▶ ConfigGenerator ──▶  YAML Config    │
-│                                    │              │                             │
-│  ADO Ticket         ──▶  Coordinator ────────────┤                             │
-│                              │                   │                             │
-│  Error Message      ──▶  DebugEngineer ──────────┤                             │
-│                              │                   │                             │
-│  Feature Request    ──▶  DeltaGenDeveloper ──────┼──▶  Code Changes           │
-│                              │                   │                             │
-│                          Architect ◀─────────────┤                             │
-│                          (Reviews)               │                             │
-│                                                  ▼                             │
-│                                          PipelineValidator ──▶  Test Results  │
-│                                                  │                             │
-│                                                  ▼                             │
-│                                          ADOIntegrator ──▶  Ticket Updates    │
-│                                                                                 │
-└─────────────────────────────────────────────────────────────────────────────────┘
+   DISCOVERY                MODELLING                     BUILD
+ ───────────────▶        ────────────────▶            ──────────────▶
+ transcripts,            approved                      mapping files
+ emails,         ═══▶    requirements-     ═══▶        → built + tested  ═══▶  PR
+ questionnaire           catalog.yaml                  Fabric table
+ → requirements          → conceptual /                (ticket → table → PR)
+   catalogue +             logical model
+   decision log            → source-to-target
+                            mapping files
 ```
 
-## Agents
+Each suite consumes the previous suite's artefact. Discovery produces the
+`requirements-catalog.yaml`; modelling turns it into the source-to-target mapping;
+build turns the mapping into a Fabric table and opens the PR.
 
-| Agent | What It Does |
-|-------|--------------|
-| **Coordinator** | Orchestrates workflows, delegates to specialists |
-| **Architect** | Reviews designs, validates patterns, suggests improvements |
-| **MappingParser** | Parses markdown mapping specs into structured data |
-| **ConfigGenerator** | Generates delta-gen YAML configurations |
-| **DeltaGenDeveloper** | Develops delta-gen features (core, plugins, schema) |
-| **PluginDeveloper** | Creates custom plugins and tests |
-| **DebugEngineer** | Analyzes errors, traces root causes, suggests fixes |
-| **PipelineValidator** | Validates configs, runs tests in Fabric |
-| **ADOIntegrator** | Creates/updates ADO tickets, links PRs |
+## The three suites
 
-## Where It Runs
+| Suite | Package | Does | Status |
+|---|---|---|---|
+| **Discovery** | `discovery/` | Ingests transcripts/emails/questionnaire → a citation-backed requirements catalogue + ADR decision log; surfaces contradictions & gaps | ✅ built (6 sub-agents + intake workflow + Foundry coordinator + Teams bot) |
+| **Modelling** | `modelling/` | The missing middle: source profiling → conceptual/logical model → source-to-target mapping files | 🟡 ticketed (#56410–13), skeleton only |
+| **Build** | `build/` | ADO ticket → built + tested Fabric table → PR (8 agents + the 14-step `EndToEndTableWorkflow`) | ✅ built, shipping PRs |
 
-| Component | Where | You Pay For |
-|-----------|-------|-------------|
-| **Orchestration** (your code) | Local / Container Apps / Functions | Compute |
-| **AI Inference** (GPT-4o) | Azure AI Foundry | Tokens |
-| **Notebook Execution** | Microsoft Fabric | Fabric capacity |
+The shared **`core/`** holds the runtime, base agent, LLM client and guard rails —
+everything provider-agnostic that all three suites build on.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for detailed deployment options.
+## Package layout
 
-## Quick Start
+```
+src/data_platform_agents/
+├── core/            # shared: runtime, base_agent, LLM backends, guards
+├── discovery/       # SUITE 1 — requirements catalogue + decisions  (discovery/README.md)
+│   ├── agents/        extractor, catalog maintainer, decision tracker,
+│   │                  contradiction finder, approval capture, gap analyst
+│   ├── workflows/     intake (normalize → extract → … → gap-analyse)
+│   └── foundry/  teams/  normalizers/  schemas/  guards.py  scaffolder.py
+├── modelling/       # SUITE 2 — missing middle  (modelling/README.md)
+│   └── agents/        source_profiler (#56411), modeller (#56412), mapper (#56413)
+├── build/           # SUITE 3 — ticket → table → PR  (build/README.md)
+│   ├── agents/        MappingParser, ConfigGenerator, PipelineValidator,
+│   │                  DebugEngineer, Executor, Observer, Reconciler, ADOIntegrator, …
+│   ├── workflows/     end_to_end_table (the 14-step), new_table, bug_fix, plugin_development
+│   ├── foundry/       build Foundry coordinator + webhook
+│   └── tools/         fabric_tools, silver_routing, yaml_tests, ado_tools, …
+└── cli.py           # dp-agents entry point
 
-### 1. Install
+examples/engagements/   # shared worked-example fixtures (Meridian)  — examples/README.md
+web/                    # discovery web surfaces: showcase + catalogue explorer — web/README.md
+templates/engagement/   # the per-engagement repo template discovery scaffolds from
+```
+
+## Quick start
+
 ```bash
 pip install -e .
+cp .env.example .env     # set AZURE_OPENAI_* (or ANTHROPIC_*), AZURE_DEVOPS_*, FABRIC_*
 ```
 
-### 2. Configure
+**Build a table** (build suite):
 ```bash
-cp .env.example .env
-# Edit with your values:
-#   AZURE_AI_ENDPOINT=https://your-endpoint.openai.azure.com
-#   AZURE_DEVOPS_PAT=your-pat
-#   FABRIC_WORKSPACE_ID=your-workspace-id
+dp-agents process-ticket <ticket-id> --table d_contact --layer gold \
+    --from-yaml path/to/spec.yaml --skip-pr --repo-path <data-platform-repo>
 ```
 
-### 3. Run
-```bash
-# Implement a new table
-dp-agents new-table \
-    --mapping-file design/mapping/gold/dimension/D_Contact.MD \
-    --output datalake/inputs/gold/dimension/d_contact.yaml
-
-# Fix a pipeline bug
-dp-agents fix-bug \
-    --error "Column 'contact_email' not found" \
-    --yaml-path datalake/inputs/gold/dimension/d_contact.yaml
-
-# Create a plugin
-dp-agents create-plugin \
-    --name dedupe_composite \
-    --type stage
-
-# Interactive mode
-dp-agents interactive
-```
-
-## Using in Your Project
-
-This is a **generic framework**. To use it with your specific data platform:
-
-### 1. Configure Paths
-Edit `config/settings.yaml`:
-```yaml
-paths:
-  mapping_files: "your-project/design/mapping"
-  yaml_configs: "your-project/datalake/inputs"
-  plugins: "your-project/libs/plugins"
-```
-
-### 2. Add Knowledge (Optional)
-Copy your project's documentation to `knowledge/` for better agent grounding:
-- YAML schema reference
-- Mapping file conventions
-- Plugin examples
-- Coding standards
-
-### 3. Customize Agents (Optional)
-Extend agents with project-specific logic:
+Python API:
 ```python
-from data_platform_agents.agents import ConfigGenerator
-
-class MyConfigGenerator(ConfigGenerator):
-    @property
-    def system_prompt(self) -> str:
-        base = super().system_prompt
-        return base + "\n\n## My Project Standards\n..."
-```
-
-## Python API
-
-```python
-import asyncio
 from data_platform_agents.core.runtime import AgentRuntime
-from data_platform_agents.workflows import NewTableWorkflow
+from data_platform_agents.build.workflows import NewTableWorkflow
 
-async def main():
-    runtime = AgentRuntime()
-    workflow = NewTableWorkflow(runtime)
-
-    result = await workflow.execute(
-        request="Implement d_contact dimension",
-        mapping_file="design/mapping/gold/dimension/D_Contact.MD",
-        output_path="datalake/inputs/gold/dimension/d_contact.yaml",
-    )
-
-    if result.success:
-        print(f"Generated: {result.artifacts['output_path']}")
-    else:
-        print(f"Failed: {result.error}")
-
-asyncio.run(main())
+runtime = AgentRuntime()
+workflow = NewTableWorkflow(runtime)
+result = await workflow.execute(request="Implement d_contact dimension", ...)
 ```
 
-## Project Structure
+See each suite's README for its own entry points; see [CLAUDE.md](CLAUDE.md) for the
+build suite's 14-step workflow, auth, and working conventions.
 
-```
-fabric-data-platform-agents/
-├── config/settings.yaml          # Configuration
-├── docs/ARCHITECTURE.md          # Deployment guide
-├── knowledge/                    # Grounding documents
-├── src/data_platform_agents/
-│   ├── agents/                   # Agent implementations
-│   │   ├── coordinator.py
-│   │   ├── architect.py
-│   │   ├── mapping_parser.py
-│   │   ├── config_generator.py
-│   │   ├── deltagen_developer.py  # Core delta-gen development
-│   │   ├── plugin_developer.py
-│   │   ├── debug_engineer.py
-│   │   ├── pipeline_validator.py
-│   │   └── ado_integrator.py
-│   ├── core/                     # Infrastructure
-│   │   ├── base_agent.py
-│   │   ├── runtime.py
-│   │   └── tools.py
-│   ├── tools/                    # External integrations
-│   │   ├── ado_tools.py          # Azure DevOps
-│   │   ├── fabric_tools.py       # Microsoft Fabric
-│   │   └── file_tools.py
-│   ├── workflows/                # Multi-agent orchestration
-│   │   ├── new_table.py
-│   │   ├── bug_fix.py
-│   │   └── plugin_development.py
-│   └── cli.py
-└── tests/
+## Multi-provider runtime
+
+Two LLM backends today, a reserved third:
+
+```bash
+LLM_BACKEND=azure_openai    # a deployed Foundry model (gpt-5.4, gpt-5.1, gpt-4o) — recommended
+LLM_BACKEND=anthropic       # api.anthropic.com directly
+LLM_BACKEND=foundry_claude  # reserved — Foundry Anthropic Marketplace
 ```
 
-## Workflows
+Sub-agents are provider-agnostic — `runtime.call_model()` is the single abstraction.
+A new backend = a class under `core/backends/` registered in `get_backend()`.
 
-| Workflow | Steps |
-|----------|-------|
-| **NewTableWorkflow** | Parse Mapping → [Architect Review] → Generate YAML → Validate → [Fix] → Update ADO |
-| **BugFixWorkflow** | Analyze Error → Identify Root Cause → Generate Fix → Validate → Update ADO |
-| **PluginDevelopmentWorkflow** | [Architect Review] → Develop Plugin → Write Tests → Validate → Update ADO |
+- **Tracing:** `CLAUDE_TRACE_DIR=/path` → one JSONL line per LLM call.
+- **Guard rails (`core/guards.py`):** opt-in via env — `BudgetTracker`
+  (`AGENT_MAX_TOKENS`/`AGENT_MAX_SECONDS`), `StallDetector` (always on), `HITLGate`
+  (`HITL_REQUIRE_APPROVAL=…`).
 
-## Deployment Options
+## Where it runs
 
-| Option | Best For | Compute Cost |
-|--------|----------|--------------|
-| **Local** | Development | Free (your machine) |
-| **Container Apps** | Production API | ~$3/day (always-on) |
-| **Azure Functions** | Event-driven | ~$0.10/day (pay per call) |
-| **AI Foundry Agents** | Fully managed | Included in AI costs |
+| Layer | Where | You pay for |
+|---|---|---|
+| **Orchestration** (this code) | Local / Container Apps / Functions / Foundry | Compute |
+| **Inference** (the LLM) | Azure AI Foundry / Azure OpenAI | Tokens |
+| **Notebook execution** | Microsoft Fabric | Fabric capacity |
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for setup instructions.
-
-## Extending
-
-### Add a New Agent
-```python
-from data_platform_agents.core import BaseAgent, AgentContext, AgentResult
-
-class MyAgent(BaseAgent):
-    name = "MyAgent"
-
-    @property
-    def system_prompt(self) -> str:
-        return "You are..."
-
-    def _setup_tools(self) -> None:
-        self.register_tool(my_tool)
-
-    async def execute(self, task: str, context: AgentContext) -> AgentResult:
-        ...
-```
-
-### Add a New Tool
-```python
-from data_platform_agents.core.tools import tool
-
-@tool(name="my_tool", description="Does something")
-async def my_tool(param: str) -> dict:
-    return {"result": "..."}
-```
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for deployment options.
 
 ## License
 
 MIT
-
----
-
-## Multi-provider runtime (added 2026-05-15)
-
-The runtime supports two LLM backends today and a reserved third for the future:
-
-```bash
-LLM_BACKEND=azure_openai   # use a deployed Foundry model (e.g. gpt-5.4, gpt-5.1, gpt-4o)
-LLM_BACKEND=anthropic      # use api.anthropic.com directly
-LLM_BACKEND=foundry_claude # reserved — for when Foundry Anthropic Marketplace lands
-```
-
-Required env vars per backend:
-
-**`azure_openai`** (recommended — uses Foundry, no personal API key):
-```bash
-AZURE_OPENAI_ENDPOINT=https://<your-foundry-account>.openai.azure.com/
-AZURE_OPENAI_API_KEY=<from your AIServices account>
-AZURE_OPENAI_DEPLOYMENT=gpt-5.4         # or gpt-5.1, gpt-4o, etc.
-AZURE_OPENAI_API_VERSION=2024-12-01-preview
-```
-
-**`anthropic`**:
-```bash
-ANTHROPIC_API_KEY=sk-ant-…
-ANTHROPIC_DEFAULT_MODEL=claude-sonnet-4-20250514   # optional
-```
-
-Sub-agents are provider-agnostic — `runtime.call_model()` is the single abstraction
-point. Adding a new backend = drop a new class under `core/backends/` and register it
-in `get_backend()`.
-
-## Conversation tracing
-
-Set `CLAUDE_TRACE_DIR=/path/to/dir` to get one JSONL line per LLM call:
-
-```jsonl
-{"ts": …, "provider": "azure_openai", "model": "gpt-5.4", "agent": "…",
- "messages": […], "response": {…}, "usage": {…}}
-```
-
-Tail it live with `tail -f $CLAUDE_TRACE_DIR/trace-*.jsonl | jq`.
-
-## Guard rails (`core/guards.py`)
-
-Three opt-in safety nets — all off by default unless env vars are set:
-
-| Guard | Env var | Purpose |
-|---|---|---|
-| `BudgetTracker` | `AGENT_MAX_TOKENS` (2,000,000), `AGENT_MAX_SECONDS` (1,800) | Abort workflow if cumulative token or wall-clock budget exceeded |
-| `StallDetector` | (always on, window=3) | Abort if two iterations propose structurally identical artefacts |
-| `HITLGate` | `HITL_REQUIRE_APPROVAL=ADOIntegrator,Executor` | Pause for operator approval before listed agents (TTY only — production HITL uses Foundry threads) |
-

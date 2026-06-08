@@ -16,8 +16,8 @@ from pathlib import Path
 import pytest
 import yaml as _yaml
 
-from data_platform_agents.tools.file_tools import _parse_mapping_content
-from data_platform_agents.tools.silver_routing import (
+from data_platform_agents.build.tools.file_tools import _parse_mapping_content
+from data_platform_agents.build.tools.silver_routing import (
     ALLOWED_SOURCE_SYSTEMS,
     DEFAULT_ALLOWED_SOURCE_SYSTEMS,
     InvalidSourceSystemError,
