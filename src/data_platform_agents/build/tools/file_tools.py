@@ -117,6 +117,7 @@ def _parse_mapping_content(content: str, file_path: str) -> dict[str, Any]:
         "load_mode": "full",
         "watermark_column": None,
         "sources": [],
+        "joins": [],
         "fields": [],
         "natural_keys": [],
         "errors": [],
@@ -223,6 +224,19 @@ def _parse_mapping_table(lines: list[str], result: dict[str, Any]) -> None:
     # Skip separator line (----)
     data_lines = [l for l in lines[1:] if "---" not in l]
 
+    # Dispatch by table kind so a doc's Sources / Joins reference tables are
+    # captured as structure (alias, schema, join keys) instead of being flattened
+    # into the field list or dropped. Join keys MUST be captured deterministically
+    # here — otherwise the downstream LLM ConfigGenerator infers them and gets
+    # them wrong (the f_aum_snapshot region/product joins resolved on adviser_ref).
+    hset = set(headers)
+    if "condition" in hset or "join name" in hset:
+        _parse_joins_table(headers, data_lines, result)
+        return
+    if "alias" in hset and "target field" not in hset and "gold field" not in hset:
+        _parse_sources_table(headers, data_lines, result)
+        return
+
     # Map common header variations
     header_map = {
         "source fields": "source_field",
@@ -268,7 +282,9 @@ def _parse_mapping_table(lines: list[str], result: dict[str, Any]) -> None:
     source_system_idx = find_idx("source_system")
     notes_idx = find_idx("notes")
 
-    sources_seen: set[str] = set()
+    # Seed from sources already captured (e.g. by a Sources reference table) so
+    # the field table doesn't re-add them as thinner duplicates.
+    sources_seen: set[str] = {s.get("table") for s in result["sources"] if s.get("table")}
 
     for line in data_lines:
         cells = [c.strip() for c in line.split("|")[1:-1]]
@@ -286,7 +302,15 @@ def _parse_mapping_table(lines: list[str], result: dict[str, Any]) -> None:
                 sources_seen.add(source_table)
                 result["sources"].append({
                     "table": source_table,
-                    "system": cells[source_system_idx] if source_system_idx else None,
+                    "schema": None,
+                    "alias": None,
+                    # `is not None` — a Source System column at index 0 was
+                    # previously treated as absent (`if 0` is falsy) and dropped.
+                    "system": (
+                        cells[source_system_idx]
+                        if source_system_idx is not None and source_system_idx < len(cells)
+                        else None
+                    ),
                 })
 
         # Extract field mapping
@@ -322,6 +346,89 @@ def _parse_mapping_table(lines: list[str], result: dict[str, Any]) -> None:
             result["fields"].append(field)
 
     return None
+
+
+def _parse_joins_table(
+    headers: list[str], data_lines: list[str], result: dict[str, Any]
+) -> None:
+    """Capture a `## Joins` reference table into ``result['joins']``.
+
+    Each row carries a join name, type, source alias and a ``left = right``
+    condition. The condition is split so the build step gets the exact join keys
+    (e.g. ``region_ref -> d_region.RegionNaturalID``) instead of leaving the LLM
+    to infer them.
+    """
+    idx = {h: i for i, h in enumerate(headers)}
+    name_i = idx.get("join name", idx.get("join"))
+    type_i = idx.get("type")
+    src_i = idx.get("source")
+    cond_i = idx.get("condition")
+    if cond_i is None:
+        return
+
+    def cell(cells: list[str], i: int | None) -> str | None:
+        if i is None or i >= len(cells):
+            return None
+        return cells[i] or None
+
+    for line in data_lines:
+        cells = [c.strip().strip("`").strip() for c in line.split("|")[1:-1]]
+        if not any(cells) or cond_i >= len(cells):
+            continue
+        cond = cells[cond_i]
+        if not cond:
+            continue
+        left = right = None
+        if "=" in cond:
+            left, _, right = cond.partition("=")
+            left, right = left.strip(), right.strip()
+        join = {
+            "name": cell(cells, name_i),
+            "type": (cell(cells, type_i) or "left").lower(),
+            "source": cell(cells, src_i),
+            "left": left,
+            "right": right,
+            "condition": cond,
+        }
+        if join["name"] or join["source"]:
+            result["joins"].append(join)
+
+
+def _parse_sources_table(
+    headers: list[str], data_lines: list[str], result: dict[str, Any]
+) -> None:
+    """Capture a `## Sources` reference table (Table | Schema | Alias | Notes).
+
+    Gives each source its alias + schema so the build step emits correct
+    ``sources:`` blocks. Dedupes against any sources already collected.
+    """
+    idx = {h: i for i, h in enumerate(headers)}
+    table_i = idx.get("table", idx.get("source table"))
+    schema_i = idx.get("schema")
+    alias_i = idx.get("alias")
+    if table_i is None:
+        return
+    seen = {s.get("table") for s in result["sources"] if s.get("table")}
+
+    def cell(cells: list[str], i: int | None) -> str | None:
+        if i is None or i >= len(cells):
+            return None
+        return cells[i] or None
+
+    for line in data_lines:
+        cells = [c.strip() for c in line.split("|")[1:-1]]
+        if not any(cells) or table_i >= len(cells):
+            continue
+        tbl = cells[table_i]
+        if not tbl or tbl in seen:
+            continue
+        seen.add(tbl)
+        result["sources"].append({
+            "table": tbl,
+            "schema": cell(cells, schema_i),
+            "alias": cell(cells, alias_i),
+            "system": None,
+        })
 
 
 def _normalize_data_type(raw_type: str) -> str:

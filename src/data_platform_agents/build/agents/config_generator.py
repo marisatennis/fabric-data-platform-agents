@@ -389,6 +389,20 @@ Ensure proper indentation (2 spaces).
             spec = context.artifacts["mapping_spec"]
             prompt += f"## Mapping Specification\n```json\n{json.dumps(spec, indent=2)}\n```\n\n"
 
+            # Surface explicit join keys so the join conditions are NOT inferred.
+            # The mapping spec already carries `joins`, but call them out plainly
+            # so the model uses the given keys verbatim (left/right) rather than
+            # guessing a join key from the source columns.
+            joins = spec.get("joins") if isinstance(spec, dict) else None
+            if joins:
+                prompt += "## Join keys (authoritative — use these EXACT conditions; do NOT infer join keys)\n"
+                for j in joins:
+                    prompt += (
+                        f"- {j.get('name')}: {j.get('type', 'left')} join `{j.get('source')}` "
+                        f"ON {j.get('left')} = {j.get('right')}\n"
+                    )
+                prompt += "\n"
+
         # Include defaults if available
         if "defaults" in context.artifacts:
             prompt += f"## Defaults Configuration\n```yaml\n{context.artifacts['defaults']}\n```\n\n"
