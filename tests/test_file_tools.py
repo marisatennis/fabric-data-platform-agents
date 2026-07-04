@@ -103,6 +103,69 @@ Incremental load based on [_source_modified]
         assert result["watermark_column"] == "source_modified"
 
 
+class TestParseJoinsAndSources:
+    """Joins/Sources reference tables are captured as structure (#56413)."""
+
+    def test_joins_and_sources_captured(self):
+        content = """# Document Title: [AUM Snapshot Fact]
+
+### gold.fact.f_aum_snapshot
+
+## Sources
+
+| Table | Schema | Alias | Notes |
+| --- | --- | --- | --- |
+| silver.finance.aum_snapshot | silver_finance | src | snapshot |
+| gold.dimension.d_region | dimension | d_region | region dim |
+
+## Joins
+
+| Join Name | Type | Source | Condition | Notes |
+| --- | --- | --- | --- | --- |
+| join_region | LEFT | d_region | `region_ref = d_region.RegionNaturalID` | |
+
+## Field mapping
+
+| Source System | Source Table | Source Fields | Target Field | Natural Key | Data Type | IsNull? | DefaultValue |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| finance | silver.finance.aum_snapshot | region_ref | _region_ref | No | STRING | No | |
+| dimension | gold.dimension.d_region | COALESCE(d_region.RegionID, 'NO_REGION') | FK_RegionID | No | STRING | No | NO_REGION |
+"""
+        result = _parse_mapping_content(content, "gold/fact/F_Aum_Snapshot.MD")
+
+        # join captured with the EXACT keys from the doc (not inferred)
+        assert len(result["joins"]) == 1
+        j = result["joins"][0]
+        assert j["name"] == "join_region"
+        assert j["type"] == "left"
+        assert j["source"] == "d_region"
+        assert j["left"] == "region_ref"
+        assert j["right"] == "d_region.RegionNaturalID"
+
+        # sources carry alias + schema, deduped (not re-added by the field table)
+        src = {s["table"]: s for s in result["sources"]}
+        assert len(result["sources"]) == 2
+        assert src["silver.finance.aum_snapshot"]["alias"] == "src"
+        assert src["gold.dimension.d_region"]["schema"] == "dimension"
+
+        # the field mapping table is still parsed normally
+        assert any(f["target_name"] == "FK_RegionID" for f in result["fields"])
+
+    def test_source_system_first_column_not_dropped(self):
+        # regression: a Source System column at index 0 was treated as absent
+        # (`if 0` is falsy) and the per-source system tag was dropped.
+        content = """# Document Title: [X]
+
+## gold layer table
+
+| Source System | Source Table | Source Fields | Target Field | Data Type |
+| --- | --- | --- | --- | --- |
+| finance | silver.finance.aum_snapshot | aum | AUM | DECIMAL |
+"""
+        result = _parse_mapping_content(content, "test.MD")
+        assert any(s["system"] == "finance" for s in result["sources"])
+
+
 class TestIntegration:
     """Integration tests for file tools."""
 
