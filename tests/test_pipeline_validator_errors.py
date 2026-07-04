@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from data_platform_agents.agents.pipeline_validator import PipelineValidator
+from data_platform_agents.build.agents.pipeline_validator import PipelineValidator
 from data_platform_agents.core.base_agent import AgentContext, AgentStatus
 
 
