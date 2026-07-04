@@ -256,19 +256,60 @@ Fix: Add Valid_From, Valid_To, Is_Current columns to the last stage
         except (json.JSONDecodeError, ValueError):
             pass
 
-        # Determine overall status
+        # Determine overall status + extract a diagnostic message for the
+        # AgentResult.error field. Pre-#55657 this was always None even when
+        # the LLM had reported concrete errors, so downstream agents
+        # (DebugEngineer) saw "validation errors: [None]" and couldn't act.
         status = AgentStatus.COMPLETED
+        error_msg: str | None = None
         if isinstance(output, dict):
             if output.get("overall_status") == "fail":
                 status = AgentStatus.FAILED
+                error_msg = self._summarize_validation_errors(output)
+        elif status == AgentStatus.COMPLETED and isinstance(output, str) and not content.strip():
+            # LLM returned no content at all — surface that clearly.
+            error_msg = "Validator returned no content"
 
         return AgentResult(
             agent_name=self.name,
             status=status,
             output=output,
+            error=error_msg,
             artifacts={"validation_results": output} if isinstance(output, dict) else {},
             tokens_used=response.get("usage", {}).get("total_tokens", 0),
         )
+
+    @staticmethod
+    def _summarize_validation_errors(output: dict[str, Any]) -> str:
+        """Build a concise diagnostic from a failed validation output.
+
+        Output shape comes from the validator's system prompt: per-stage
+        ``stages.<name>.errors`` lists, a ``summary.blocking_issues`` list,
+        and a ``summary.total_errors`` count. Prefer blocking_issues (the
+        LLM's prioritized view); fall back to per-stage errors with the
+        stage tag; last resort is just the count. (ADO #55657.)
+        """
+        summary = output.get("summary") or {}
+        blocking = summary.get("blocking_issues") or []
+        if blocking:
+            return "; ".join(str(b) for b in blocking[:5])
+
+        stages = output.get("stages") or {}
+        errors: list[str] = []
+        for stage_name, stage in stages.items():
+            if not isinstance(stage, dict):
+                continue
+            for err in (stage.get("errors") or [])[:3]:
+                errors.append(f"[{stage_name}] {err}")
+            for inv in (stage.get("invalid_expressions") or [])[:3]:
+                errors.append(f"[{stage_name}] invalid expression: {inv}")
+        if errors:
+            return "; ".join(errors[:5])
+
+        total = summary.get("total_errors")
+        if isinstance(total, int) and total > 0:
+            return f"Validation failed with {total} error(s) but no diagnostic details extracted"
+        return "Validation failed (overall_status=fail) with no error details"
 
     def _build_validation_prompt(self, task: str, context: AgentContext) -> str:
         """Build the validation prompt."""
