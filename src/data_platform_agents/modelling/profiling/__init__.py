@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from .connectors import (
     ColumnSchema,
+    FabricSourceConnector,
+    QueryClient,
     SourceConnector,
     SqliteSourceConnector,
     TableSchema,
@@ -26,7 +28,9 @@ __all__ = [
     "ColumnSchema",
     "TableSchema",
     "SourceConnector",
+    "QueryClient",
     "SqliteSourceConnector",
+    "FabricSourceConnector",
     "ColumnProfile",
     "TableProfile",
     "ReferentialGap",

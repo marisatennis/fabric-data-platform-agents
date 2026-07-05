@@ -142,3 +142,113 @@ class SqliteSourceConnector:
             raise ValueError(
                 f"Unknown table {table!r} in source {self._system_name!r}"
             )
+
+
+class QueryClient(Protocol):
+    """The narrow SQL surface :class:`FabricSourceConnector` needs.
+
+    Satisfied by the build suite's ``LakehouseQuery`` (``query(sql, params) ->
+    list[dict]``) and by any test fake with the same shape — so the connector is
+    unit-testable without a live Fabric endpoint.
+    """
+
+    def query(
+        self, sql: str, params: tuple[Any, ...] | None = None
+    ) -> list[dict[str, Any]]:
+        ...
+
+
+class FabricSourceConnector:
+    """Read-only :class:`SourceConnector` over a Microsoft Fabric SQL endpoint.
+
+    Reads schemas from ``INFORMATION_SCHEMA`` and data via ``SELECT TOP`` through
+    an injected :class:`QueryClient` (the build suite's ``LakehouseQuery``, which
+    authenticates to the Fabric SQL endpoint with an AAD token). This is the
+    production sibling of :class:`SqliteSourceConnector`: the profiler and the
+    modelling agents run against real Fabric schemas + data through the same
+    protocol, with no code change.
+
+    Only SELECT/INFORMATION_SCHEMA reads are issued — there is no write path.
+    Table names are validated against the live table list before being
+    interpolated into a ``SELECT TOP`` (which can't be parameterized), so a table
+    argument can't be an injection vector.
+    """
+
+    def __init__(
+        self,
+        query_client: QueryClient,
+        *,
+        system_name: str,
+        schema: str = "dbo",
+    ) -> None:
+        self._query = query_client
+        self._system_name = system_name
+        self._schema = schema
+
+    @classmethod
+    def from_fabric(
+        cls,
+        *,
+        system_name: str,
+        endpoint: Any | None = None,
+        schema: str = "dbo",
+    ) -> "FabricSourceConnector":
+        """Build over a real Fabric SQL endpoint (lazily imports LakehouseQuery).
+
+        Requires the Fabric SQL endpoint env vars + an authenticated session
+        (``az login`` / a service principal) at call time.
+        """
+        # Lazy import keeps modelling decoupled from the build suite at import
+        # time and avoids the pyodbc/AAD dependency until real Fabric is used.
+        from ...build.tools.lakehouse_query import LakehouseQuery
+
+        return cls(LakehouseQuery(endpoint), system_name=system_name, schema=schema)
+
+    @property
+    def system_name(self) -> str:
+        return self._system_name
+
+    def list_tables(self) -> list[str]:
+        rows = self._query.query(
+            "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES "
+            "WHERE TABLE_TYPE = 'BASE TABLE' AND TABLE_SCHEMA = ? "
+            "ORDER BY TABLE_NAME",
+            (self._schema,),
+        )
+        return [r["TABLE_NAME"] for r in rows]
+
+    def get_schema(self, table: str) -> TableSchema:
+        self._assert_known_table(table)
+        rows = self._query.query(
+            "SELECT COLUMN_NAME, DATA_TYPE, IS_NULLABLE "
+            "FROM INFORMATION_SCHEMA.COLUMNS "
+            "WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? "
+            "ORDER BY ORDINAL_POSITION",
+            (self._schema, table),
+        )
+        columns = tuple(
+            ColumnSchema(
+                name=r["COLUMN_NAME"],
+                data_type=(r["DATA_TYPE"] or "").upper() or "UNKNOWN",
+                nullable=str(r.get("IS_NULLABLE", "YES")).upper() == "YES",
+            )
+            for r in rows
+        )
+        return TableSchema(name=table, columns=columns)
+
+    def fetch_rows(self, table: str, limit: int | None = None) -> list[dict[str, Any]]:
+        self._assert_known_table(table)
+        # table is validated against the live list above; identifier is bracket-
+        # quoted. TOP takes an int literal (not parameterizable) — cast hard.
+        ident = f"[{self._schema}].[{table}]"
+        if limit is not None:
+            sql = f"SELECT TOP {int(limit)} * FROM {ident}"
+        else:
+            sql = f"SELECT * FROM {ident}"
+        return self._query.query(sql)
+
+    def _assert_known_table(self, table: str) -> None:
+        if table not in self.list_tables():
+            raise ValueError(
+                f"Unknown table {table!r} in source {self._system_name!r}"
+            )
