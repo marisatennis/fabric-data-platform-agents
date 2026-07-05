@@ -74,18 +74,17 @@ class LogicalEntity(BaseModel):
 class Relationship(BaseModel):
     """A foreign-key relationship between two logical entities.
 
-    ``from``/``to`` in serialized form (matching the Meridian catalog YAML) map
-    to ``from_entity``/``to_entity`` on the model; ``populate_by_name`` lets you
-    construct either way.
+    Serializes with ``from_entity``/``to_entity``. (The Meridian catalog YAML
+    uses bare ``from``/``to`` for the same fields; add ``serialization_alias`` if
+    we later round-trip relationships through that YAML — not needed today, the
+    modeller builds them from the catalog rather than parsing them back.)
     """
 
-    model_config = ConfigDict(
-        extra="ignore", str_strip_whitespace=True, populate_by_name=True
-    )
+    model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
 
-    from_entity: str = Field(min_length=1, alias="from")
+    from_entity: str = Field(min_length=1)
     from_column: str = Field(min_length=1)
-    to_entity: str = Field(min_length=1, alias="to")
+    to_entity: str = Field(min_length=1)
     to_column: str = Field(min_length=1)
     cardinality: Cardinality = "many-to-one"
 

@@ -192,7 +192,7 @@ class FabricSourceConnector:
         system_name: str,
         endpoint: Any | None = None,
         schema: str = "dbo",
-    ) -> "FabricSourceConnector":
+    ) -> FabricSourceConnector:
         """Build over a real Fabric SQL endpoint (lazily imports LakehouseQuery).
 
         Requires the Fabric SQL endpoint env vars + an authenticated session

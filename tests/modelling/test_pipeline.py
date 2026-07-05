@@ -10,12 +10,12 @@ from __future__ import annotations
 
 import pytest
 
+from data_platform_agents.core.base_agent import AgentContext
 from data_platform_agents.modelling.agents import (
     Modeller,
     SourceProfiler,
     SourceToTargetMapper,
 )
-from data_platform_agents.core.base_agent import AgentContext
 
 
 @pytest.mark.asyncio
