@@ -1,1 +1,12 @@
-"""Modelling agents (skeleton — see module docstrings for the owning ticket)."""
+"""Modelling agents (#56410–13).
+
+- :class:`SourceProfiler` — source discovery & schema profiling (#56411)
+- Modeller — conceptual & logical modeller (#56412, in progress)
+- SourceToTargetMapper — source-to-target mapper (#56413, in progress)
+"""
+
+from __future__ import annotations
+
+from .source_profiler import SourceProfiler
+
+__all__ = ["SourceProfiler"]
