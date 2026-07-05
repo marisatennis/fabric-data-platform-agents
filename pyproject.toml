@@ -9,6 +9,7 @@ license = { text = "MIT" }
 dependencies = [
     # Anthropic Claude SDK
     "anthropic>=0.52.0",
+    "openai>=1.0.0",                 # Azure OpenAI backend (imported unconditionally by core.backends)
 
     # Azure DevOps integration (optional - for ticket management)
     "azure-devops>=7.1.0b4",
