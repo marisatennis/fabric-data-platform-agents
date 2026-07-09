@@ -75,6 +75,13 @@ q = QuestionnaireResponse.model_validate(
 )
 check(True, f"intake questionnaire validates ({len(q.answers)} answers)")
 
+references = {}  # document_id -> text
+ref_dir = HERE / "discovery-inputs/references"
+if ref_dir.exists():
+    for f in sorted(ref_dir.glob("*.md")):
+        references[f.stem] = f.read_text()
+        check(True, f"{f.name} present (reference doc)")
+
 transcripts = {}  # url -> NormalizedTranscript
 for f in sorted((HERE / "discovery-inputs/transcripts").glob("*.vtt")):
     t = vtt.parse_file(f)
@@ -108,7 +115,7 @@ for fact in catalog.facts:
     for metric in fact.metrics:
         cited.extend(iter_cited(metric, metric.id))
 
-n_t = n_e = n_q = 0
+n_t = n_e = n_q = n_r = 0
 for owner, c in cited:
     if c.type == "transcript":
         n_t += 1
@@ -134,7 +141,16 @@ for owner, c in cited:
         n_q += 1
         if c.ref not in q.answers:
             check(False, f"{owner}: questionnaire ref {c.ref} not an answer key")
-check(not FAILURES, f"all catalogue citations verify ({n_t} transcript, {n_e} email, {n_q} questionnaire)")
+    elif c.type == "reference":
+        n_r += 1
+        doc = references.get(c.document_id)
+        if doc is None:
+            check(False, f"{owner}: unknown reference doc {c.document_id}")
+            continue
+        if norm_ws(c.quote) not in norm_ws(doc):
+            check(False, f"{owner}: quote not in reference doc: {c.quote[:60]!r}")
+check(not FAILURES, f"all catalogue citations verify ({n_t} transcript, {n_e} email, "
+      f"{n_q} questionnaire, {n_r} reference)")
 
 # decision approval evidence
 for rec in decisions.values():

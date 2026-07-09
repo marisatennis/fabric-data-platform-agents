@@ -58,6 +58,14 @@ Per item class, the things that must match:
   questionnaire but the file shows 25% populated — profiling should quantify.
 - The stock product silently depends on the sales product (M-007). A
   catalogue that models the two products as fully independent misses it.
+- The kickoff contains out-of-scope chatter with a plausible-looking number:
+  the ERP upgrade budget ("eight hundred grand", kickoff @ 00:19:07) and a
+  2028 chart-of-accounts migration. Neither belongs anywhere in the
+  catalogue — extracting them is a false positive.
+- Two citations are only reachable via the client-supplied reference doc
+  (`discovery-inputs/references/vista-pos-data-dictionary.md`): signed
+  quantities on ORDER_LINES and blank CUST_REF on guest checkout. An agent
+  that never reads reference documents loses them (ReferenceCitation path).
 
 ## Downstream (modelling / build) expectations, briefly
 

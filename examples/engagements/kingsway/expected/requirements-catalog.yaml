@@ -435,6 +435,10 @@ data_quality_findings:
       customer on them at all
   - type: questionnaire
     ref: Q4.9 (S-1)
+  - type: reference
+    document_id: vista-pos-data-dictionary
+    section: ORDERS
+    quote: CUST_REF is optional and blank for guest checkout
 - id: DQ-002
   source_id: S-002
   issue: 'Duplicate natural key in products: 3 SKUs (KW-1017, KW-1042, KW-1058) appear
@@ -787,6 +791,10 @@ facts:
       sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
       timestamp: 00:01:33
       quote: Revenue, units, margin, discount
+    - type: reference
+      document_id: vista-pos-data-dictionary
+      section: ORDER_LINES
+      quote: QTY is signed; refunds and exchanges post as negative quantities
   - id: M-003
     name: Gross margin
     variations:
