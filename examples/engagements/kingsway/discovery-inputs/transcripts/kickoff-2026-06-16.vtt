@@ -1,0 +1,145 @@
+WEBVTT
+
+00:00:04.000 --> 00:00:11.200
+<v Rachel Adams>Right, we're recording. Thanks everyone for making the time. This is the kickoff for the Kingsway data platform engagement, Tuesday the sixteenth of June.
+
+00:00:11.500 --> 00:00:19.800
+<v Rachel Adams>In the room we've got Sarah Whitfield, Chief Commercial Officer, James Okonkwo, Head of Trading Analytics, Emma Riley, Data and Insights Lead, and Dan Hughes from IT.
+
+00:00:20.100 --> 00:00:26.400
+<v Rachel Adams>Sarah, you're the sponsor — do you want to set the scene? What does good look like in six months?
+
+00:00:26.900 --> 00:00:38.600
+<v Sarah Whitfield>Honestly, two things. Sales reporting the business actually trusts, and a stock view that isn't three spreadsheets stitched together. Priya will give you the stock side next week, she couldn't make today.
+
+00:00:39.000 --> 00:00:47.200
+<v Sarah Whitfield>On sales, everything hangs off the trading pack. That's the thing the whole commercial team runs on, and right now it's held together with sellotape.
+
+00:01:12.000 --> 00:01:24.500
+<v Sarah Whitfield>To be blunt about it — the Monday trading pack has to be on desks by nine, and today it takes James's team the whole morning to pull it together by hand. That has to stop.
+
+00:01:25.000 --> 00:01:33.100
+<v Rachel Adams>Understood. So the north star is the Monday pack, automated. James, what's actually in it? Walk me through the numbers.
+
+00:01:33.500 --> 00:01:44.900
+<v James Okonkwo>Last week's trade. Revenue, units, margin, discount. By store, by region, by category. Versus last week and versus the same week last year.
+
+00:02:05.000 --> 00:02:15.700
+<v Sarah Whitfield>What I actually need is week-on-week and like-for-like sales by store and by channel, with margin, every Monday morning. That's the pack in one sentence.
+
+00:02:16.200 --> 00:02:23.400
+<v Rachel Adams>Good, that's crisp. Let's unpack like-for-like, because everyone defines it differently and it always bites us.
+
+00:03:18.000 --> 00:03:29.600
+<v James Okonkwo>Our rule is simple — like-for-like should only count stores that have been trading for at least fifty-two weeks. New stores flatter the growth number otherwise.
+
+00:03:30.100 --> 00:03:35.200
+<v Rachel Adams>Fifty-two weeks trading. Anything else in the definition? Closures, refits?
+
+00:03:35.700 --> 00:03:41.000
+<v James Okonkwo>That's the rule as my team applies it today. Keep it simple.
+
+00:03:55.000 --> 00:04:01.500
+<v Rachel Adams>Okay. Next — revenue. When the pack says revenue, what is that number exactly?
+
+00:04:02.000 --> 00:04:12.800
+<v James Okonkwo>For the pack we report net revenue excluding VAT, after line discounts. That's what commercial bonuses are paid on, so it matters that it's right.
+
+00:04:30.000 --> 00:04:39.200
+<v Sarah Whitfield>Before we carve that in stone — run it past Mark in finance before we lock it in. He has views about card fees and supplier funding.
+
+00:04:39.700 --> 00:04:44.100
+<v Rachel Adams>Will do, I'll email Mark this week and get it confirmed in writing.
+
+00:05:10.000 --> 00:05:20.400
+<v Emma Riley>One trap for you there — the till prices are VAT-inclusive, so someone always has to strip the VAT back out. People forget and the numbers come out twenty percent flattering.
+
+00:05:20.900 --> 00:05:26.000
+<v Rachel Adams>Noted — so the POS extract is gross of VAT, and the reporting layer nets it down.
+
+00:06:24.000 --> 00:06:36.500
+<v James Okonkwo>The other one that keeps going wrong is margin. I want gross margin by category, and it has to use the cost that was true when we sold it, not today's cost. Merlin overwrites cost and price in place.
+
+00:07:00.000 --> 00:07:11.300
+<v Emma Riley>That's the heart of it — Merlin only keeps the current price. Prices moved on the tenth of June and we lost the old ones. If you rebuild May's margin today it comes out wrong.
+
+00:07:11.800 --> 00:07:19.000
+<v Rachel Adams>So the platform has to keep price and cost history itself, effective-dated, even though the source doesn't. That's a type-two dimension on product.
+
+00:07:40.000 --> 00:07:52.100
+<v Emma Riley>And be careful with the product file generally — when the supplier feed was re-imported in February it left duplicate rows — the same SKU twice with different prices. Nobody's cleaned it up.
+
+00:07:52.600 --> 00:07:58.900
+<v Rachel Adams>Do we know which price is right when there's a duplicate?
+
+00:07:59.300 --> 00:08:05.600
+<v Emma Riley>The row with the later updated date is the live one. The February row is the stale one.
+
+00:08:30.000 --> 00:08:42.700
+<v James Okonkwo>While we're on products — the margin report falls over every time someone sells a clearance line that Merlin has already purged. Discontinued stock still goes through the tills for months.
+
+00:08:43.200 --> 00:08:49.500
+<v Rachel Adams>So we'll see SKUs in the sales feed that simply don't exist in the product master. Good to know now rather than in UAT.
+
+00:09:20.000 --> 00:09:31.400
+<v Emma Riley>Same family of problem on stores — Croydon opened on the fifth of June and it still isn't on the Property list. Anything joining sales to the store file drops Croydon on the floor.
+
+00:09:31.900 --> 00:09:38.200
+<v Dan Hughes>The store list is Property's, not IT's. It gets updated when it gets updated. I'd plan for that, not around it.
+
+00:10:05.000 --> 00:10:13.600
+<v Sarah Whitfield>On channels — I want the online versus store split every day, not buried in a monthly deck. Online is a third of the business now.
+
+00:11:00.000 --> 00:11:12.300
+<v James Okonkwo>Add markdown spend — how much discount we gave away in the sale, by category. The mid-season sale just ran twenty percent off womenswear and I still can't tell you what it cost us.
+
+00:11:12.800 --> 00:11:17.900
+<v Rachel Adams>Twenty percent off womenswear — what were the dates on that?
+
+00:11:18.300 --> 00:11:23.700
+<v James Okonkwo>Twelfth to the twenty-second of June. Tops, dresses and accessories.
+
+00:12:10.000 --> 00:12:21.500
+<v Emma Riley>On customers, set your expectations — about forty percent of online orders are guest checkout, so there's no customer on them at all. And in-store we only get a customer when a loyalty card is scanned.
+
+00:12:45.000 --> 00:12:55.800
+<v Emma Riley>And the loyalty relaunch stalled — three quarters of the customer file has no loyalty number. Whatever we promised the board about personalisation, the data isn't there yet.
+
+00:13:30.000 --> 00:13:41.200
+<v Sarah Whitfield>Then let's be honest about scope — park anything customer-level for phase two. I'd rather nail sales and stock first than do three things badly. That's a decision.
+
+00:13:41.700 --> 00:13:47.000
+<v Rachel Adams>Agreed and recorded — customer analytics deferred to phase two, your call as sponsor.
+
+00:14:20.000 --> 00:14:32.600
+<v Dan Hughes>Systems, quickly. Vista and the web checkout write into the same order store, we can give you a nightly extract off the modified date. Orders, order lines and the customer file.
+
+00:14:33.100 --> 00:14:39.400
+<v Rachel Adams>Nightly is fine for the Monday pack. What about the product master?
+
+00:15:05.000 --> 00:15:14.800
+<v Dan Hughes>Merlin is a weekly full reload, there's no change feed on it. SQL Server under the hood. About twenty-four thousand live SKUs.
+
+00:15:40.000 --> 00:15:49.100
+<v Emma Riley>And the store list is a SharePoint list that Property update when they remember. Eleven rows plus the web store. Export it whenever, it barely changes.
+
+00:16:30.000 --> 00:16:40.900
+<v Sarah Whitfield>Timing matters more than anything — the numbers need to be there by seven so the pack is out by nine. If it slips to lunchtime the whole thing is pointless.
+
+00:17:10.000 --> 00:17:19.200
+<v Dan Hughes>One hard constraint from my side — customer data stays in the UK, that's non-negotiable for legal. UK region only, no replication out.
+
+00:18:00.000 --> 00:18:09.700
+<v James Okonkwo>Before we close — who actually owns the product hierarchy — trading or merchandising? Because they restructure categories every spring and it breaks every report we have.
+
+00:18:10.200 --> 00:18:15.500
+<v Sarah Whitfield>Not solving that today. Park it, put it on the list, we'll bottom it out with merchandising.
+
+00:18:40.000 --> 00:18:50.300
+<v James Okonkwo>Also parking — some of that markdown is supplier-funded, finance will want it netted off margin. Mark's the one to ask, same email as the revenue definition.
+
+00:18:50.800 --> 00:18:57.100
+<v Rachel Adams>On the list. Right — actions. Me: email Mark on the revenue definition and supplier funding.
+
+00:18:57.500 --> 00:19:06.200
+<v Rachel Adams>Emma: sample extracts of the four systems to us by Friday. Next week we do the stock deep-dive with Priya and Tom. Thanks all — stopping the recording.

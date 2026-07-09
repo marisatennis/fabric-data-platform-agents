@@ -1,0 +1,85 @@
+WEBVTT
+
+00:00:03.500 --> 00:00:12.400
+<v Rachel Adams>Recording on. Stock and inventory deep-dive, Tuesday the twenty-third of June. With me: Priya Nair, Supply Chain Director, Tom Gallagher, who runs StockRoom, and Emma Riley again.
+
+00:00:12.900 --> 00:00:18.200
+<v Rachel Adams>Priya, same opening question I gave Sarah — what does good look like for you?
+
+00:00:18.700 --> 00:00:29.900
+<v Priya Nair>Availability. We are a shop; if the product isn't on the shelf nothing else matters. Right now I find out about availability problems from store managers moaning on the Friday call.
+
+00:01:05.000 --> 00:01:17.600
+<v Priya Nair>Concretely — I need yesterday's stock position for every store and every SKU on one screen before the eight-thirty trade call. Stock on hand, what's out of stock, and where cover is thin.
+
+00:01:18.100 --> 00:01:24.300
+<v Rachel Adams>Tom, what does StockRoom actually give us? Walk me through what exists today.
+
+00:02:10.000 --> 00:02:21.800
+<v Tom Gallagher>StockRoom snapshots every store SKU position nightly, the job kicks off about two in the morning. One row per store per SKU per day. That's your fact right there, it's already a snapshot.
+
+00:02:22.300 --> 00:02:28.100
+<v Rachel Adams>Perfect shape for a periodic snapshot fact. And goods-in?
+
+00:02:28.600 --> 00:02:35.400
+<v Tom Gallagher>Receipts are a separate feed. One row per delivery line, PO number, quantity, the lot.
+
+00:02:48.000 --> 00:02:54.900
+<v Priya Nair>Hold on, one thing I want dead clear because it burned us before — so the two a.m. number is this morning's opening position?
+
+00:03:05.000 --> 00:03:16.700
+<v Tom Gallagher>No — it's the close of the previous trading day. The job runs at two but the position it writes is yesterday's close. People get that wrong constantly and then the sales and stock numbers look a day out of step.
+
+00:03:17.200 --> 00:03:24.500
+<v Rachel Adams>That's exactly the kind of thing I want in writing — Tom, can you follow up by email so we can cite it, not just remember it?
+
+00:03:25.000 --> 00:03:27.800
+<v Tom Gallagher>Sure, I'll send it tomorrow.
+
+00:04:15.000 --> 00:04:26.300
+<v Priya Nair>Why this matters — the wrap dress was out of stock two days in three and nobody flagged it. Our best seller, in the middle of the sale, and we found out from a store WhatsApp group.
+
+00:04:26.800 --> 00:04:33.100
+<v Rachel Adams>Which product is that, for the record?
+
+00:04:33.500 --> 00:04:41.200
+<v Priya Nair>The Everyday Wrap Dress, ten-forty-two. Northgate can't restock it until August, which makes it worse.
+
+00:04:50.000 --> 00:04:58.600
+<v Priya Nair>And define it properly — a stockout is a ranged SKU with nothing on hand at the close. Not "low", zero. I want a daily count of those by store.
+
+00:05:00.000 --> 00:05:10.900
+<v Priya Nair>Then days of cover — stock on hand divided by average daily sales over the last four weeks. That's the early-warning number, the trade call runs on it.
+
+00:05:40.000 --> 00:05:48.700
+<v Tom Gallagher>Just flagging the obvious — cover needs the sales feed, stock alone won't give you it. So the stock product depends on the sales product being right.
+
+00:05:49.200 --> 00:05:55.000
+<v Rachel Adams>Yes — and it's why store and product have to be the same dimensions on both sides, or cover is garbage.
+
+00:06:30.000 --> 00:06:41.500
+<v Priya Nair>Last metric — shrinkage. Shrinkage is whatever went missing between deliveries, sales and the count. Opening stock plus receipts, minus sales, minus closing stock. If that's not zero, something walked.
+
+00:07:15.000 --> 00:07:26.800
+<v Tom Gallagher>Fair warning on the data then — Glasgow post their shrinkage adjustments straight in, so you'll see minus quantities on hand there. Stock office are supposed to correct them and mostly don't.
+
+00:07:27.300 --> 00:07:32.600
+<v Rachel Adams>So negative on-hand at Glasgow is a known behaviour, not a load error. We'll flag it, not fix it silently.
+
+00:08:00.000 --> 00:08:09.400
+<v Tom Gallagher>Also the Leeds snapshot failed on the twenty-first, that day is blank for the whole store. It happens a couple of times a year, the job just doesn't rerun itself.
+
+00:08:09.900 --> 00:08:16.200
+<v Rachel Adams>Good — so days-of-cover logic needs to tolerate a missing day rather than treating it as zero stock.
+
+00:08:40.000 --> 00:08:49.800
+<v Emma Riley>And for continuity from last week — Croydon is in StockRoom already but still not on the store list. So the orphan store hits both products, sales and stock.
+
+00:09:30.000 --> 00:09:40.100
+<v Priya Nair>On history — keep thirteen months of daily snapshots so we can do year-on-year availability. Beyond that, monthly is fine, I never look at a Tuesday from two years ago.
+
+00:10:10.000 --> 00:10:18.900
+<v Tom Gallagher>For the feed spec — receipts land Mondays and Thursdays, one row per delivery line. The daily snapshot you can pull any time after three a.m.
+
+00:10:19.400 --> 00:10:27.200
+<v Rachel Adams>Great. Actions: Tom to confirm snapshot timing in writing, and I'll bring the draft model for both products to the design review on the thirtieth. Stopping there.

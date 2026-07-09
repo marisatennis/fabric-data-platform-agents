@@ -1,0 +1,42 @@
+Message-ID: <KWR-FIN-20260617-0412@kingswayretail.co.uk>
+Date: Wed, 17 Jun 2026 10:45:12 +0100
+From: Mark Davies <mark.davies@kingswayretail.co.uk>
+To: Rachel Adams <rachel.adams@kpmg.co.uk>
+Cc: Sarah Whitfield <sarah.whitfield@kingswayretail.co.uk>, James Okonkwo <james.okonkwo@kingswayretail.co.uk>
+Subject: RE: Net revenue definition for the trading pack
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Rachel,
+
+Confirming the definition as discussed at your kickoff yesterday.
+
+Net revenue for the trading pack is: gross takings excluding VAT, after
+line-level discounts, before card fees. Do not net card fees or delivery
+income into it - those sit in a different line in the management accounts
+and mixing them is how the old Retail DW lost everyone's trust.
+
+Two practical notes for your build:
+
+1. The POS extract carries till prices, which are VAT-inclusive. Divide by
+   1.2 for the standard-rated lines (everything we sell is standard-rated,
+   so a flat 1.2 is fine - do not overthink it).
+
+2. Returns come through as negative quantity lines. They must net off
+   revenue in the week the return happens, not the week of the original
+   sale. That is how commercial bonuses are calculated and I am not
+   reopening that argument.
+
+On James's supplier-funded markdown question: not settled. Some of the
+mid-season markdown is recharged to suppliers and whether that nets off
+margin in the pack is a policy question for the CFO, not me. Leave margin
+gross of supplier funding for now and I will come back to you.
+
+Consider the net revenue definition approved from a finance standpoint.
+
+Regards,
+Mark
+
+Mark Davies
+Finance Controller, Kingsway Retail Group

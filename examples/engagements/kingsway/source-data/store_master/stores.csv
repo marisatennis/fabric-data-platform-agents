@@ -1,0 +1,12 @@
+store_id,store_name,region,format,open_date
+ST-0001,Kingsway Oxford Street,London,flagship,2009-03-12
+ST-0002,Kingsway Manchester Arndale,North West,high-street,2011-09-01
+ST-0003,Kingsway Birmingham Bullring,Midlands,high-street,2012-05-14
+ST-0004,Kingsway Leeds Trinity,Yorkshire & North East,high-street,2013-10-02
+ST-0005,Kingsway Bristol Cribbs,South West,retail-park,2015-04-20
+ST-0006,Kingsway Glasgow Buchanan,Scotland,high-street,2014-07-30
+ST-0007,Kingsway Cardiff St Davids,Wales,high-street,2016-02-11
+ST-0008,Kingsway Nottingham Victoria,Midlands,high-street,2018-08-23
+ST-0009,Kingsway Reading Oracle,South East,high-street,2019-11-05
+ST-0010,Kingsway York Outlet,Yorkshire & North East,outlet,2025-09-15
+WEB,Kingsway Online,National,online,2010-06-01

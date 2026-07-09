@@ -1,0 +1,37 @@
+Message-ID: <KWR-OPS-20260624-1187@kingswayretail.co.uk>
+Date: Wed, 24 Jun 2026 08:12:47 +0100
+From: Tom Gallagher <tom.gallagher@kingswayretail.co.uk>
+To: Rachel Adams <rachel.adams@kpmg.co.uk>
+Cc: Priya Nair <priya.nair@kingswayretail.co.uk>, Emma Riley <emma.riley@kingswayretail.co.uk>
+Subject: Stock snapshot timing - in writing as promised
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Rachel,
+
+As promised in yesterday's session, in writing so you can cite it:
+
+The StockRoom nightly snapshot job runs at approximately 02:00. The
+qty_on_hand it writes is the closing position of the previous trading day.
+It is not a live 2am position and it is not the morning opening position.
+Example: the row dated 2026-06-22 was written at ~02:00 on the 23rd and
+shows the close of Monday the 22nd's trading.
+
+While I am at it, the two known data wrinkles for your profiling:
+
+- Glasgow (ST-0006): the store posts shrinkage adjustments directly, so
+  you will see negative qty_on_hand there. These are real rows, not load
+  corruption. The stock office is supposed to zero them out and does not.
+
+- Leeds (ST-0004): the snapshot job failed on the night of 21 June, so
+  that store-day is blank in the feed. The job does not self-heal; a rerun
+  needs raising with ops. Expect this roughly twice a year.
+
+Receipts feed is unchanged: one row per delivery line, deliveries land
+Mondays and Thursdays.
+
+Tom
+
+Tom Gallagher
+Inventory Systems Manager, Kingsway Retail Group

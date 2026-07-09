@@ -1,0 +1,11 @@
+category_id,category_name,department
+C-01,Women's Tops,Womenswear
+C-02,Women's Dresses,Womenswear
+C-03,Men's Shirts,Menswear
+C-04,Men's Denim,Menswear
+C-05,Kids' Outerwear,Kidswear
+C-06,Home Textiles,Home
+C-07,Kitchen & Dining,Home
+C-08,Fragrance,Beauty
+C-09,Skincare,Beauty
+C-10,Accessories,Womenswear

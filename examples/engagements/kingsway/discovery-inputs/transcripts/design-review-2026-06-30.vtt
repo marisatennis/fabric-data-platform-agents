@@ -1,0 +1,64 @@
+WEBVTT
+
+00:00:04.200 --> 00:00:12.800
+<v Rachel Adams>Recording. Design review, Tuesday the thirtieth of June. Sarah, Priya, James and Dan in the room. Goal today: agree the model for both data products so we can start building.
+
+00:01:20.000 --> 00:01:32.400
+<v Rachel Adams>The shape we're proposing: one sales fact at order-line grain, and a daily stock snapshot fact, sharing the store and product dimensions. Customer and channel hang off the sales side only, plus a standard date dimension.
+
+00:01:32.900 --> 00:01:39.600
+<v Rachel Adams>Sales metrics: net revenue, units, gross margin, discount. Stock metrics: on-hand, stockouts, days of cover, shrinkage.
+
+00:01:40.100 --> 00:01:45.300
+<v James Okonkwo>That matches how the pack reads today. No complaints on shape.
+
+00:02:15.000 --> 00:02:25.700
+<v Sarah Whitfield>One correction before anyone builds anything — hang on — like-for-like has always excluded stores mid-refit as well, not just new stores. The Bristol refit skewed a whole quarter once.
+
+00:02:26.200 --> 00:02:32.900
+<v Rachel Adams>That contradicts the kickoff — James, your team's rule was fifty-two weeks trading, full stop. We need one definition.
+
+00:03:00.000 --> 00:03:11.500
+<v James Okonkwo>Fine — fifty-two weeks trading and exclude any store closed for refit more than two weeks. That covers Sarah's case and keeps the rule mechanical. I can live with that.
+
+00:03:20.000 --> 00:03:27.800
+<v Sarah Whitfield>Agreed, write that down as the definition. I don't want this reopened every quarter.
+
+00:03:28.300 --> 00:03:34.100
+<v Rachel Adams>Recorded — that's the like-for-like decision, approved by Sarah in this meeting.
+
+00:04:10.000 --> 00:04:21.600
+<v Dan Hughes>On product history, to close last week's point — keep the full price history as type two on product, Merlin can't do it so the platform has to. Effective-dated rows, current flag, the standard pattern.
+
+00:04:22.100 --> 00:04:27.400
+<v Rachel Adams>Approved as the design then — product is a type-two dimension. Dan, you're on record as the technical approver.
+
+00:05:05.000 --> 00:05:15.800
+<v James Okonkwo>And on the guest problem from kickoff — guest orders should roll up to an unknown customer bucket rather than dropping off the report. Total revenue has to reconcile whether or not we know the customer.
+
+00:05:16.300 --> 00:05:22.000
+<v Rachel Adams>Agreed — an explicit unknown member on the customer dimension, revenue never drops.
+
+00:06:00.000 --> 00:06:09.700
+<v Priya Nair>Sanity-check on like-for-like from my side — York outlet only opened last September, so it drops out of like-for-like until this autumn. Correct?
+
+00:06:10.200 --> 00:06:14.500
+<v James Okonkwo>Correct, that's exactly how the rule should behave.
+
+00:06:45.000 --> 00:06:56.300
+<v Sarah Whitfield>The thing I care about most — the board pack figure and the trade call figure have to come from the same store and product tables. If commercial and supply chain quote different numbers again, this project has failed.
+
+00:06:56.800 --> 00:07:03.100
+<v Rachel Adams>That's the conformed-dimension contract, and it's exactly what we're building. Same d_store, same d_product, both facts.
+
+00:07:30.000 --> 00:07:41.200
+<v Dan Hughes>Volumes for sizing while everyone's here — order lines are about forty-six million rows, three years back. Product master twenty-four thousand live SKUs. Snapshots you know, store times SKU times day.
+
+00:08:15.000 --> 00:08:24.900
+<v Rachel Adams>Open items we're NOT closing today: product hierarchy ownership, and supplier-funded markdown netting — still with Mark in finance. Everything else is agreed.
+
+00:08:25.400 --> 00:08:31.600
+<v Sarah Whitfield>Send me the one-pager of what was agreed and I'll sign the scope off by email this week.
+
+00:08:32.100 --> 00:08:36.400
+<v Rachel Adams>You'll have it tomorrow. Thanks everyone — stopping the recording.
