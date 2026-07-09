@@ -66,6 +66,7 @@ foundry = [
 
 [project.scripts]
 dp-agents = "data_platform_agents.cli:main"
+dp-plan = "data_platform_agents.planning.cli:main"
 
 [build-system]
 requires = ["hatchling"]
