@@ -23,6 +23,15 @@ from ..findings import (
     derive_quality_findings,
     enrich_source,
 )
+from ..judgement import (
+    DEFAULT_MODEL,
+    MAX_TOKENS,
+    NARRATION_SYSTEM_SUFFIX,
+    TEMPERATURE,
+    apply_narration,
+    parse_narration,
+    render_narration_prompt,
+)
 from ..profiling import SourceProfileReport, profile_source
 from ..profiling.connectors import SourceConnector
 
@@ -84,6 +93,42 @@ class SourceProfiler(BaseAgent):
         )
         return report, enriched, findings
 
+    async def narrate_findings(
+        self,
+        report: SourceProfileReport,
+        findings: list[DataQualityFinding],
+    ) -> list[DataQualityFinding]:
+        """Refine finding prose with the model, preserving every structural field.
+
+        Judgement overlay (opt-in): the model rewrites each finding's ``issue`` /
+        ``remediation`` into clearer, business-facing prose grounded in the
+        profiling evidence. Severity, source, id, and citations are code-enforced
+        immutable (see :func:`..judgement.apply_narration`). Degrades to the
+        deterministic findings on any model error or unparseable response — the
+        narration is an enrichment, never a dependency.
+        """
+        if not findings:
+            return findings
+        config = self.runtime.get_agent_config(self.name.lower())
+        messages = [
+            {"role": "system", "content": self.system_prompt + NARRATION_SYSTEM_SUFFIX},
+            {"role": "user", "content": render_narration_prompt(report, findings)},
+        ]
+        try:
+            resp = await self.runtime.call_model(
+                messages=messages,
+                model=config.get("model", DEFAULT_MODEL),
+                temperature=config.get("temperature", TEMPERATURE),
+                max_tokens=config.get("max_tokens", MAX_TOKENS),
+            )
+        except Exception as exc:  # noqa: BLE001 — judgement must never break profiling
+            self.log.warning("narration_skipped", error=str(exc))
+            return findings
+        refined = parse_narration(resp.get("content") or "")
+        narrated = apply_narration(findings, refined)
+        self.log.info("findings_narrated", refined=len(refined), total=len(findings))
+        return narrated
+
     @staticmethod
     def apply_to_catalog(
         catalog: RequirementsCatalog,
@@ -140,6 +185,9 @@ class SourceProfiler(BaseAgent):
             return AgentResult(
                 agent_name=self.name, status=AgentStatus.FAILED, error=str(exc)
             )
+
+        if context.metadata.get("narrate_findings"):
+            findings = await self.narrate_findings(report, findings)
 
         updated_catalog = self.apply_to_catalog(catalog, enriched, findings)
         self.log.info(
