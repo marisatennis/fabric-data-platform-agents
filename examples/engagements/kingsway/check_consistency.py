@@ -219,8 +219,8 @@ returns = [r for r in lines if int(r["quantity"]) < 0]
 check(len(returns) > 0, f"negative-qty return lines present ({len(returns)})")
 
 # price change reflected in duplicated product rows
-for sku, old_p, new_p in (("KW-1017", "81.50", "93.50"), ("KW-1042", "55.50", "64.00"),
-                          ("KW-1058", "70.00", "80.50")):
+for sku, old_p, new_p in (("KW-1017", "29.99", "49.99"), ("KW-1042", "29.99", "34.99"),
+                          ("KW-1058", "39.99", "49.99")):
     pair = {r["list_price"] for r in products if r["sku"] == sku}
     check(pair == {old_p, new_p}, f"{sku} price pair {old_p}->{new_p} (got {sorted(pair)})")
 

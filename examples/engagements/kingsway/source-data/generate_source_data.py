@@ -71,6 +71,34 @@ SUPPLIERS = [
     "Fragrance House UK", "Derwent Kidswear", "Solent Home Ltd",
 ]
 
+# Consumer price points per category, inc VAT (.99-heavy like real UK retail).
+# Merlin's list_price carries the RRP inc VAT; unit_cost is ex VAT.
+PRICE_BANDS = {
+    "C-01": [7.99, 9.99, 12.99, 14.99, 16.99, 19.99],
+    "C-02": [19.99, 24.99, 29.99, 34.99, 39.99, 45.00],
+    "C-03": [14.99, 19.99, 24.99, 29.99],
+    "C-04": [29.99, 34.99, 39.99, 49.99],
+    "C-05": [19.99, 24.99, 29.99, 34.99],
+    "C-06": [12.99, 16.99, 24.99, 34.99, 49.99],
+    "C-07": [19.99, 29.99, 49.99, 69.99, 89.99],
+    "C-08": [29.99, 39.99, 49.99, 59.99, 79.99],
+    "C-09": [9.99, 14.99, 19.99, 24.99],
+    "C-10": [9.99, 12.99, 19.99, 24.99, 29.99],
+}
+
+# Trading-week shape (Sat busiest, Sun strong, midweek flat) and till-hour
+# shape (lunch + after-work peaks) — flat distributions read as fake.
+WEEKDAY_FACTOR = {0: 1.0, 1: 0.9, 2: 0.9, 3: 1.0, 4: 1.2, 5: 1.7, 6: 1.3}
+HOURS = list(range(9, 21))
+HOUR_WEIGHTS = [2, 3, 4, 6, 7, 6, 4, 4, 5, 6, 5, 3]
+
+# Store trading weights — the flagship dominates, the outlet trails.
+STORE_WEIGHTS = {
+    "ST-0001": 3.0, "ST-0002": 1.4, "ST-0003": 1.3, "ST-0004": 1.2,
+    "ST-0005": 1.2, "ST-0006": 1.1, "ST-0007": 1.0, "ST-0008": 0.9,
+    "ST-0009": 1.0, "ST-0010": 0.7, "ST-0011": 0.8,
+}
+
 ADJ = ["Classic", "Everyday", "Luxe", "Essential", "Heritage", "Modern",
        "Signature", "Soft-Touch", "Relaxed", "Tailored"]
 NOUN = {
@@ -88,14 +116,22 @@ NOUN = {
 
 # PLANTED-DQ-002: these SKUs appear TWICE in products.csv — the February
 # supplier-feed re-import left the old row behind when prices changed.
+# Names/suppliers are pinned: the transcripts talk about these products
+# ("The Everyday Wrap Dress, ten-forty-two", "Northgate can't restock it").
 DUPLICATE_SKUS = {"KW-1017", "KW-1042", "KW-1058"}
+PINNED_PRODUCTS = {
+    "KW-1017": ("Heritage Cast Pan", "Casa Living BV"),
+    "KW-1042": ("Everyday Wrap Dress", "Northgate Apparel"),
+    "KW-1058": ("Classic Eau de Parfum 50ml", "Fragrance House UK"),
+}
 
 # PLANTED-DQ-003: discontinued SKUs purged from Merlin but still selling
-# through clearance in POS — order_lines reference them, products.csv lacks them.
+# through clearance in POS — order_lines reference them, products.csv lacks
+# them. (list_price inc VAT, unit_cost ex VAT, same as live products.)
 DISCONTINUED_SKUS = [
-    ("KW-0817", "Heritage Check Scarf", "C-10", 7.40, 22.00),
-    ("KW-0823", "Everyday Jersey Dress", "C-02", 9.10, 28.00),
-    ("KW-0844", "Classic Stoneware Mug Set", "C-07", 5.25, 16.00),
+    ("KW-0817", "Heritage Check Scarf", "C-10", 7.40, 19.99),
+    ("KW-0823", "Everyday Jersey Dress", "C-02", 9.10, 24.99),
+    ("KW-0844", "Classic Stoneware Mug Set", "C-07", 5.25, 16.99),
 ]
 
 # Mid-season sale: 20% off Womenswear (C-01, C-02, C-10), 12–22 June 2026.
@@ -150,9 +186,18 @@ def build_products():
         sku_num += 1
         name = f"{RNG.choice(ADJ)} {RNG.choice(NOUN[cat])}"
         supplier = RNG.choice(SUPPLIERS)
-        list_price = round(RNG.uniform(6, 89) * 2) / 2  # .00/.50 endings, ex VAT
+        if sku in PINNED_PRODUCTS:
+            name, supplier = PINNED_PRODUCTS[sku]
+        band = PRICE_BANDS[cat]
+        if sku in DUPLICATE_SKUS:
+            # pin repriced SKUs to a mid-band point so the June uplift can
+            # step to the next real price point (see below)
+            band_i = max(0, len(band) // 2 - 1)
+        else:
+            band_i = RNG.randrange(len(band))
+        list_price = band[band_i]  # RRP inc VAT — .99-heavy consumer points
         margin_pct = RNG.uniform(0.42, 0.68)
-        unit_cost = round(list_price * (1 - margin_pct), 2)
+        unit_cost = round((list_price / VAT_RATE) * (1 - margin_pct), 2)  # ex VAT
         products.append({
             "sku": sku, "product_name": name, "category_id": cat,
             "supplier": supplier, "unit_cost": unit_cost,
@@ -164,10 +209,12 @@ def build_products():
     for p in products:
         if p["sku"] in DUPLICATE_SKUS:
             # PLANTED-DQ-002 + SCD2 driver: old row (Feb import) kept alongside
-            # the repriced June row. Natural key `sku` is duplicated.
+            # the repriced June row. Natural key `sku` is duplicated. The new
+            # price is the next real point in the category band.
+            band = PRICE_BANDS[p["category_id"]]
             old = dict(p)
             new = dict(p)
-            new["list_price"] = round(p["list_price"] * 1.15 * 2) / 2
+            new["list_price"] = band[band.index(p["list_price"]) + 1]
             new["updated_at"] = d2s(PRICE_CHANGE_DATE)
             rows.append(old)
             rows.append(new)
@@ -253,7 +300,7 @@ def write_customers(customers):
 # ---------------------------------------------------------------------------
 
 def price_on(p, day: date) -> float:
-    """List price in effect on `day` (ex VAT) — reflects the June uplift."""
+    """Till price in effect on `day` (inc VAT) — reflects the June uplift."""
     if "new_list_price" in p and day >= PRICE_CHANGE_DATE:
         return p["new_list_price"]
     return p["list_price"]
@@ -268,10 +315,15 @@ def build_orders(products, customers):
     oid, lid = 100001, 500001
     n_days = (ORDER_END - ORDER_START).days + 1
 
+    by_cat = {}
+    for p in products:
+        by_cat.setdefault(p["category_id"], []).append(p)
+
     for day_i in range(n_days):
         day = ORDER_START + timedelta(days=day_i)
         promo = PROMO_START <= day <= PROMO_END
-        n_orders = RNG.randint(4, 7) + (2 if promo else 0)
+        base = RNG.randint(4, 7) + (2 if promo else 0)
+        n_orders = max(2, round(base * WEEKDAY_FACTOR[day.weekday()]))
         for _ in range(n_orders):
             channel = "online" if RNG.random() < 0.40 else "store"
             if channel == "online":
@@ -279,7 +331,7 @@ def build_orders(products, customers):
             else:
                 pool = PHYSICAL_STORES if day >= CROYDON_OPEN else \
                     [s for s in PHYSICAL_STORES if s != "ST-0011"]
-                store = RNG.choice(pool)
+                store = RNG.choices(pool, weights=[STORE_WEIGHTS[s] for s in pool])[0]
             # PLANTED-DQ-001: guest checkout → no customer on ~40% of online
             # orders; in-store only captures a customer on a loyalty scan.
             if channel == "online":
@@ -287,10 +339,14 @@ def build_orders(products, customers):
             else:
                 cust = RNG.choice(customers)["customer_id"] if RNG.random() < 0.25 else ""
             ts = datetime.combine(day, datetime.min.time()) + timedelta(
-                hours=RNG.randint(9, 20), minutes=RNG.randint(0, 59), seconds=RNG.randint(0, 59))
+                hours=RNG.choices(HOURS, weights=HOUR_WEIGHTS)[0],
+                minutes=RNG.randint(0, 59), seconds=RNG.randint(0, 59))
             order_id = f"O-{oid}"
             oid += 1
 
+            # baskets have department affinity — most lines come from one
+            # "mission" category, not a uniform draw across the whole estate
+            primary_cat = RNG.choice(list(by_cat))
             n_lines = RNG.choices([1, 2, 3, 4, 5], weights=[30, 30, 22, 12, 6])[0]
             order_lines_local = []
             for _l in range(n_lines):
@@ -298,7 +354,7 @@ def build_orders(products, customers):
                 # discontinued SKUs that no longer exist in product_master.
                 if RNG.random() < 0.013:
                     p = RNG.choice(list(disc_by_sku.values()))
-                    unit_price_ex = round(p["list_price"] * 0.5, 2)  # clearance
+                    unit_price_inc = round(p["list_price"] * 0.5, 2)  # clearance
                 else:
                     # KW-1042 is the season's bestseller (chronic stockouts,
                     # US-006); sales skew toward it
@@ -307,14 +363,15 @@ def build_orders(products, customers):
                         p = by_sku["KW-1042"]
                     elif roll < 0.13:
                         p = by_sku[RNG.choice(sorted(DUPLICATE_SKUS))]
+                    elif roll < 0.75:
+                        p = RNG.choice(by_cat[primary_cat])
                     else:
                         p = by_sku[RNG.choice(list(by_sku))]
-                    unit_price_ex = price_on(p, day)
+                    unit_price_inc = price_on(p, day)  # till price, inc VAT
                 qty = RNG.choices([1, 2, 3], weights=[70, 22, 8])[0]
                 # negative-qty return/exchange lines (~1%): normal POS reality
                 if RNG.random() < 0.01:
                     qty = -1
-                unit_price_inc = round(unit_price_ex * VAT_RATE, 2)  # POS is inc-VAT
                 gross = round(qty * unit_price_inc, 2)
                 discount = 0.0
                 if promo and p["category_id"] in WOMENSWEAR_CATS and qty > 0:
@@ -338,6 +395,17 @@ def build_orders(products, customers):
             })
             lines.extend(order_lines_local)
 
+    # PLANTED-DQ-004 coverage guarantee: Croydon must actually trade — the
+    # orphan store needs ≥5 orders after opening, whatever the weighted store
+    # draw produced. Reassign late-window store-channel orders if short.
+    croydon = [o for o in orders if o["store_id"] == "ST-0011"]
+    if len(croydon) < 5:
+        candidates = [o for o in orders
+                      if o["channel"] == "store" and o["store_id"] not in ("ST-0011", "ST-0001")
+                      and o["order_datetime"][:10] >= d2s(CROYDON_OPEN)]
+        for o in candidates[:: max(1, len(candidates) // 5)][:5 - len(croydon)]:
+            o["store_id"] = "ST-0011"
+
     # PLANTED-DQ-003 coverage guarantee: every discontinued SKU must appear in
     # at least 2 order lines, whatever the random draw above produced.
     for disc in disc_by_sku.values():
@@ -346,7 +414,7 @@ def build_orders(products, customers):
             ln = lines[RNG.randrange(len(lines))]
             if ln["sku"] in disc_by_sku or int(ln["quantity"]) < 0:
                 continue
-            unit_price_inc = round(disc["list_price"] * 0.5 * VAT_RATE, 2)
+            unit_price_inc = round(disc["list_price"] * 0.5, 2)  # inc VAT
             qty = int(ln["quantity"])
             ln.update({
                 "sku": disc["sku"],

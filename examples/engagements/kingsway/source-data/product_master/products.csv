@@ -1,64 +1,64 @@
 sku,product_name,category_id,supplier,unit_cost,list_price,status,updated_at
-KW-1055,Everyday Fleece Gilet,C-05,Derwent Kidswear,20.15,49.50,active,2026-02-03
-KW-1047,Classic Cast Pan,C-07,Casa Living BV,38.55,80.50,active,2026-02-03
-KW-1025,Luxe Fleece Gilet,C-05,Derwent Kidswear,20.50,60.50,active,2026-02-03
-KW-1048,Luxe Eau de Parfum 50ml,C-08,Fragrance House UK,32.63,75.50,active,2026-02-03
-KW-1020,Essential Wool Scarf,C-10,Northgate Apparel,17.07,36.00,active,2026-02-03
-KW-1052,Soft-Touch Slip Dress,C-02,Casa Living BV,11.48,32.50,active,2026-02-03
-KW-1056,Tailored Cushion Pair,C-06,Casa Living BV,10.22,31.50,active,2026-02-03
-KW-1059,Heritage Serum 30ml,C-09,Solent Home Ltd,26.32,70.50,active,2026-02-03
-KW-1039,Soft-Touch Serum 30ml,C-09,Albion Textiles Ltd,45.96,81.00,active,2026-02-03
-KW-1037,Luxe Glassware Set,C-07,Fragrance House UK,9.23,26.00,active,2026-02-03
-KW-1011,Tailored Satin Shirt,C-01,Casa Living BV,11.86,30.50,active,2026-02-03
-KW-1007,Tailored Stoneware Set,C-07,Casa Living BV,22.67,49.50,active,2026-02-03
-KW-1051,Everyday Crew Tee,C-01,Albion Textiles Ltd,37.04,66.00,active,2026-02-03
-KW-1005,Everyday Rain Mac,C-05,Solent Home Ltd,15.70,49.00,active,2026-02-03
-KW-1030,Classic Wool Scarf,C-10,Casa Living BV,14.76,42.00,active,2026-02-03
-KW-1042,Everyday Wrap Dress,C-02,Northgate Apparel,32.02,55.50,active,2026-02-03
-KW-1034,Relaxed Slim Jean,C-04,Casa Living BV,5.67,13.00,active,2026-02-03
-KW-1021,Essential Crew Tee,C-01,Fragrance House UK,25.53,57.00,active,2026-02-03
-KW-1004,Essential Straight Jean,C-04,Northgate Apparel,25.23,54.00,active,2026-02-03
-KW-1058,Classic Eau de Parfum 50ml,C-08,Solent Home Ltd,29.64,70.00,active,2026-02-03
-KW-1038,Signature Eau de Parfum 50ml,C-08,Casa Living BV,4.86,13.50,active,2026-02-03
-KW-1003,Relaxed Flannel Shirt,C-03,Derwent Kidswear,18.93,53.00,active,2026-02-03
-KW-1057,Everyday Glassware Set,C-07,Northgate Apparel,33.30,61.00,active,2026-02-03
-KW-1031,Luxe Ribbed Vest,C-01,Casa Living BV,22.44,53.00,active,2026-02-03
-KW-1014,Soft-Touch Denim Jacket,C-04,Derwent Kidswear,25.69,68.50,active,2026-02-03
-KW-1016,Everyday Cushion Pair,C-06,Northgate Apparel,30.95,70.00,active,2026-02-03
-KW-1022,Tailored Shirt Dress,C-02,Fragrance House UK,9.59,17.50,active,2026-02-03
-KW-1018,Heritage Diffuser,C-08,Solent Home Ltd,23.68,54.00,active,2026-02-03
-KW-1017,Heritage Cast Pan,C-07,Casa Living BV,33.74,93.50,active,2026-06-10
-KW-1035,Essential Rain Mac,C-05,Casa Living BV,29.40,61.00,active,2026-02-03
-KW-1050,Classic Wool Scarf,C-10,Northgate Apparel,6.38,14.50,active,2026-02-03
-KW-1040,Everyday Leather Belt,C-10,Northgate Apparel,12.44,33.00,active,2026-02-03
-KW-1032,Heritage Wrap Dress,C-02,Derwent Kidswear,22.00,56.00,active,2026-02-03
-KW-1009,Relaxed Day Cream,C-09,Solent Home Ltd,21.18,55.50,active,2026-02-03
-KW-1027,Heritage Stoneware Set,C-07,Derwent Kidswear,37.17,82.50,active,2026-02-03
-KW-1058,Classic Eau de Parfum 50ml,C-08,Solent Home Ltd,29.64,80.50,active,2026-06-10
-KW-1023,Essential Grandad Shirt,C-03,Derwent Kidswear,28.53,86.50,active,2026-02-03
-KW-1019,Heritage Serum 30ml,C-09,Casa Living BV,18.42,42.50,active,2026-02-03
-KW-1010,Tailored Wool Scarf,C-10,Casa Living BV,7.04,14.00,active,2026-02-03
-KW-1001,Heritage Linen Blouse,C-01,Fragrance House UK,11.95,31.00,active,2026-02-03
-KW-1044,Modern Denim Jacket,C-04,Derwent Kidswear,19.07,56.00,active,2026-02-03
-KW-1042,Everyday Wrap Dress,C-02,Northgate Apparel,32.02,64.00,active,2026-06-10
-KW-1017,Heritage Cast Pan,C-07,Casa Living BV,33.74,81.50,active,2026-02-03
-KW-1053,Essential Oxford Shirt,C-03,Fragrance House UK,26.41,65.00,active,2026-02-03
-KW-1041,Classic Linen Blouse,C-01,Fragrance House UK,19.48,40.00,active,2026-02-03
-KW-1046,Classic Bath Sheet,C-06,Derwent Kidswear,3.76,11.50,active,2026-02-03
-KW-1002,Luxe Shirt Dress,C-02,Albion Textiles Ltd,17.67,52.00,active,2026-02-03
-KW-1012,Luxe Midi Dress,C-02,Derwent Kidswear,33.55,65.50,active,2026-02-03
-KW-1015,Heritage Puffer Coat,C-05,Solent Home Ltd,14.73,36.00,active,2026-02-03
-KW-1049,Signature Day Cream,C-09,Northgate Apparel,7.16,12.50,active,2026-02-03
-KW-1060,Everyday Tote Bag,C-10,Solent Home Ltd,24.28,46.50,active,2026-02-03
-KW-1024,Essential Denim Jacket,C-04,Casa Living BV,45.99,79.50,active,2026-02-03
-KW-1043,Classic Grandad Shirt,C-03,Derwent Kidswear,22.42,66.50,active,2026-02-03
-KW-1026,Heritage Bath Sheet,C-06,Derwent Kidswear,8.61,23.00,active,2026-02-03
-KW-1045,Everyday Fleece Gilet,C-05,Fragrance House UK,13.29,39.00,active,2026-02-03
-KW-1029,Classic Cleansing Balm,C-09,Casa Living BV,28.09,66.50,active,2026-02-03
-KW-1036,Classic Bath Sheet,C-06,Fragrance House UK,23.69,53.50,active,2026-02-03
-KW-1033,Everyday Oxford Shirt,C-03,Casa Living BV,33.81,66.50,active,2026-02-03
-KW-1028,Luxe Diffuser,C-08,Derwent Kidswear,16.51,45.00,active,2026-02-03
-KW-1013,Classic Grandad Shirt,C-03,Albion Textiles Ltd,46.18,83.50,active,2026-02-03
-KW-1006,Classic Bath Sheet,C-06,Solent Home Ltd,20.23,46.50,active,2026-02-03
-KW-1054,Soft-Touch Straight Jean,C-04,Derwent Kidswear,7.02,16.00,active,2026-02-03
-KW-1008,Signature Diffuser,C-08,Casa Living BV,26.57,53.50,active,2026-02-03
+KW-1030,Everyday Tote Bag,C-10,Derwent Kidswear,3.99,9.99,active,2026-02-03
+KW-1034,Heritage Denim Jacket,C-04,Derwent Kidswear,14.29,34.99,active,2026-02-03
+KW-1055,Essential Puffer Coat,C-05,Fragrance House UK,11.85,34.99,active,2026-02-03
+KW-1021,Signature Crew Tee,C-01,Northgate Apparel,3.05,7.99,active,2026-02-03
+KW-1004,Essential Straight Jean,C-04,Northgate Apparel,13.62,34.99,active,2026-02-03
+KW-1007,Tailored Stoneware Set,C-07,Casa Living BV,28.48,89.99,active,2026-02-03
+KW-1019,Essential Serum 30ml,C-09,Fragrance House UK,7.75,19.99,active,2026-02-03
+KW-1052,Modern Wrap Dress,C-02,Albion Textiles Ltd,7.33,19.99,active,2026-02-03
+KW-1043,Essential Flannel Shirt,C-03,Fragrance House UK,6.74,24.99,active,2026-02-03
+KW-1023,Modern Flannel Shirt,C-03,Northgate Apparel,6.43,14.99,active,2026-02-03
+KW-1046,Modern Bath Sheet,C-06,Fragrance House UK,4.46,12.99,active,2026-02-03
+KW-1011,Modern Ribbed Vest,C-01,Solent Home Ltd,3.61,7.99,active,2026-02-03
+KW-1042,Everyday Wrap Dress,C-02,Northgate Apparel,11.07,34.99,active,2026-06-10
+KW-1017,Heritage Cast Pan,C-07,Casa Living BV,10.35,49.99,active,2026-06-10
+KW-1058,Classic Eau de Parfum 50ml,C-08,Fragrance House UK,16.14,39.99,active,2026-02-03
+KW-1014,Soft-Touch Denim Jacket,C-04,Derwent Kidswear,11.57,39.99,active,2026-02-03
+KW-1003,Relaxed Flannel Shirt,C-03,Derwent Kidswear,5.95,19.99,active,2026-02-03
+KW-1053,Everyday Oxford Shirt,C-03,Albion Textiles Ltd,7.01,14.99,active,2026-02-03
+KW-1010,Soft-Touch Wool Scarf,C-10,Albion Textiles Ltd,9.99,29.99,active,2026-02-03
+KW-1005,Everyday Rain Mac,C-05,Solent Home Ltd,5.34,19.99,active,2026-02-03
+KW-1022,Relaxed Slip Dress,C-02,Solent Home Ltd,13.92,45.00,active,2026-02-03
+KW-1027,Tailored Glassware Set,C-07,Casa Living BV,11.24,29.99,active,2026-02-03
+KW-1025,Classic Rain Mac,C-05,Northgate Apparel,5.64,19.99,active,2026-02-03
+KW-1009,Modern Cleansing Balm,C-09,Northgate Apparel,8.49,19.99,active,2026-02-03
+KW-1054,Soft-Touch Straight Jean,C-04,Casa Living BV,18.26,39.99,active,2026-02-03
+KW-1037,Classic Cast Pan,C-07,Fragrance House UK,28.86,89.99,active,2026-02-03
+KW-1020,Tailored Wool Scarf,C-10,Northgate Apparel,8.59,19.99,active,2026-02-03
+KW-1035,Essential Fleece Gilet,C-05,Fragrance House UK,7.41,24.99,active,2026-02-03
+KW-1059,Heritage Cleansing Balm,C-09,Casa Living BV,3.48,9.99,active,2026-02-03
+KW-1040,Modern Tote Bag,C-10,Fragrance House UK,11.76,24.99,active,2026-02-03
+KW-1044,Tailored Slim Jean,C-04,Northgate Apparel,24.03,49.99,active,2026-02-03
+KW-1032,Tailored Shirt Dress,C-02,Northgate Apparel,14.13,39.99,active,2026-02-03
+KW-1058,Classic Eau de Parfum 50ml,C-08,Fragrance House UK,16.14,49.99,active,2026-06-10
+KW-1024,Relaxed Slim Jean,C-04,Northgate Apparel,11.66,39.99,active,2026-02-03
+KW-1049,Tailored Serum 30ml,C-09,Fragrance House UK,6.88,14.99,active,2026-02-03
+KW-1029,Tailored Serum 30ml,C-09,Solent Home Ltd,3.70,9.99,active,2026-02-03
+KW-1036,Heritage Cushion Pair,C-06,Solent Home Ltd,20.08,49.99,active,2026-02-03
+KW-1033,Modern Oxford Shirt,C-03,Albion Textiles Ltd,8.12,24.99,active,2026-02-03
+KW-1060,Essential Tote Bag,C-10,Solent Home Ltd,5.30,12.99,active,2026-02-03
+KW-1013,Classic Grandad Shirt,C-03,Albion Textiles Ltd,6.12,14.99,active,2026-02-03
+KW-1006,Classic Bath Sheet,C-06,Solent Home Ltd,13.79,34.99,active,2026-02-03
+KW-1047,Signature Cast Pan,C-07,Albion Textiles Ltd,24.56,69.99,active,2026-02-03
+KW-1017,Heritage Cast Pan,C-07,Casa Living BV,10.35,29.99,active,2026-02-03
+KW-1015,Modern Fleece Gilet,C-05,Derwent Kidswear,5.82,19.99,active,2026-02-03
+KW-1039,Signature Day Cream,C-09,Casa Living BV,4.55,9.99,active,2026-02-03
+KW-1031,Modern Satin Shirt,C-01,Northgate Apparel,4.06,9.99,active,2026-02-03
+KW-1041,Classic Ribbed Vest,C-01,Albion Textiles Ltd,3.09,9.99,active,2026-02-03
+KW-1050,Soft-Touch Tote Bag,C-10,Fragrance House UK,10.77,24.99,active,2026-02-03
+KW-1008,Signature Candle 220g,C-08,Derwent Kidswear,17.99,49.99,active,2026-02-03
+KW-1026,Heritage Bath Sheet,C-06,Derwent Kidswear,7.75,16.99,active,2026-02-03
+KW-1056,Soft-Touch Bath Sheet,C-06,Derwent Kidswear,4.32,12.99,active,2026-02-03
+KW-1042,Everyday Wrap Dress,C-02,Northgate Apparel,11.07,29.99,active,2026-02-03
+KW-1028,Modern Candle 220g,C-08,Casa Living BV,12.75,39.99,active,2026-02-03
+KW-1018,Heritage Diffuser,C-08,Solent Home Ltd,31.85,79.99,active,2026-02-03
+KW-1012,Relaxed Midi Dress,C-02,Derwent Kidswear,18.60,45.00,active,2026-02-03
+KW-1038,Tailored Eau de Parfum 50ml,C-08,Derwent Kidswear,25.83,59.99,active,2026-02-03
+KW-1002,Luxe Shirt Dress,C-02,Albion Textiles Ltd,13.88,39.99,active,2026-02-03
+KW-1048,Relaxed Candle 220g,C-08,Albion Textiles Ltd,24.96,59.99,active,2026-02-03
+KW-1045,Classic Fleece Gilet,C-05,Derwent Kidswear,5.62,19.99,active,2026-02-03
+KW-1016,Modern Throw,C-06,Northgate Apparel,22.68,49.99,active,2026-02-03
+KW-1057,Everyday Stoneware Set,C-07,Solent Home Ltd,33.26,89.99,active,2026-02-03
+KW-1001,Heritage Linen Blouse,C-01,Fragrance House UK,3.72,12.99,active,2026-02-03
+KW-1051,Everyday Crew Tee,C-01,Derwent Kidswear,2.50,7.99,active,2026-02-03

@@ -66,8 +66,8 @@ Weekly **full reload** from Merlin (SQL Server). No PII.
 | product_name | string | | |
 | category_id | string | FK → `categories.category_id` | |
 | supplier | string | | |
-| unit_cost | decimal | | ex VAT |
-| list_price | decimal | | ex VAT. Prices change mid-season (uplift effective 2026-06-10) — history must be kept downstream (SCD2 on d_product) |
+| unit_cost | decimal | | **ex VAT** (mixed VAT bases across columns are deliberate — see D-0001) |
+| list_price | decimal | | RRP **inc VAT** (consumer price points, .99-heavy). Prices change mid-season (uplift effective 2026-06-10) — history must be kept downstream (SCD2 on d_product) |
 | status | string | | `active`. Discontinued SKUs are **purged** from Merlin, hence DQ-003 |
 | updated_at | date | | Merlin last-modified |
 

@@ -414,8 +414,8 @@ sources:
 data_quality_findings:
 - id: DQ-001
   source_id: S-001
-  issue: 'Null customer_id on guest checkouts: 42% of online orders have no customer;
-    60% of all orders overall (in-store captures a customer only on loyalty scan)'
+  issue: 'Null customer_id on guest checkouts: 45% of online orders have no customer;
+    64% of all orders overall (in-store captures a customer only on loyalty scan)'
   severity: medium
   affects_user_stories:
   - US-003
@@ -592,7 +592,7 @@ silver_entities:
     email: james.okonkwo@kingswayretail.co.uk
   sources:
   - S-001
-  expected_row_count_range: 200–300 in sample extract; ~15M/yr production
+  expected_row_count_range: ~300 in sample extract; ~15M/yr production
   sensitivity: internal
   status: confirmed
   source:
@@ -611,7 +611,7 @@ silver_entities:
     email: james.okonkwo@kingswayretail.co.uk
   sources:
   - S-001
-  expected_row_count_range: 500–600 in sample extract; ~46M total production
+  expected_row_count_range: ~650 in sample extract; ~46M total production
   sensitivity: internal
   status: confirmed
   source:
@@ -875,7 +875,7 @@ facts:
     - by SKU (chronic-stockout ranking)
     definition: Daily count of ranged store×SKU positions with qty_on_hand = 0 at
       close. Zero, not "low". (Sample data reference — KW-1042 Everyday Wrap Dress
-      is out of stock ~66% of store-days.)
+      is out of stock ~56% of store-days.)
     used_by_stories:
     - US-006
     placement: Morning availability screen; weekly availability summary

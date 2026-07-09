@@ -41,7 +41,7 @@ Per item class, the things that must match:
    contradiction finder failed.
 4. **Profiling ∩ testimony** — DQ-002/003/004/005 are both *told* (transcripts,
    Q4.9) and *present in the CSVs*. The catalogue should show profiled numbers
-   (e.g. "42% of online orders", "3 duplicate SKUs"), not just anecdote.
+   (e.g. "45% of online orders", "3 duplicate SKUs"), not just anecdote.
 5. **No false positives** — the "legitimate quirks" table in
    planted-dq-issues.md must NOT appear as DQ findings (e.g. negative return
    quantities, KW-1042's genuine stockouts, the WEB store row).
