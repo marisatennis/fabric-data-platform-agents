@@ -27,6 +27,7 @@ from typing import Any
 
 from ..discovery.schemas import DataQualityFinding
 from .profiling import SourceProfileReport
+from .schemas import LogicalColumn, LogicalModel
 
 #: The judgement layer is cheap, low-temperature prose refinement — not the
 #: place for a frontier model. Overridable per-agent via runtime config.
@@ -132,3 +133,201 @@ def apply_narration(
         else:
             out.append(f)
     return out
+
+
+# --------------------------------------------------------------------------- #
+# Lineage disambiguation (SourceToTargetMapper #56413)
+# --------------------------------------------------------------------------- #
+#
+# The deterministic renderer falls back to ``col.name.lower()`` for a plain
+# descriptive column with no recorded ``From <table>.<col>`` provenance — i.e.
+# it *assumes* the target column name equals the source column name. When it
+# doesn't (a rename, an abbreviation, a split/derived field), that guess is
+# wrong. The judgement layer resolves those ambiguous columns against the real
+# profiled source schema.
+#
+# Contract (code-enforced in ``parse_lineage``, not prompt-only): the resolved
+# source field must be a **real profiled source column** — the model may pick
+# among candidates, never invent lineage. An unrecognised pick is dropped and
+# the deterministic guess stands.
+
+LINEAGE_SYSTEM_SUFFIX = (
+    "\n\nYou are resolving the source column for target columns whose lineage the "
+    "deterministic renderer could only guess (it assumed target name == source "
+    "name). For each target column listed, choose the single best-matching source "
+    "column from the candidate list — matching on meaning, not just spelling. You "
+    "must choose from the candidates verbatim; never invent a column name. If no "
+    "candidate is a good match, omit that target column. Respond with a single JSON "
+    'object mapping target column name to chosen source column, e.g. '
+    '{"customer_name": "cust_full_nm"}.'
+)
+
+
+def render_lineage_prompt(
+    entity_id: str,
+    ambiguous: list[LogicalColumn],
+    candidates: list[tuple[str, str]],
+) -> str:
+    """Render the ambiguous target columns + candidate source columns.
+
+    ``candidates`` is a list of ``(source_column, data_type)``. Pure and
+    deterministic — safe to unit-test without a runtime.
+    """
+    lines = [
+        f"Target entity: {entity_id}",
+        "",
+        "Candidate source columns (name : type):",
+    ]
+    lines += [f"- {name} : {dtype}" for name, dtype in candidates]
+    lines += ["", "Target columns needing a source (name : type : description):"]
+    for c in ambiguous:
+        lines.append(f"- {c.name} : {c.data_type} : {c.description or ''}".rstrip())
+    return "\n".join(lines)
+
+
+def parse_lineage(content: str, valid_columns: set[str]) -> dict[str, str]:
+    """Extract ``{target_col: source_col}`` from a completion.
+
+    Drops any pick whose source column is not in ``valid_columns`` — the
+    code-enforced "never invent lineage" guard. Returns ``{}`` on anything
+    unparseable, so the caller keeps the deterministic guess.
+    """
+    if not content:
+        return {}
+    try:
+        start = content.index("{")
+        end = content.rindex("}") + 1
+    except ValueError:
+        return {}
+    try:
+        parsed: Any = json.loads(content[start:end])
+    except json.JSONDecodeError:
+        return {}
+    if not isinstance(parsed, dict):
+        return {}
+    out: dict[str, str] = {}
+    for target, source in parsed.items():
+        if (
+            isinstance(target, str)
+            and isinstance(source, str)
+            and source in valid_columns
+        ):
+            out[target] = source
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# Data-type inference (Modeller #56412)
+# --------------------------------------------------------------------------- #
+#
+# ``logical._logical_type`` maps known source-type tokens and falls back to
+# ``"string"`` for anything generic or unrecognised — so a ``TEXT`` column that
+# actually holds a date, an amount, or a flag lands as a plain string. The
+# judgement layer refines those ``"string"`` defaults to a more specific logical
+# type inferred from the column name.
+#
+# Contract (code-enforced in ``apply_types``, not prompt-only): refinement is
+# constrained to the exact vocabulary the deterministic core already emits
+# (``ALLOWED_LOGICAL_TYPES``) — the model may sharpen a ``"string"`` default,
+# never invent a type; and it only ever touches non-key columns whose type is
+# still the ``"string"`` default, so keys, measures, and already-typed columns
+# are untouchable.
+
+#: The logical-type vocabulary the rest of the pipeline understands (mirrors the
+#: outputs of ``logical._TYPE_MAP``). Judgement may pick only from this set.
+ALLOWED_LOGICAL_TYPES = frozenset(
+    {"string", "bigint", "double", "decimal(18,2)", "boolean", "date", "timestamp"}
+)
+
+TYPE_SYSTEM_SUFFIX = (
+    "\n\nYou are refining the logical data type of target columns that defaulted "
+    "to `string` because the source declared only a generic text type. For each "
+    "column, infer the most specific logical type from its name and description. "
+    "You must choose from exactly this set: " + ", ".join(sorted(ALLOWED_LOGICAL_TYPES))
+    + ". If the column really is free text, keep `string`. Respond with a single "
+    'JSON object mapping column name to logical type, e.g. '
+    '{"order_date": "date", "net_amount": "decimal(18,2)"}.'
+)
+
+
+def render_type_prompt(entity_id: str, columns: list[LogicalColumn]) -> str:
+    """Render the string-defaulted columns for type refinement. Pure/testable."""
+    lines = [f"Target entity: {entity_id}", "", "Columns (name : description):"]
+    for c in columns:
+        lines.append(f"- {c.name} : {c.description or ''}".rstrip())
+    return "\n".join(lines)
+
+
+def parse_types(content: str) -> dict[str, str]:
+    """Extract ``{column: logical_type}``, keeping only allowed types.
+
+    Any type outside :data:`ALLOWED_LOGICAL_TYPES` is dropped — the code-enforced
+    "never invent a type" guard. Returns ``{}`` on anything unparseable.
+    """
+    if not content:
+        return {}
+    try:
+        start = content.index("{")
+        end = content.rindex("}") + 1
+    except ValueError:
+        return {}
+    try:
+        parsed: Any = json.loads(content[start:end])
+    except json.JSONDecodeError:
+        return {}
+    if not isinstance(parsed, dict):
+        return {}
+    return {
+        col: dtype
+        for col, dtype in parsed.items()
+        if isinstance(col, str)
+        and isinstance(dtype, str)
+        and dtype in ALLOWED_LOGICAL_TYPES
+    }
+
+
+def string_default_columns(model: LogicalModel) -> dict[str, list[LogicalColumn]]:
+    """Map entity id → its non-key columns still typed as the ``string`` default.
+
+    These are the only columns type refinement may touch.
+    """
+    out: dict[str, list[LogicalColumn]] = {}
+    for entity in model.entities:
+        cols = [
+            c for c in entity.columns if c.key is None and c.data_type == "string"
+        ]
+        if cols:
+            out[entity.id] = cols
+    return out
+
+
+def apply_types(
+    model: LogicalModel, refined: dict[str, dict[str, str]]
+) -> LogicalModel:
+    """Return a copy of ``model`` with refined logical types applied.
+
+    Only non-key columns whose type is still the ``"string"`` default can change,
+    and only to an allowed type the model actually returned. Every other field —
+    keys, measures, already-typed columns, relationships — is preserved.
+    """
+    if not refined:
+        return model
+    new_entities = []
+    for entity in model.entities:
+        col_types = refined.get(entity.id, {})
+        if not col_types:
+            new_entities.append(entity)
+            continue
+        new_cols = []
+        for c in entity.columns:
+            dtype = col_types.get(c.name)
+            if (
+                c.key is None
+                and c.data_type == "string"
+                and dtype in ALLOWED_LOGICAL_TYPES
+            ):
+                new_cols.append(c.model_copy(update={"data_type": dtype}))
+            else:
+                new_cols.append(c)
+        new_entities.append(entity.model_copy(update={"columns": new_cols}))
+    return model.model_copy(update={"entities": new_entities})

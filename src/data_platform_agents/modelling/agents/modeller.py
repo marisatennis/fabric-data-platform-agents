@@ -17,6 +17,16 @@ from typing import Any
 
 from ...core.base_agent import AgentContext, AgentResult, AgentStatus, BaseAgent
 from ...discovery.schemas import RequirementsCatalog
+from ..judgement import (
+    DEFAULT_MODEL,
+    MAX_TOKENS,
+    TEMPERATURE,
+    TYPE_SYSTEM_SUFFIX,
+    apply_types,
+    parse_types,
+    render_type_prompt,
+    string_default_columns,
+)
 from ..logical import build_logical_model
 from ..profiling import SourceProfileReport
 from ..schemas import LogicalModel
@@ -58,6 +68,43 @@ class Modeller(BaseAgent):
         """Build the logical model (deterministic)."""
         return build_logical_model(catalog, profiles)
 
+    async def refine_types(self, model: LogicalModel) -> LogicalModel:
+        """Judgement overlay: sharpen ``string``-defaulted column types.
+
+        The deterministic builder types a generic/unrecognised source column as
+        ``string``. This pass asks the model to infer a more specific logical
+        type from the column name — constrained to the allowed vocabulary and to
+        non-key string-defaulted columns only (see :func:`..judgement.apply_types`).
+        Degrades to the deterministic model on any error, and skips entities with
+        nothing to refine.
+        """
+        candidates = string_default_columns(model)
+        if not candidates:
+            return model
+        config = self.runtime.get_agent_config(self.name.lower())
+        refined: dict[str, dict[str, str]] = {}
+        for entity_id, cols in candidates.items():
+            messages = [
+                {"role": "system", "content": self.system_prompt + TYPE_SYSTEM_SUFFIX},
+                {"role": "user", "content": render_type_prompt(entity_id, cols)},
+            ]
+            try:
+                resp = await self.runtime.call_model(
+                    messages=messages,
+                    model=config.get("model", DEFAULT_MODEL),
+                    temperature=config.get("temperature", TEMPERATURE),
+                    max_tokens=config.get("max_tokens", MAX_TOKENS),
+                )
+            except Exception as exc:  # noqa: BLE001 — judgement must never break modelling
+                self.log.warning("type_refine_skipped", entity=entity_id, error=str(exc))
+                continue
+            types = parse_types(resp.get("content") or "")
+            if types:
+                refined[entity_id] = types
+        model = apply_types(model, refined)
+        self.log.info("types_refined", entities=len(refined))
+        return model
+
     async def execute(self, task: str, context: AgentContext) -> AgentResult:
         """BaseAgent entry point.
 
@@ -78,6 +125,8 @@ class Modeller(BaseAgent):
             profiles = context.artifacts.get("profile_report")
 
         model = self.build_model(catalog, profiles)
+        if context.metadata.get("refine_types"):
+            model = await self.refine_types(model)
         self.log.info(
             "logical_model_built",
             entities=len(model.entities),

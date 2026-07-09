@@ -53,8 +53,30 @@ def _business_key(entity: LogicalEntity, catalog: RequirementsCatalog) -> list[s
     return []
 
 
-def _source_field(col: LogicalColumn, business_key: list[str]) -> str:
-    """Derive the source expression/field for one target column."""
+def needs_lineage_resolution(col: LogicalColumn) -> bool:
+    """True when the source field for ``col`` is only a name-guess.
+
+    A plain descriptive column with no key role and no recorded
+    ``From <table>.<col>`` provenance falls back to ``col.name.lower()`` — the
+    renderer assumes target name == source name. Those are the columns the
+    judgement layer (:mod:`.judgement`) can resolve against the profiled schema.
+    """
+    if col.key is not None:
+        return False
+    return _FROM_RE.search(col.description or "") is None
+
+
+def _source_field(
+    col: LogicalColumn,
+    business_key: list[str],
+    overrides: dict[str, str] | None = None,
+) -> str:
+    """Derive the source expression/field for one target column.
+
+    ``overrides`` (target-column-name → source-field), when supplied by the
+    judgement layer, replaces the name-guess fallback only — key roles and
+    recorded provenance always win, so judgement can never override a fact.
+    """
     if col.key == "surrogate":
         return "(generated surrogate)"
     if col.key == "natural":
@@ -68,6 +90,8 @@ def _source_field(col: LogicalColumn, business_key: list[str]) -> str:
     match = _FROM_RE.search(col.description or "")
     if match:
         return match.group("col")
+    if overrides and col.name in overrides:
+        return overrides[col.name]
     return col.name.lower()
 
 
@@ -76,6 +100,7 @@ def _field_row(
     source_system: str,
     source_table: str,
     business_key: list[str],
+    overrides: dict[str, str] | None = None,
 ) -> str:
     natural = "Yes" if col.key == "natural" else "No"
     is_null = "Yes" if col.nullable else "No"
@@ -85,16 +110,24 @@ def _field_row(
     if col.dq_flag:
         notes = f"{notes} (see {col.dq_flag})".strip()
     return (
-        f"| {source_system} | {source_table} | {_source_field(col, business_key)} "
+        f"| {source_system} | {source_table} | "
+        f"{_source_field(col, business_key, overrides)} "
         f"| {col.name} | {natural} | {col.data_type.upper()} | {is_null} "
         f"| {default} | {partition} | {notes} |"
     )
 
 
 def render_mapping(
-    entity: LogicalEntity, catalog: RequirementsCatalog
+    entity: LogicalEntity,
+    catalog: RequirementsCatalog,
+    overrides: dict[str, str] | None = None,
 ) -> MappingFile:
-    """Render one gold entity to a mapping ``.md``."""
+    """Render one gold entity to a mapping ``.md``.
+
+    ``overrides`` (target-column-name → resolved source field) comes from the
+    optional lineage-disambiguation judgement pass; ``None`` renders the
+    deterministic default.
+    """
     target_schema = "dimension" if entity.kind == "dimension" else "fact"
     target_id = f"gold.{target_schema}.{entity.id}"
     silver_name = _silver_source_name(entity, catalog)
@@ -136,7 +169,7 @@ def render_mapping(
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     rows = [
-        _field_row(col, source_system, source_table, business_key)
+        _field_row(col, source_system, source_table, business_key, overrides)
         for col in entity.columns
     ]
 
@@ -154,7 +187,18 @@ def render_mapping(
 
 
 def render_all(
-    model: LogicalModel, catalog: RequirementsCatalog
+    model: LogicalModel,
+    catalog: RequirementsCatalog,
+    overrides: dict[str, dict[str, str]] | None = None,
 ) -> list[MappingFile]:
-    """Render every entity in the logical model to a mapping file."""
-    return [render_mapping(entity, catalog) for entity in model.entities]
+    """Render every entity in the logical model to a mapping file.
+
+    ``overrides`` maps entity id → (target-column → resolved source field) from
+    the lineage-disambiguation judgement pass; ``None`` is the deterministic
+    default.
+    """
+    overrides = overrides or {}
+    return [
+        render_mapping(entity, catalog, overrides.get(entity.id))
+        for entity in model.entities
+    ]

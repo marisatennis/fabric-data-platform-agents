@@ -15,7 +15,16 @@ from typing import Any
 
 from ...core.base_agent import AgentContext, AgentResult, AgentStatus, BaseAgent
 from ...discovery.schemas import RequirementsCatalog
-from ..mapping import MappingFile, render_all
+from ..judgement import (
+    DEFAULT_MODEL,
+    LINEAGE_SYSTEM_SUFFIX,
+    MAX_TOKENS,
+    TEMPERATURE,
+    parse_lineage,
+    render_lineage_prompt,
+)
+from ..mapping import MappingFile, needs_lineage_resolution, render_all
+from ..profiling import SourceProfileReport
 from ..schemas import LogicalModel
 
 
@@ -47,10 +56,76 @@ class SourceToTargetMapper(BaseAgent):
         return None
 
     def render(
-        self, model: LogicalModel, catalog: RequirementsCatalog
+        self,
+        model: LogicalModel,
+        catalog: RequirementsCatalog,
+        overrides: dict[str, dict[str, str]] | None = None,
     ) -> list[MappingFile]:
-        """Render every logical entity to a mapping file (deterministic)."""
-        return render_all(model, catalog)
+        """Render every logical entity to a mapping file (deterministic core).
+
+        ``overrides`` (entity id → target-column → resolved source field) comes
+        from the optional lineage-disambiguation judgement pass.
+        """
+        return render_all(model, catalog, overrides)
+
+    async def resolve_lineage(
+        self,
+        model: LogicalModel,
+        profiles: SourceProfileReport | list[SourceProfileReport] | None,
+    ) -> dict[str, dict[str, str]]:
+        """Judgement overlay: resolve ambiguous column lineage against the schema.
+
+        For each entity, the columns whose source field the renderer could only
+        guess (see :func:`..mapping.needs_lineage_resolution`) are matched to a
+        real profiled source column by the model. The pick is code-validated to
+        be a genuine candidate (:func:`..judgement.parse_lineage`) — judgement
+        can refine an ambiguous guess, never invent lineage. Degrades to ``{}``
+        (deterministic rendering) per-entity on any model error, and skips
+        entirely when there are no profiled schemas to match against.
+        """
+        reports = (
+            [profiles]
+            if isinstance(profiles, SourceProfileReport)
+            else list(profiles or [])
+        )
+        candidates: list[tuple[str, str]] = [
+            (col.name, col.data_type)
+            for report in reports
+            for table in report.tables
+            for col in table.columns
+        ]
+        if not candidates:
+            return {}
+        valid = {name for name, _ in candidates}
+
+        config = self.runtime.get_agent_config(self.name.lower())
+        overrides: dict[str, dict[str, str]] = {}
+        for entity in model.entities:
+            ambiguous = [c for c in entity.columns if needs_lineage_resolution(c)]
+            if not ambiguous:
+                continue
+            messages = [
+                {"role": "system", "content": self.system_prompt + LINEAGE_SYSTEM_SUFFIX},
+                {
+                    "role": "user",
+                    "content": render_lineage_prompt(entity.id, ambiguous, candidates),
+                },
+            ]
+            try:
+                resp = await self.runtime.call_model(
+                    messages=messages,
+                    model=config.get("model", DEFAULT_MODEL),
+                    temperature=config.get("temperature", TEMPERATURE),
+                    max_tokens=config.get("max_tokens", MAX_TOKENS),
+                )
+            except Exception as exc:  # noqa: BLE001 — judgement must never break mapping
+                self.log.warning("lineage_skipped", entity=entity.id, error=str(exc))
+                continue
+            resolved = parse_lineage(resp.get("content") or "", valid)
+            if resolved:
+                overrides[entity.id] = resolved
+        self.log.info("lineage_resolved", entities=len(overrides))
+        return overrides
 
     async def execute(self, task: str, context: AgentContext) -> AgentResult:
         """BaseAgent entry point.
@@ -73,8 +148,19 @@ class SourceToTargetMapper(BaseAgent):
                 ),
             )
 
-        mapping_files = self.render(model, catalog)
-        self.log.info("mapping_files_rendered", count=len(mapping_files))
+        overrides: dict[str, dict[str, str]] | None = None
+        if context.metadata.get("resolve_lineage"):
+            profiles = context.artifacts.get("profiles")
+            if profiles is None:
+                profiles = context.artifacts.get("profile_report")
+            overrides = await self.resolve_lineage(model, profiles)
+
+        mapping_files = self.render(model, catalog, overrides)
+        self.log.info(
+            "mapping_files_rendered",
+            count=len(mapping_files),
+            lineage_resolved=len(overrides or {}),
+        )
 
         output: dict[str, Any] = {
             "mapping_files": [
