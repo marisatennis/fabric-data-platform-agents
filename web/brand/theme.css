@@ -37,8 +37,16 @@
      To enable the real face: drop the woff2 files into brand/fonts/ and
      uncomment the @font-face block below. */
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  --sans:"KPMG","Arial Nova",Arial,"Helvetica Neue",Helvetica,sans-serif;
-  --display:"KPMG","Arial Nova",Arial,"Helvetica Neue",Helvetica,sans-serif;
+  --sans:"KPMG",ui-sans-serif,-apple-system,"Segoe UI",Inter,Roboto,
+         "Arial Nova",Arial,"Helvetica Neue",Helvetica,sans-serif;
+  --display:"KPMG",ui-sans-serif,-apple-system,"Segoe UI",Inter,Roboto,
+         "Arial Nova",Arial,"Helvetica Neue",Helvetica,sans-serif;
+
+  /* ---- modern surface tokens (2026 refresh) — additive, consumed by the
+     newer surfaces (eval-dashboard); older pages keep working unchanged ---- */
+  --radius:16px;
+  --shadow-lg:0 1px 2px rgba(15,23,42,.05),0 8px 24px -12px rgba(15,23,42,.14);
+  --grad-accent:linear-gradient(120deg,var(--kpmg-cobalt),var(--kpmg-violet));
 }
 
 /* @font-face{

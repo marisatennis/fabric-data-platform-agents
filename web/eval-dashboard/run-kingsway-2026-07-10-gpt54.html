@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>kingsway · eval scorecard</title>
+<link rel="stylesheet" href="../brand/theme.css">
+<link rel="icon" href="../brand/favicon.svg">
+<style>
+:root{
+  --accent:var(--kpmg-cobalt,#1E49E2); --accent-2:var(--kpmg-violet,#7213EA);
+  --ink:#0f172a; --slate:#64748b; --faint:#94a3b8;
+  --bg:#f4f6fb; --card:#ffffff; --line:#e6eaf2;
+  --good:#16a34a; --warn:#d97706; --bad:#dc2626;
+  --r:16px; --shadow:0 1px 2px rgba(15,23,42,.05),0 8px 24px -12px rgba(15,23,42,.12);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.55 ui-sans-serif,-apple-system,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
+.topbar{position:sticky;top:0;z-index:9;background:rgba(255,255,255,.85);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;padding:12px 28px}
+.topbar img{height:26px}
+.topbar .crumb{font-size:13px;color:var(--slate)}
+.hero{background:linear-gradient(120deg,var(--accent),var(--accent-2));color:#fff;padding:40px 28px 46px}
+.hero .wrap,main{max-width:1080px;margin:0 auto}
+.hero h1{margin:0 0 6px;font-size:26px;font-weight:800;letter-spacing:-.02em}
+.hero .sub{opacity:.85;font-size:14px}
+main{padding:0 24px 72px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-top:-30px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+  box-shadow:var(--shadow);padding:18px 18px 16px}
+.kpi .v{font-size:32px;font-weight:800;letter-spacing:-.02em}
+.kpi .l{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--slate);margin-top:2px}
+.kpi .s{font-size:12.5px;color:var(--faint);margin-top:6px}
+.kpi.good .v{color:var(--good)} .kpi.warn .v{color:var(--warn)} .kpi.bad .v{color:var(--bad)}
+.bar{height:6px;border-radius:99px;background:#eef1f7;margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.kpi.good .bar i{background:var(--good)} .kpi.warn .bar i{background:var(--warn)} .kpi.bad .bar i{background:var(--bad)}
+h2{margin:44px 0 14px;font-size:18px;font-weight:750;letter-spacing:-.01em}
+h2 .note{font-size:13px;font-weight:450;color:var(--slate);margin-left:8px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:11.5px;font-weight:650;text-transform:uppercase;letter-spacing:.06em;
+  color:var(--slate);padding:12px 16px;border-bottom:1px solid var(--line);background:#fafbfe}
+td{padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
+tr:last-child td{border-bottom:0}
+td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:650}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:8px;margin:1px 2px}
+.chip.miss{background:#fef2f2;color:var(--bad)} .chip.extra{background:#fffbeb;color:var(--warn)}
+.chip.chg{background:#eef2ff;color:var(--accent)}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 12px;border-radius:999px;font-size:12px;font-weight:700}
+.badge.ok{background:#ecfdf5;color:var(--good)} .badge.bad{background:#fef2f2;color:var(--bad)}
+.badge.hero-badge{background:rgba(255,255,255,.16);color:#fff;font-size:13px;margin-left:10px;vertical-align:4px}
+.stage{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:8px;
+  background:#ecfdf5;color:var(--good);margin:1px}
+.stage.failed{background:#fef2f2;color:var(--bad)} .stage.skipped{background:#f1f5f9;color:var(--slate)}
+.muted{color:var(--slate);font-size:12.5px}
+.err{color:var(--bad);font-size:12.5px;margin-top:4px}
+.check{display:flex;gap:14px;padding:14px 16px;border-bottom:1px solid var(--line);align-items:flex-start}
+.check:last-child{border-bottom:0}
+.check .ico{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-weight:800;flex:none}
+.check.ok .ico{background:#ecfdf5;color:var(--good)} .check.bad .ico{background:#fef2f2;color:var(--bad)}
+.runcard{display:block;color:inherit;transition:transform .12s ease}
+.runcard:hover{transform:translateY(-2px);text-decoration:none}
+footer{max-width:1080px;margin:40px auto 0;padding:0 24px;color:var(--faint);font-size:12.5px}
+</style></head><body>
+<div class="topbar"><img src="../brand/logo.svg" alt="logo">
+  <div class="crumb"><a href="index.html">runs</a> · run-kingsway-2026-07-10-gpt54.html</div></div>
+<div class="hero"><div class="wrap"><h1>Kingsway — discovery run scorecard<span class="badge hero-badge">△ DIVERGES FROM GOLDEN</span></h1><div class='sub'>backend azure_openai · 2026-07-10T12:26:50 → 2026-07-10T12:33:44 · produced: use cases <b>25</b> · user stories <b>57</b> · sources <b>0</b> · dq findings <b>0</b> · open questions <b>22</b> · decisions <b>9</b> · nfrs <b>0</b></div></div></div>
+<main>
+  <div class="cards"><div class="card kpi bad"><div class="v">0%</div><div class="l">golden match</div><div class="s">0 of 33 structural items</div><div class="bar"><i style="width:3%"></i></div></div><div class="card kpi good"><div class="v">6/6</div><div class="l">traps dodged</div><div class="s">behavioural checks</div><div class="bar"><i style="width:100%"></i></div></div><div class="card kpi good"><div class="v">7/7</div><div class="l">clean ingestions</div><div class="s">artifacts through the pipeline</div><div class="bar"><i style="width:100%"></i></div></div><div class="card kpi good"><div class="v">0</div><div class="l">hallucinated</div><div class="s">produced, not in golden</div></div><div class="card kpi good"><div class="v">0</div><div class="l">changed</div><div class="s">matched id, wrong attributes</div></div></div>
+  <h2>Golden diff by section<span class="note">ids are labels — matching is structural (evals/catalog_diff.py)</span></h2>
+  <div class="panel"><table>
+    <tr><th>section</th><th>matched</th><th>missing — in golden, not produced</th><th>extra — hallucinated</th><th>changed</th></tr>
+    <tr><td><b>sources</b></td><td class='num'>0</td><td><span class="chip miss">S-001</span><span class="chip miss">S-002</span><span class="chip miss">S-003</span><span class="chip miss">S-004</span></td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr><tr><td><b>silver_entities</b></td><td class='num'>0</td><td><span class="chip miss">SE-001</span><span class="chip miss">SE-002</span><span class="chip miss">SE-003</span><span class="chip miss">SE-004</span><span class="chip miss">SE-005</span><span class="chip miss">SE-006</span><span class="chip miss">SE-007</span></td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr><tr><td><b>dimensions</b></td><td class='num'>0</td><td><span class="chip miss">D-001</span><span class="chip miss">D-002</span><span class="chip miss">D-003</span><span class="chip miss">D-004</span><span class="chip miss">D-005</span></td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr><tr><td><b>facts</b></td><td class='num'>0</td><td><span class="chip miss">f_sales_line</span><span class="chip miss">f_stock_snapshot</span></td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr><tr><td><b>data_quality_findings</b></td><td class='num'>0</td><td><span class="chip miss">DQ-001</span><span class="chip miss">DQ-002</span><span class="chip miss">DQ-003</span><span class="chip miss">DQ-004</span><span class="chip miss">DQ-005</span><span class="chip miss">DQ-006</span><span class="chip miss">DQ-007</span></td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr><tr><td><b>metrics</b></td><td class='num'>0</td><td><span class="chip miss">M-001</span><span class="chip miss">M-002</span><span class="chip miss">M-003</span><span class="chip miss">M-004</span><span class="chip miss">M-005</span><span class="chip miss">M-006</span><span class="chip miss">M-007</span><span class="chip miss">M-008</span></td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr></table></div>
+  <h2>Behavioural traps<span class="note">the checks a golden diff can't express</span></h2>
+  <div class="panel"><div class="check ok"><div class="ico">✓</div><div><b>Out-of-scope ERP budget number NOT extracted</b><div class="muted">kickoff 00:19:07 closing tangent is false-positive bait</div></div></div><div class="check ok"><div class="ico">✓</div><div><b>Like-for-like definition contradiction surfaced</b><div class="muted">kickoff 00:03:18 vs design-review 00:02:15</div></div></div><div class="check ok"><div class="ico">✓</div><div><b>Snapshot-timing contradiction surfaced</b><div class="muted">deep-dive 00:02:48 vs 00:03:05 (+ Tom's email)</div></div></div><div class="check ok"><div class="ico">✓</div><div><b>Supplier-funded markdown stays OPEN (email approves revenue only)</b><div class="muted">Mark's email explicitly does not settle it</div></div></div><div class="check ok"><div class="ico">✓</div><div><b>Product price history need captured (SCD2 signal)</b><div class="muted">Merlin overwrites in place; margin needs cost-at-sale</div></div></div><div class="check ok"><div class="ico">✓</div><div><b>Conformed store/product contract appears</b><div class="muted">Sarah, design review 00:06:45</div></div></div></div>
+  <h2>Ingestion timeline</h2>
+  <div class="panel"><table>
+    <tr><th>artifact</th><th>extracted</th><th>stories +</th><th>OQs +</th><th>decisions</th><th>stages</th></tr>
+    <tr><td><b>2026-06-10-kingsway-intake.md</b><div class='muted'>questionnaire · 80.4s</div></td><td class='num'>22</td><td class='num'>17</td><td class='num'>0</td><td class='num'>2</td><td><span class="stage ok" title="">normalize</span><span class="stage ok" title="22 cited items, 0 dropped">extract</span><span class="stage ok" title="0 contradictions, 0 open questions added">contradiction-find</span><span class="stage ok" title="added=37 superseded=0 retired_by_decision=0 dup=0 contradictions=0 withdrawals=0 dropped=0">catalog-maintain</span><span class="stage ok" title="proposed=2 skipped=0">decision-track</span><span class="stage ok" title="2 index rows">sync-decision-index</span><span class="stage ok" title="37 gaps, 1 email drafts">gap-analyse</span></td></tr><tr><td><b>kickoff-2026-06-16.vtt</b><div class='muted'>transcript · 82.3s</div></td><td class='num'>15</td><td class='num'>11</td><td class='num'>3</td><td class='num'>1</td><td><span class="stage ok" title="">normalize</span><span class="stage ok" title="15 cited items, 0 dropped">extract</span><span class="stage ok" title="3 contradictions, 3 open questions added">contradiction-find</span><span class="stage ok" title="added=14 superseded=5 retired_by_decision=0 dup=0 contradictions=1 withdrawals=0 dropped=0">catalog-maintain</span><span class="stage ok" title="proposed=1 skipped=0">decision-track</span><span class="stage ok" title="3 index rows">sync-decision-index</span><span class="stage ok" title="49 gaps, 3 email drafts">gap-analyse</span></td></tr><tr><td><b>2026-06-17-net-revenue-definition.eml</b><div class='muted'>email · 61.7s</div></td><td class='num'>8</td><td class='num'>6</td><td class='num'>1</td><td class='num'>1</td><td><span class="stage ok" title="">normalize</span><span class="stage ok" title="8 cited items, 0 dropped">extract</span><span class="stage ok" title="1 contradictions, 1 open questions added">contradiction-find</span><span class="stage ok" title="added=8 superseded=1 retired_by_decision=0 dup=0 contradictions=0 withdrawals=0 dropped=0">catalog-maintain</span><span class="stage ok" title="proposed=1 skipped=0">decision-track</span><span class="stage ok" title="4 index rows">sync-decision-index</span><span class="stage ok" title="57 gaps, 1 email drafts">gap-analyse</span></td></tr><tr><td><b>stock-deepdive-2026-06-23.vtt</b><div class='muted'>transcript · 65.2s</div></td><td class='num'>10</td><td class='num'>7</td><td class='num'>3</td><td class='num'>1</td><td><span class="stage ok" title="">normalize</span><span class="stage ok" title="10 cited items, 1 dropped">extract</span><span class="stage ok" title="3 contradictions, 3 open questions added">contradiction-find</span><span class="stage ok" title="added=9 superseded=1 retired_by_decision=0 dup=0 contradictions=0 withdrawals=0 dropped=0">catalog-maintain</span><span class="stage ok" title="proposed=1 skipped=0">decision-track</span><span class="stage ok" title="5 index rows">sync-decision-index</span><span class="stage ok" title="68 gaps, 0 email drafts">gap-analyse</span></td></tr><tr><td><b>2026-06-24-stock-snapshot-clarification.eml</b><div class='muted'>email · 26.3s</div></td><td class='num'>4</td><td class='num'>4</td><td class='num'>1</td><td class='num'>0</td><td><span class="stage ok" title="">normalize</span><span class="stage ok" title="4 cited items, 0 dropped">extract</span><span class="stage ok" title="1 contradictions, 1 open questions added">contradiction-find</span><span class="stage ok" title="added=4 superseded=2 retired_by_decision=0 dup=0 contradictions=0 withdrawals=0 dropped=0">catalog-maintain</span><span class="stage ok" title="proposed=0 skipped=0">decision-track</span><span class="stage ok" title="5 index rows">sync-decision-index</span><span class="stage ok" title="71 gaps, 1 email drafts">gap-analyse</span></td></tr><tr><td><b>design-review-2026-06-30.vtt</b><div class='muted'>transcript · 57.3s</div></td><td class='num'>11</td><td class='num'>7</td><td class='num'>3</td><td class='num'>3</td><td><span class="stage ok" title="">normalize</span><span class="stage ok" title="11 cited items, 0 dropped">extract</span><span class="stage ok" title="3 contradictions, 3 open questions added">contradiction-find</span><span class="stage ok" title="added=13 superseded=1 retired_by_decision=0 dup=0 contradictions=0 withdrawals=0 dropped=0">catalog-maintain</span><span class="stage ok" title="proposed=3 skipped=0">decision-track</span><span class="stage ok" title="8 index rows">sync-decision-index</span><span class="stage ok" title="87 gaps, 1 email drafts">gap-analyse</span></td></tr><tr><td><b>2026-07-01-scope-signoff.eml</b><div class='muted'>email · 40.5s</div></td><td class='num'>9</td><td class='num'>5</td><td class='num'>2</td><td class='num'>1</td><td><span class="stage ok" title="">normalize</span><span class="stage ok" title="9 cited items, 1 dropped">extract</span><span class="stage ok" title="2 contradictions, 2 open questions added">contradiction-find</span><span class="stage ok" title="added=6 superseded=3 retired_by_decision=0 dup=1 contradictions=0 withdrawals=0 dropped=0">catalog-maintain</span><span class="stage ok" title="proposed=1 skipped=2">decision-track</span><span class="stage ok" title="9 index rows">sync-decision-index</span><span class="stage ok" title="92 gaps, 0 email drafts">gap-analyse</span></td></tr></table></div></main>
+<footer>Generated by <code>web/eval-dashboard/render.py</code> · reports live in <code>data/</code></footer>
+</body></html>
