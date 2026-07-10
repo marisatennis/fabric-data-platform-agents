@@ -19,9 +19,11 @@ from data_platform_agents.modelling.agents.source_profiler import SourceProfiler
 from data_platform_agents.modelling.judgement import (
     apply_narration,
     apply_types,
+    parse_join_resolution,
     parse_lineage,
     parse_narration,
     parse_types,
+    render_join_prompt,
     render_lineage_prompt,
     render_narration_prompt,
     render_type_prompt,
@@ -426,4 +428,106 @@ class TestRefineTypesAgent:
             artifacts={"catalog": catalog, "profiles": meridian_profiles},
         )
         await agent.execute("model", ctx)
+        mock_runtime.call_model.assert_not_called()
+
+
+# --------------------------------------------------------------------------- #
+# Design join-key resolution (residual FKs the schema check couldn't confirm)
+# --------------------------------------------------------------------------- #
+
+
+class TestParseJoinResolution:
+    def test_valid_pick_kept(self):
+        raw = json.dumps({"FK_DateID": "order_datetime"})
+        assert parse_join_resolution(raw, {"order_datetime", "store_id"}) == {
+            "FK_DateID": "order_datetime"
+        }
+
+    def test_invented_column_dropped(self):
+        raw = json.dumps({"FK_DateID": "made_up_col"})
+        assert parse_join_resolution(raw, {"order_datetime"}) == {}
+
+    def test_garbage_returns_empty(self):
+        assert parse_join_resolution("nope", {"x"}) == {}
+        assert parse_join_resolution("", {"x"}) == {}
+
+
+class TestRenderJoinPrompt:
+    def test_lists_fks_and_candidates(self):
+        prompt = render_join_prompt(
+            "f_sales_line",
+            [("FK_DateID", "d_date")],
+            [("order_datetime", "TEXT"), ("store_id", "TEXT")],
+        )
+        assert "f_sales_line" in prompt
+        assert "FK_DateID" in prompt and "d_date" in prompt
+        assert "order_datetime" in prompt
+
+
+@pytest.mark.asyncio
+class TestResolveDesignJoins:
+    @pytest.fixture
+    def agent(self, mock_runtime) -> SourceToTargetMapper:
+        return SourceToTargetMapper(mock_runtime)
+
+    @pytest.fixture
+    def _design_and_profiles(self, catalog, meridian_profiles):
+        from data_platform_agents.modelling.design import (
+            build_transformation_design,
+            verify_design_against_schema,
+        )
+        from data_platform_agents.modelling.logical import build_logical_model
+        model = build_logical_model(catalog, meridian_profiles)
+        design = build_transformation_design(catalog, model, meridian_profiles)
+        verified, _ = verify_design_against_schema(design, meridian_profiles)
+        return verified, meridian_profiles
+
+    async def test_resolves_inferred_fk_against_schema(
+        self, agent, mock_runtime, _design_and_profiles
+    ):
+        design, profiles = _design_and_profiles
+        # find a still-inferred FK and a real column to map it to
+        cols = {c.name for r in ([profiles] if not isinstance(profiles, list) else profiles)
+                for t in r.tables for c in t.columns}
+        inferred = [(g.entity_id, fk) for g in design.gold
+                    for fk in g.fk_resolutions if fk.inferred]
+        if not inferred:
+            pytest.skip("no inferred FK in this fixture")
+        _, fk = inferred[0]
+        target_col = sorted(cols)[0]
+        mock_runtime.call_model.return_value = {
+            "content": json.dumps({fk.fk_column: target_col})
+        }
+        out = await agent.resolve_design_joins(design, profiles)
+        # the FK is now resolved to a real profiled column
+        resolved = [f for g in out.gold for f in g.fk_resolutions
+                    if f.fk_column == fk.fk_column and not f.inferred]
+        assert resolved and resolved[0].fact_key == target_col
+
+    async def test_invented_pick_leaves_inferred(
+        self, agent, mock_runtime, _design_and_profiles
+    ):
+        design, profiles = _design_and_profiles
+        mock_runtime.call_model.return_value = {
+            "content": json.dumps({"FK_DateID": "totally_made_up_column"})
+        }
+        out = await agent.resolve_design_joins(design, profiles)
+        # nothing invented gets applied — any still-inferred FK stays inferred
+        for g in out.gold:
+            for fk in g.fk_resolutions:
+                if fk.fact_key == "totally_made_up_column":
+                    raise AssertionError("invented column was applied")
+
+    async def test_degrades_when_model_raises(
+        self, agent, mock_runtime, _design_and_profiles
+    ):
+        design, profiles = _design_and_profiles
+        mock_runtime.call_model.side_effect = RuntimeError("down")
+        out = await agent.resolve_design_joins(design, profiles)
+        assert out == design  # unchanged
+
+    async def test_no_profiles_is_noop(self, agent, mock_runtime, _design_and_profiles):
+        design, _ = _design_and_profiles
+        out = await agent.resolve_design_joins(design, None)
+        assert out == design
         mock_runtime.call_model.assert_not_called()

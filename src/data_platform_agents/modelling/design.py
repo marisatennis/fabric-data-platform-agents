@@ -295,7 +295,13 @@ def design_gold_fact(
         dim_name = (col.references or "").split(".")[0]
         dim = dim_by_name.get(dim_name)
         dim_se = se_by_id.get(dim.source_silver_entity or "") if dim else None
-        nat_key = (dim_se.business_key[0] if dim_se and dim_se.business_key else "natural_key")
+        # Prefer the dimension's real business key; for a keyless dim (e.g. a
+        # generated calendar/junk dim) fall back to the dim-name stem — a much
+        # better guess than a generic placeholder (d_channel → "channel").
+        nat_key = (
+            dim_se.business_key[0] if dim_se and dim_se.business_key
+            else (dim_name.removeprefix("d_") if dim_name else "natural_key")
+        )
         surrogate = (col.references or f"{dim_name}.surrogate").split(".")[-1]
         fk_resolutions.append(FKResolution(
             fk_column=col.name, dimension=dim_name or "<dim>",
@@ -351,6 +357,85 @@ def _fact_stages(
 # --------------------------------------------------------------------------- #
 # Orchestration
 # --------------------------------------------------------------------------- #
+
+
+def _profiled_columns(profiles: list[SourceProfileReport]) -> set[str]:
+    """Every profiled column name, lowercased, pooled across all sources."""
+    return {
+        col.name.lower()
+        for report in profiles
+        for table in report.tables
+        for col in table.columns
+    }
+
+
+def _key_column(alias_col: str) -> str:
+    """``"f0.order_id"`` → ``"order_id"``; ``"order_id"`` → ``"order_id"``."""
+    return alias_col.split(".")[-1].lower()
+
+
+def verify_design_against_schema(
+    design: TransformationDesign,
+    profiles: SourceProfileReport | list[SourceProfileReport] | None,
+) -> tuple[TransformationDesign, dict[str, list[str]]]:
+    """Confirm ``inferred`` join/FK keys against the real profiled columns.
+
+    Deterministic verification — no LLM. For every consolidation join and
+    FK-resolution lookup the engine flagged ``inferred``, check whether the key
+    column actually exists in the profiled sources. If it does, the guess is
+    *confirmed* (``inferred`` cleared); if it doesn't, it stays flagged and
+    becomes a judgement/human candidate. Returns the updated design and a report
+    of ``{"verified": [...], "unresolved": [...]}``.
+
+    This is the strongest form of verification available without a live run: the
+    key is checked against columns that provably exist, not another guess.
+    """
+    if profiles is None:
+        return design, {"verified": [], "unresolved": []}
+    profile_list = [profiles] if isinstance(profiles, SourceProfileReport) else list(profiles)
+    cols = _profiled_columns(profile_list)
+    if not cols:
+        return design, {"verified": [], "unresolved": []}
+
+    verified: list[str] = []
+    unresolved: list[str] = []
+
+    def _check_edge(edge: JoinEdge, ctx: str) -> JoinEdge:
+        if not edge.inferred:
+            return edge
+        key = _key_column(edge.right)
+        if key in cols:
+            verified.append(f"{ctx}: join key `{key}` confirmed in profiled schema")
+            return edge.model_copy(update={"inferred": False})
+        unresolved.append(f"{ctx}: join key `{key}` not found — needs confirmation")
+        return edge
+
+    def _check_fk(fk: FKResolution, ctx: str) -> FKResolution:
+        if not fk.inferred:
+            return fk
+        if fk.fact_key.lower() in cols:
+            verified.append(f"{ctx}: {fk.fk_column} key `{fk.fact_key}` confirmed")
+            return fk.model_copy(update={"inferred": False})
+        unresolved.append(
+            f"{ctx}: {fk.fk_column} key `{fk.fact_key}` not found — needs confirmation"
+        )
+        return fk
+
+    new_silver = [
+        s.model_copy(update={
+            "join_graph": [_check_edge(e, f"silver {s.name}") for e in s.join_graph]
+        })
+        for s in design.silver
+    ]
+    new_gold = [
+        g.model_copy(update={
+            "join_graph": [_check_edge(e, f"gold {g.entity_id}") for e in g.join_graph],
+            "fk_resolutions": [_check_fk(fk, f"gold {g.entity_id}") for fk in g.fk_resolutions],
+        })
+        for g in design.gold
+    ]
+    updated = design.model_copy(update={"silver": new_silver, "gold": new_gold})
+    return updated, {"verified": verified, "unresolved": unresolved}
 
 
 def build_transformation_design(

@@ -26,9 +26,12 @@ from data_platform_agents.modelling.design import (
     build_transformation_design,
     classify_dimension_type,
     classify_fact_type,
+    verify_design_against_schema,
 )
 from data_platform_agents.modelling.logical import build_logical_model
 from data_platform_agents.modelling.mapping import render_design
+from data_platform_agents.modelling.profiling import SourceProfileReport
+from data_platform_agents.modelling.profiling.profiler import ColumnProfile, TableProfile
 
 
 @pytest.fixture
@@ -194,6 +197,54 @@ class TestSilverDesign:
         assert {s.silver_entity for s in design.silver} == {
             se.id for se in retail_catalog.silver_entities
         }
+
+
+def _profile(system: str, table: str, columns: list[str]) -> SourceProfileReport:
+    cols = [ColumnProfile(name=c, data_type="TEXT", declared_nullable=True,
+                          total=10, null_count=0, distinct_count=10) for c in columns]
+    return SourceProfileReport(
+        system_name=system,
+        tables=[TableProfile(table=table, row_count=10, sampled=False, columns=cols)],
+    )
+
+
+class TestVerifyAgainstSchema:
+    @pytest.fixture
+    def profiles(self):
+        # Real columns exist for store/sku/customer/order_id; NOT for a bare "date".
+        return [
+            _profile("pos", "orders",
+                     ["order_id", "store_id", "customer_id", "channel", "order_datetime"]),
+            _profile("pos", "order_lines", ["order_line_id", "order_id", "sku", "quantity"]),
+        ]
+
+    def test_existing_keys_are_confirmed(self, design, profiles):
+        verified, report = verify_design_against_schema(design, profiles)
+        fact = verified.gold_for("f_sales_line")
+        # store_id / sku / customer_id keys exist → no longer inferred.
+        by_dim = {fk.dimension: fk for fk in fact.fk_resolutions}
+        assert not by_dim["d_store"].inferred
+        assert not by_dim["d_product"].inferred
+        assert any("store_id" in v for v in report["verified"])
+
+    def test_missing_key_stays_inferred(self, design, profiles):
+        verified, report = verify_design_against_schema(design, profiles)
+        fact = verified.gold_for("f_sales_line")
+        # d_date's guessed key is "date", which is not a profiled column.
+        date_fk = next(fk for fk in fact.fk_resolutions if fk.dimension == "d_date")
+        assert date_fk.inferred
+        assert any("date" in u for u in report["unresolved"])
+
+    def test_no_profiles_is_noop(self, design):
+        verified, report = verify_design_against_schema(design, None)
+        assert verified == design
+        assert report == {"verified": [], "unresolved": []}
+
+    def test_consolidation_join_confirmed(self, design, profiles):
+        # f_sales_line consolidates on order_id, which exists in both pos tables.
+        verified, _ = verify_design_against_schema(design, profiles)
+        edge = verified.gold_for("f_sales_line").join_graph[0]
+        assert not edge.inferred
 
 
 class TestRenderDesign:

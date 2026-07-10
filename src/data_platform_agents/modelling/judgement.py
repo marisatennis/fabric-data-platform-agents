@@ -217,6 +217,71 @@ def parse_lineage(content: str, valid_columns: set[str]) -> dict[str, str]:
 
 
 # --------------------------------------------------------------------------- #
+# Design join-key resolution (SourceToTargetMapper #56413)
+# --------------------------------------------------------------------------- #
+#
+# After the deterministic pass verifies the inferred FK/join keys it can against
+# the profiled schema, the residue — keys whose guessed column genuinely isn't in
+# the schema (a keyless calendar dimension whose real join column is
+# ``order_datetime``, not ``date``) — goes to the model. Same contract as lineage:
+# the chosen column must be a REAL profiled column (``parse_join_resolution``
+# validates), so the model maps, never invents.
+
+JOIN_SYSTEM_SUFFIX = (
+    "\n\nYou are resolving the source column that joins a fact to a dimension — "
+    "the ones the deterministic pass could not confirm against the schema. For "
+    "each unresolved foreign key, choose the single best source column from the "
+    "candidate list (e.g. a date dimension usually joins on the order/event "
+    "timestamp column). Choose from the candidates verbatim; never invent a "
+    "column. Omit any you cannot map. Respond with a single JSON object mapping "
+    'the FK column to the chosen source column, e.g. {"FK_DateID": "order_datetime"}.'
+)
+
+
+def render_join_prompt(
+    fact_id: str,
+    unresolved: list[tuple[str, str]],
+    candidates: list[tuple[str, str]],
+) -> str:
+    """Render unresolved FK joins + candidate source columns. Pure/testable.
+
+    ``unresolved`` = ``(fk_column, dimension)`` pairs; ``candidates`` =
+    ``(source_column, data_type)``.
+    """
+    lines = [f"Fact: {fact_id}", "", "Candidate source columns (name : type):"]
+    lines += [f"- {name} : {dtype}" for name, dtype in candidates]
+    lines += ["", "Foreign keys needing a source column (fk : dimension):"]
+    lines += [f"- {fk} : {dim}" for fk, dim in unresolved]
+    return "\n".join(lines)
+
+
+def parse_join_resolution(content: str, valid_columns: set[str]) -> dict[str, str]:
+    """Extract ``{fk_column: source_column}``, keeping only real columns.
+
+    A pick whose column is not in ``valid_columns`` is dropped — the model maps
+    to a genuine column or the key stays unresolved.
+    """
+    if not content:
+        return {}
+    try:
+        start = content.index("{")
+        end = content.rindex("}") + 1
+    except ValueError:
+        return {}
+    try:
+        parsed: Any = json.loads(content[start:end])
+    except json.JSONDecodeError:
+        return {}
+    if not isinstance(parsed, dict):
+        return {}
+    return {
+        fk: col
+        for fk, col in parsed.items()
+        if isinstance(fk, str) and isinstance(col, str) and col in valid_columns
+    }
+
+
+# --------------------------------------------------------------------------- #
 # Data-type inference (Modeller #56412)
 # --------------------------------------------------------------------------- #
 #
