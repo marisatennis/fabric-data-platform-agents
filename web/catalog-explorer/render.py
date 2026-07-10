@@ -20,6 +20,8 @@ to Meridian: every section is generated from the yaml.
 """
 from __future__ import annotations
 import argparse, html, os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'shared'))
+from icons import icon  # inline SVG icons — no emojis on the site
 from math import cos, sin, radians
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -86,14 +88,14 @@ def cites(sources) -> str:
         t = (s.get('type') or '').lower()
         if t == 'questionnaire':
             ref = s.get('ref', '')
-            out.append(f'<span class="cite" title="questionnaire {att(ref)}">📋 {esc(ref)}</span>')
+            out.append(f'<span class="cite" title="questionnaire {att(ref)}">{icon('file-text', 12)} {esc(ref)}</span>')
         elif t == 'transcript':
             ts = s.get('timestamp', '')
             q = s.get('quote', '')
-            out.append(f'<span class="cite" title="{att(q)}">🎙 {esc(ts)}</span>')
+            out.append(f'<span class="cite" title="{att(q)}">{icon('mic', 12)} {esc(ts)}</span>')
         elif t == 'email':
             mid = s.get('msg_id', s.get('ref', 'email'))
-            out.append(f'<span class="cite" title="email {att(mid)}">✉ {esc(s.get("ref","email"))}</span>')
+            out.append(f'<span class="cite" title="email {att(mid)}">{icon('mail', 12)} {esc(s.get("ref","email"))}</span>')
     return '<div class="cites">' + ''.join(out) + '</div>' if out else ''
 
 
@@ -129,7 +131,7 @@ def conceptual_svg(fact, dims_by_id) -> str:
     cap = ''
     se = (fact.get('source_silver_entities') or [None])[0]
     if se:
-        cap = (f'<div class="muted small" style="text-align:center">★ schema for <b>{esc(fact_name)}</b> '
+        cap = (f'<div class="muted small" style="text-align:center">{icon('star', 12)} schema for <b>{esc(fact_name)}</b> '
                f'— sourced from {reflink(se)}</div>')
     return (f'<div class="card detail" style="padding:14px"><svg viewBox="0 0 {W:.0f} {H:.0f}" class="concept" '
             f'xmlns="http://www.w3.org/2000/svg">' + ''.join(lines) + ''.join(nodes) + '</svg>' + cap + '</div>')
@@ -208,7 +210,7 @@ def logical_erd_svg(lm) -> str:
             ref = (c.get('references') or '').split('.')[0]
             txt = f'{nm} → {ref}'
             fill = '#b91c1c' if c.get('dq_flag') else '#00338d'
-            extra = ' ⚠' if c.get('dq_flag') else ''
+            extra = ' ' + icon('alert', 11) if c.get('dq_flag') else ''
             parts_fact.append(f'<text class="er k" x="{fx+10:.0f}" y="{yy}" fill="{fill}">{esc(txt)}{extra}</text>')
         elif c.get('measure'):
             parts_fact.append(f'<text class="er" x="{fx+10:.0f}" y="{yy}" fill="#64748b">{esc(nm)} · measure</text>')
@@ -230,7 +232,7 @@ def logical_erd_svg(lm) -> str:
         rel_lines.append(f'<line class="{cls}" x1="{cf[0]:.0f}" y1="{fact_y}" x2="{dx:.0f}" y2="{dy:.0f}"/>')
         lab = r.get('from_column', '')
         if r.get('dq_flag'):
-            lab += f' ⚠ {r["dq_flag"]}'
+            lab += f' {icon("alert", 11)} {r["dq_flag"]}'
         mx, my = (cf[0] + dx) / 2, (fact_y + dy) / 2 - 4
         lcls = 'elab broken' if broken else 'elab'
         click = f' onclick="return goRef(\'item-{att(r["dq_flag"])}\')"' if r.get('dq_flag') else ''
@@ -239,7 +241,8 @@ def logical_erd_svg(lm) -> str:
            + ''.join(rel_lines) + ''.join(parts) + ''.join(parts_fact) + '</svg>')
     legend = ('<div class="legend" style="margin:6px 0 12px"><span class="kbadge pk">PK</span> surrogate &nbsp; '
               '<span class="kbadge nk">NK</span> natural &nbsp; <span class="kbadge fk">FK</span> foreign key &nbsp; '
-              '<span class="kbadge scd">SCD2</span> history &nbsp; <span class="kbadge bad">⚠</span> DQ flag</div>')
+              '<span class="kbadge scd">SCD2</span> history &nbsp; <span class="kbadge bad">'
+              + icon('alert', 11) + '</span> DQ flag</div>')
     return f'<div class="card detail" style="padding:14px">{svg}</div>{legend}'
 
 
@@ -267,7 +270,7 @@ def logical_entity_cards(lm) -> str:
             if c.get('references'):
                 kb = f'<span class="kbadge fk">FK → {esc(c["references"].split(".")[0])}</span>'
             if c.get('dq_flag'):
-                kb += f' <span class="kbadge bad">⚠ {reflink(c["dq_flag"])}</span>'
+                kb += f' <span class="kbadge bad">{icon("alert", 11)} {reflink(c["dq_flag"])}</span>'
                 note = note or c.get('note', '')
             pii = '<span class="pill" style="color:#b91c1c;background:#fde7e7">PII</span>' if c.get('pii') else ''
             rows.append(f'<tr><td class="mono">{esc(c.get("name",""))}</td><td class="mono">{esc(c.get("data_type",""))}</td>'
@@ -480,7 +483,7 @@ def sec_oq(cat):
     for o in oqs:
         contra = 'CONTRADICTION' in (o.get('question', '') or '').upper()
         q = o.get('question', '')
-        qhtml = ('⚠ ' + esc(q)) if contra else esc(q)
+        qhtml = (icon('alert', 12) + ' ' + esc(q)) if contra else esc(q)
         owner = chip(o.get('owner')) if o.get('owner') else ''
         resolve = (f'<span class="muted small">→ resolve in {esc(o.get("phase_to_resolve_in"))}</span>'
                    if o.get('phase_to_resolve_in') else '')
@@ -525,19 +528,19 @@ def sec_questionnaire(q):
 
 # ---------------------------------------------------------------- assembly
 NAV_META = {
-    'cat-conceptual': ('🗺', 'Conceptual model'),
-    'cat-logical':    ('🧬', 'Logical model'),
-    'cat-uc':         ('🎯', 'Use cases'),
-    'cat-us':         ('📝', 'User stories'),
-    'cat-src':        ('🗄', 'Source systems'),
-    'cat-dq':         ('⚠️', 'Data-quality'),
-    'cat-se':         ('🧱', 'Silver entities'),
-    'cat-matrix':     ('📊', 'Fact × Dim × Metric'),
-    'cat-dim':        ('🧭', 'Dimensions'),
-    'cat-nfr':        ('🔒', 'Non-functional'),
-    'cat-oq':         ('❓', 'Open questions'),
-    'cat-dec':        ('✅', 'Decision log'),
-    'cat-resp':       ('📋', 'Questionnaire'),
+    'cat-conceptual': ('map', 'Conceptual model'),
+    'cat-logical':    ('network', 'Logical model'),
+    'cat-uc':         ('target', 'Use cases'),
+    'cat-us':         ('edit', 'User stories'),
+    'cat-src':        ('database', 'Source systems'),
+    'cat-dq':         ('alert', 'Data-quality'),
+    'cat-se':         ('layers', 'Silver entities'),
+    'cat-matrix':     ('chart', 'Fact × Dim × Metric'),
+    'cat-dim':        ('compass', 'Dimensions'),
+    'cat-nfr':        ('lock', 'Non-functional'),
+    'cat-oq':         ('help', 'Open questions'),
+    'cat-dec':        ('check-circle', 'Decision log'),
+    'cat-resp':       ('file-text', 'Questionnaire'),
 }
 SECTION_ORDER = ['cat-conceptual', 'cat-logical', 'cat-uc', 'cat-us', 'cat-src', 'cat-dq',
                  'cat-se', 'cat-matrix', 'cat-dim', 'cat-nfr', 'cat-oq', 'cat-dec', 'cat-resp']
@@ -595,7 +598,7 @@ def render(catalog_path, questionnaire_path=None, out_path=None,
             continue
         body_parts.append(htmlchunk)
         ic, lbl = NAV_META[sid]
-        nav_parts.append(f'    <a href="#{sid}" data-sec="{sid}"><span class="ni">{ic}</span>'
+        nav_parts.append(f'    <a href="#{sid}" data-sec="{sid}"><span class="ni">{icon(ic, 14)}</span>'
                          f'<span class="nl">{esc(lbl)}</span></a>')
 
     css = open(os.path.join(HERE, 'assets', 'explorer.css')).read()
@@ -637,7 +640,7 @@ def render(catalog_path, questionnaire_path=None, out_path=None,
 <div class="layout">
   <aside>
     <div class="search">
-      <span class="ic">🔍</span>
+      <span class="ic">{icon('search', 13)}</span>
       <input id="q" type="search" placeholder="Filter items… (ID or text)" autocomplete="off" aria-label="Filter catalogue">
       <button class="clr" id="clr" title="clear" aria-label="clear">×</button>
     </div>
@@ -656,7 +659,7 @@ def render(catalog_path, questionnaire_path=None, out_path=None,
   </main>
 </div>
 
-<button class="totop" id="totop" title="Back to top" aria-label="Back to top">↑</button>
+<button class="totop" id="totop" title="Back to top" aria-label="Back to top">{icon('arrow-up', 14)}</button>
 
 <script>
 {js}</script>

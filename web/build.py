@@ -303,6 +303,12 @@ def md_to_html(md: str) -> str:
     out, in_code, in_list, table = [], False, False, []
 
     def inline(s: str) -> str:
+        # status emojis in repo READMEs become badges; other pictograms are
+        # stripped — the site uses SVG icons only (see shared/icons.py)
+        s = (s.replace("\u2705", '<span class="badge ok">live</span>')
+              .replace("\U0001F7E1", '<span class="badge" style="background:#fffbeb;color:var(--warn)">in progress</span>')
+              .replace("\U0001F534", '<span class="badge bad">blocked</span>'))
+        s = re.sub("[\U0001F000-\U0001FAFF\u2600-\u26FF\uFE0F]", "", s)
         s = esc(s)
         s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
         s = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", s)
