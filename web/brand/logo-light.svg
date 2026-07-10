@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="216" height="32" viewBox="0 0 216 32" role="img" aria-label="Data Platform Agents">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4F46E5"/>
+      <stop offset="1" stop-color="#7C3AED"/>
+    </linearGradient>
+  </defs>
+  <!-- mark: three stacked layers = bronze / silver / gold -->
+  <g transform="translate(2,4)">
+    <path d="M12 0 L24 6 L12 12 L0 6 Z" fill="url(#g)"/>
+    <path d="M12 8 L24 14 L12 20 L0 14 Z" fill="url(#g)" opacity=".55"/>
+    <path d="M12 16 L24 22 L12 28 L0 22 Z" fill="url(#g)" opacity=".28"/>
+  </g>
+  <text x="36" y="21.5" font-family="ui-sans-serif,-apple-system,'Segoe UI',Inter,Roboto,Arial,sans-serif" font-size="15" font-weight="750" letter-spacing="-0.2" fill="#FFFFFF">Data Platform Agents</text>
+</svg>

@@ -561,7 +561,9 @@ def load_questionnaire(path):
     return yaml.safe_load(txt)
 
 
-def render(catalog_path, questionnaire_path=None, out_path=None):
+def render(catalog_path, questionnaire_path=None, out_path=None,
+           asset_prefix='../brand', topbar='', back_href='../agent-showcase/index.html',
+           back_label='← Discovery Agent showcase'):
     cat = load_yaml(catalog_path)
     fm = cat.get('frontmatter', {})
     eng = fm.get('engagement', {})
@@ -607,23 +609,23 @@ def render(catalog_path, questionnaire_path=None, out_path=None):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Requirements Catalogue — {esc(client)} · KPMG</title>
-<link rel="icon" href="../brand/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../brand/theme.css">
+<title>Requirements Catalogue — {esc(client)}</title>
+<link rel="icon" href="{asset_prefix}/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{asset_prefix}/theme.css">
 <style>
 {css}</style>
 </head>
 <body>
-
+{topbar}
 <div class="top">
   <div class="brandbar">
-    <img src="../brand/logo.svg" alt="KPMG" class="logo">
-    <span class="eyebrow">Microsoft Fabric · Data Platform</span>
+    <img src="{asset_prefix}/logo.svg" alt="Data Platform Agents" class="logo" style="color:#fff">
+    <span class="eyebrow">Requirements Catalogue</span>
   </div>
-  <span class="ttl">Requirements Catalogue</span>
-  <span class="eng">· {esc(client)}{(" — " + esc(project)) if project else ""}</span>
+  <span class="ttl">{esc(client)}</span>
+  <span class="eng">{(" — " + esc(project)) if project else ""}</span>
   <span class="spacer"></span>
-  <a class="back" href="../agent-showcase/index.html">← Discovery Agent showcase</a>
+  <a class="back" href="{back_href}">{back_label}</a>
 </div>
 
 <div class="subbar">

@@ -1,46 +1,43 @@
-# `web/` — Discovery product web surfaces
+# `web/` — the Data Platform Agents site
 
-Two **independent** KPMG-themed static surfaces for the Discovery Agent, kept as
-first-class repo assets (not floating one-off HTML). They serve different purposes
-and different audiences:
-
-| Folder | Surface | What it is | Audience |
-|---|---|---|---|
-| `agent-showcase/` | **Agent showcase** | *Knowledge about the agent* — what Discovery does, the pipeline, the sub-agents, guarantees, roadmap | Internal / sales / new joiners |
-| `catalog-explorer/` | **Catalogue explorer** | A **rendered engagement deliverable** — the `requirements-catalog.yaml` an engagement produces, as a navigable, searchable site | Consultants + the client |
-| `eval-dashboard/` | **Eval dashboard** | The **scorecard of an agent run** — produced catalogue vs golden reference (section diff, behavioural traps, ingestion timeline), rendered from a `run-report.json` (see `scripts/run_kingsway_discovery_e2e.py`) | Internal — engineering + QA |
-
-The showcase is *about the product*. The catalogue explorer is *an output of the product* —
-it is generated from any engagement's `requirements-catalog.yaml`, so every engagement gets one.
+**One site, one entry point** (`index.html`), everything connected: platform
+documentation → engagement catalogues → agent runs scored against goldens.
+Vendor-neutral modern theme; all tokens centralized in `brand/theme.css`.
 
 ```
 web/
-├── brand/                     # SHARED KPMG palette/logo — edit here to reskin BOTH surfaces
-│   ├── theme.css              #   colour tokens + font stack (the one file to re-theme)
-│   ├── logo.svg               #   swap for the official KPMG logo (keep the filename)
-│   └── favicon.svg
-├── agent-showcase/
-│   └── index.html             # the showcase (self-contained; links ../brand)
-└── catalog-explorer/
-    ├── render.py              # ← the reusable renderer: requirements-catalog.yaml → explorer
-    ├── assets/
-    │   ├── explorer.css       #   look (engagement-agnostic)
-    │   └── explorer.js        #   behaviour: KPI dashboard, nav counts, search — all compute
-    │                          #   client-side from the rendered DOM, so they're generic
-    └── index.html             # generated (Meridian worked example)
+├── brand/            # THE design system: theme.css tokens + logo/favicon
+├── shared/site.css   # shared shell: topbar, hero, cards, tables
+├── index.html        # ⌂ HOME — generated
+├── platform/         # authored docs page (what the agents are) + shared topbar
+├── engagements/      # generated hubs: catalogue(s) + runs per engagement
+├── runs/             # generated run scorecards + index
+├── data/runs/<id>/   # committed run artifacts: report.json + produced-catalog.yaml
+├── catalog-explorer/ # the reusable catalogue renderer (render.py + assets)
+└── build.py          # ONE build — regenerates every generated page
 ```
 
-The renderer's **inputs** are the shared engagement fixtures under
-`examples/engagements/<name>/` (the discovery agent's outputs — also consumed by
-the modelling and build agents), so the catalogue data lives in one place rather
-than being duplicated here:
+## Build the site
 
+```bash
+python web/build.py     # regenerates home, engagements/, runs/ from sources
 ```
-examples/engagements/meridian/
-├── requirements-catalog.yaml      # ← what the explorer renders
-├── intake/2026-05-08-meridian-intake.md
-└── decisions/D-000*.md
-```
+
+Sources of truth: `examples/engagements/<name>/` (fixtures + goldens) and
+`web/data/runs/<run-id>/` (run reports from e.g.
+`scripts/run_kingsway_discovery_e2e.py`). To publish a new run: copy its
+`run-report.json` to `web/data/runs/<id>/report.json` (plus the produced
+catalogue as `produced-catalog.yaml` if you want it browsable) and re-run
+`build.py` — it appears on the runs index, the engagement hub and the home
+page automatically.
+
+**How it connects:** a run scorecard links to its engagement hub, the golden
+catalogue, and the *produced* catalogue — both rendered through the same
+`catalog-explorer/render.py`, so what the agents built is browsable exactly
+like the client deliverable. The platform docs page carries the same topbar.
+
+Theming: edit `brand/theme.css` only — every page (including the authored
+platform docs and the explorer) consumes those tokens.
 
 ## Render an engagement's catalogue
 
