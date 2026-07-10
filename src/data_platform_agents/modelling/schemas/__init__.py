@@ -14,6 +14,20 @@ from .logical_model import (
     LogicalModel,
     Relationship,
 )
+from .transform import (
+    DimensionType,
+    FactType,
+    FKResolution,
+    GoldDesign,
+    JoinEdge,
+    JoinType,
+    LoadMode,
+    SilverDesign,
+    SourceRef,
+    StageKind,
+    TransformationDesign,
+    TransformStage,
+)
 
 __all__ = [
     "KeyRole",
@@ -23,4 +37,17 @@ __all__ = [
     "LogicalEntity",
     "Relationship",
     "LogicalModel",
+    # transformation design
+    "FactType",
+    "DimensionType",
+    "JoinType",
+    "StageKind",
+    "SourceRef",
+    "JoinEdge",
+    "TransformStage",
+    "LoadMode",
+    "SilverDesign",
+    "FKResolution",
+    "GoldDesign",
+    "TransformationDesign",
 ]

@@ -19,6 +19,7 @@ from dataclasses import dataclass
 
 from ..discovery.schemas import RequirementsCatalog
 from .schemas import LogicalColumn, LogicalEntity, LogicalModel
+from .schemas.transform import GoldDesign, SilverDesign, TransformationDesign
 
 _FROM_RE = re.compile(r"From\s+(?P<table>\w+)\.(?P<col>\w+)")
 
@@ -202,3 +203,160 @@ def render_all(
         render_mapping(entity, catalog, overrides.get(entity.id))
         for entity in model.entities
     ]
+
+
+# --------------------------------------------------------------------------- #
+# Transformation-design rendering (silver docs + populated Join Graph / Stage
+# Chain on gold docs). This is what turns the mapper from a column-lineage
+# renderer into a source-to-target *transformation* author.
+# --------------------------------------------------------------------------- #
+
+
+def _stage_chain_lines(design: SilverDesign | GoldDesign) -> list[str]:
+    lines = ["", "#### Stage Chain", ""]
+    if not design.stage_chain:
+        lines.append("1. `base` (base) — project + cast the column list below.")
+        return lines
+    for i, stage in enumerate(design.stage_chain, start=1):
+        lines.append(f"{i}. `{stage.name}` ({stage.kind}) — {stage.pseudocode}")
+    return lines
+
+
+def _join_graph_lines(edges: list, *, empty_note: str) -> list[str]:
+    lines = ["", "#### Join Graph (optional)", ""]
+    if not edges:
+        lines.append(f"> {empty_note}")
+    else:
+        lines.extend(f"- {e.render()}" for e in edges)
+    return lines
+
+
+def render_silver_mapping(design: SilverDesign) -> MappingFile:
+    """Render one silver-layer transformation doc from its :class:`SilverDesign`.
+
+    Matches ``docs/mapping_templates/silver.md``: title, target id, load mode,
+    the (now populated) Join Graph for multi-source fan-in, and the Stage Chain
+    with per-stage pseudocode.
+    """
+    target = f"silver.{design.source_system}.{design.name}"
+    header = [
+        f"## Document Title: [{design.source_system} {design.name} Mapping]",
+        "",
+        "## silver layer table",
+        "",
+        f"### Silver layer table containing {design.grain}.",
+        "",
+        f"### {target}",
+        "",
+        "#### Load Mode",
+        "",
+        design.load_mode.render(),
+    ]
+    join = _join_graph_lines(
+        design.join_graph,
+        empty_note="Single-source — no join." if not design.is_multi_source
+        else "Multi-source, but no join key resolved — confirm the fan-in keys.",
+    )
+    stages = _stage_chain_lines(design)
+    sources = ["", "#### Source Inputs", ""]
+    sources += [f"- `{s.alias}` → `{s.table}`" for s in design.sources]
+    content = "\n".join([*header, *sources, *join, *stages, ""])
+    path = f"design/mapping/silver/{design.source_system}/{design.name}.md"
+    return MappingFile(path=path, content=content, entity_id=design.silver_entity)
+
+
+def render_gold_mapping(
+    entity: LogicalEntity,
+    catalog: RequirementsCatalog,
+    design: GoldDesign,
+    overrides: dict[str, str] | None = None,
+) -> MappingFile:
+    """Render a gold doc with the transformation design threaded in.
+
+    Same field-mapping table as :func:`render_mapping`, but with the Kimball
+    **type**, a populated **Join Graph** (multi-silver consolidation + FK
+    lookups), and a real **Stage Chain** with pseudocode.
+    """
+    target_schema = "dimension" if entity.kind == "dimension" else "fact"
+    target_id = f"gold.{target_schema}.{entity.id}"
+    silver_name = _silver_source_name(entity, catalog)
+    source_system = silver_name
+    source_table = f"silver.{silver_name}"
+    business_key = _business_key(entity, catalog)
+    kind_label = design.fact_type or design.dimension_type or target_schema
+
+    header = [
+        f"## Document Title: [{entity.id} Mapping]",
+        "",
+        "## gold layer table",
+        "",
+        f"### Gold {target_schema} table ({kind_label}) containing {entity.grain}.",
+        "",
+        f"### {target_id}",
+        "",
+        "#### Load Mode",
+        "",
+        design.load_mode.render(),
+    ]
+
+    # Join graph = multi-silver consolidation edges + FK-resolution lookups.
+    join_lines = ["", "#### Join Graph (optional)", ""]
+    if not design.join_graph and not design.fk_resolutions:
+        join_lines.append("> Single-source, no dimension lookups.")
+    else:
+        for e in design.join_graph:
+            join_lines.append(f"- consolidate: {e.render()}")
+        for fk in design.fk_resolutions:
+            join_lines.append(f"- lookup `{fk.fk_column}`: {fk.render()}")
+
+    stages = _stage_chain_lines(design)
+
+    table_header = [
+        "",
+        "#### Field Mapping",
+        "",
+        "| Source System | Source Table | Source Fields | Target Field | Natural Key "
+        "| Data Type | IsNull? | DefaultValue | Partition Field | Notes |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    rows = [
+        _field_row(col, source_system, source_table, business_key, overrides)
+        for col in entity.columns
+    ]
+
+    dq_lines = ["", "#### Data Quality Rules (optional)", ""]
+    natural = next((c for c in entity.columns if c.key == "natural"), None)
+    if natural is not None:
+        dq_lines.append(f"- `{natural.name}` — `not_null` → `reject`")
+    for col in entity.columns:
+        if col.dq_flag:
+            dq_lines.append(f"- `{col.name}` — flagged by `{col.dq_flag}`")
+
+    content = "\n".join([*header, *join_lines, *stages, *table_header, *rows, *dq_lines, ""])
+    path = f"design/mapping/gold/{entity.id}.md"
+    return MappingFile(path=path, content=content, entity_id=entity.id)
+
+
+def render_design(
+    model: LogicalModel,
+    catalog: RequirementsCatalog,
+    design: TransformationDesign,
+    overrides: dict[str, dict[str, str]] | None = None,
+) -> list[MappingFile]:
+    """Render the full transformation design: every silver doc + every gold doc.
+
+    The gold docs carry the design's type/join/stage detail; silver docs are new
+    (the deterministic ``render_all`` never produced them). ``overrides`` still
+    feeds lineage disambiguation into the gold field mapping.
+    """
+    overrides = overrides or {}
+    files = [render_silver_mapping(s) for s in design.silver]
+    for entity in model.entities:
+        gold = design.gold_for(entity.id)
+        if gold is None:
+            files.append(render_mapping(entity, catalog, overrides.get(entity.id)))
+        else:
+            files.append(
+                render_gold_mapping(entity, catalog, gold, overrides.get(entity.id))
+            )
+    return files

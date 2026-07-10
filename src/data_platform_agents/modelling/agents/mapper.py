@@ -2,11 +2,13 @@
 
 Turns the logical model (from the Modeller #56412) into the source-to-target
 mapping ``.md`` files the build suite's ``MappingParser`` consumes — the explicit
-handoff from discovery+modelling to build. One mapping file per gold entity, in
-the documented template shape (column lineage, keys, SCD, DQ rules).
+handoff from discovery+modelling to build.
 
-Rendering is deterministic (see :mod:`..mapping`); this agent is the BaseAgent
-workflow wrapper.
+The mapper authors the *transformation*, not just column lineage: it builds a
+:class:`TransformationDesign` (silver consolidation + gold FK-resolution joins,
+Kimball fact/dimension types, stage-by-stage pseudocode) and renders it into
+silver + gold mapping docs. Design + rendering are deterministic (see
+:mod:`..design`, :mod:`..mapping`); this agent is the BaseAgent workflow wrapper.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ from typing import Any
 
 from ...core.base_agent import AgentContext, AgentResult, AgentStatus, BaseAgent
 from ...discovery.schemas import RequirementsCatalog
+from ..design import build_transformation_design
 from ..judgement import (
     DEFAULT_MODEL,
     LINEAGE_SYSTEM_SUFFIX,
@@ -23,7 +26,7 @@ from ..judgement import (
     parse_lineage,
     render_lineage_prompt,
 )
-from ..mapping import MappingFile, needs_lineage_resolution, render_all
+from ..mapping import MappingFile, needs_lineage_resolution, render_design
 from ..profiling import SourceProfileReport
 from ..schemas import LogicalModel
 
@@ -59,14 +62,19 @@ class SourceToTargetMapper(BaseAgent):
         self,
         model: LogicalModel,
         catalog: RequirementsCatalog,
+        profiles: SourceProfileReport | list[SourceProfileReport] | None = None,
         overrides: dict[str, dict[str, str]] | None = None,
     ) -> list[MappingFile]:
-        """Render every logical entity to a mapping file (deterministic core).
+        """Design the transformation and render it to silver + gold mapping docs.
 
-        ``overrides`` (entity id → target-column → resolved source field) comes
-        from the optional lineage-disambiguation judgement pass.
+        Builds a :class:`TransformationDesign` (silver consolidation, gold
+        FK-resolution joins, fact/dimension typing, stage-by-stage pseudocode)
+        and renders it. ``overrides`` (entity id → target-column → resolved
+        source field) feeds the lineage-disambiguation judgement pass into the
+        gold field mapping.
         """
-        return render_all(model, catalog, overrides)
+        design = build_transformation_design(catalog, model, profiles)
+        return render_design(model, catalog, design, overrides)
 
     async def resolve_lineage(
         self,
@@ -148,14 +156,15 @@ class SourceToTargetMapper(BaseAgent):
                 ),
             )
 
+        profiles = context.artifacts.get("profiles")
+        if profiles is None:
+            profiles = context.artifacts.get("profile_report")
+
         overrides: dict[str, dict[str, str]] | None = None
         if context.metadata.get("resolve_lineage"):
-            profiles = context.artifacts.get("profiles")
-            if profiles is None:
-                profiles = context.artifacts.get("profile_report")
             overrides = await self.resolve_lineage(model, profiles)
 
-        mapping_files = self.render(model, catalog, overrides)
+        mapping_files = self.render(model, catalog, profiles, overrides)
         self.log.info(
             "mapping_files_rendered",
             count=len(mapping_files),

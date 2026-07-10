@@ -64,11 +64,19 @@ async def test_modelling_pipeline_end_to_end(
     )
     assert mapped.success
     files = {mf.entity_id: mf for mf in mapped.artifacts["mapping_files"]}
-    assert set(files) == {"d_adviser", "d_product", "d_region", "f_aum_snapshot"}
+    # Gold docs for every logical entity...
+    assert {"d_adviser", "d_product", "d_region", "f_aum_snapshot"} <= set(files)
+    # ...plus a silver design doc per silver entity (the old mapper produced none).
+    assert any(mf.path.startswith("design/mapping/silver/")
+               for mf in mapped.artifacts["mapping_files"])
 
     # The output is grounded in the profiled data: the adviser mapping carries a
     # column that only exists because we profiled the real crm.adviser table.
     assert "AdviserName" in files["d_adviser"].content
-    # And the fact mapping is incremental with the FK lineage to the dimension.
-    assert "- Incremental --> [LastModifiedDate]" in files["f_aum_snapshot"].content
-    assert "(lookup d_adviser.AdviserID)" in files["f_aum_snapshot"].content
+    # And the fact mapping carries its transformation design: incremental load,
+    # the FK-resolution lookup, a populated stage chain, and its Kimball type.
+    fact_md = files["f_aum_snapshot"].content
+    assert "- Incremental --> [LastModifiedDate]" in fact_md
+    assert "lookup `FK_AdviserID`" in fact_md
+    assert "#### Stage Chain" in fact_md
+    assert "Gold fact table (" in fact_md

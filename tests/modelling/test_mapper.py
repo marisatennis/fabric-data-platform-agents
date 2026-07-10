@@ -82,15 +82,24 @@ class TestMapperAgent:
         return SourceToTargetMapper(mock_runtime)
 
     @pytest.mark.asyncio
-    async def test_execute_renders_all(self, agent, model, catalog):
+    async def test_execute_renders_silver_and_gold(self, agent, model, catalog):
         ctx = AgentContext(
             workflow_id="wf",
             artifacts={"logical_model": model, "catalog": catalog},
         )
         result = await agent.execute("Render mappings", ctx)
         assert result.status == AgentStatus.COMPLETED
-        assert result.output["count"] == 4
-        assert len(result.artifacts["mapping_files"]) == 4
+        files = result.artifacts["mapping_files"]
+        paths = {mf.path for mf in files}
+        # Gold docs for every entity...
+        assert "design/mapping/gold/f_aum_snapshot.md" in paths
+        # ...plus silver docs the old renderer never produced.
+        assert any(p.startswith("design/mapping/silver/") for p in paths)
+        assert result.output["count"] == len(files) > 4
+        # The gold fact now carries its transformation design.
+        fact_md = next(mf for mf in files if mf.entity_id == "f_aum_snapshot").content
+        assert "#### Stage Chain" in fact_md
+        assert "#### Join Graph" in fact_md
 
     @pytest.mark.asyncio
     async def test_execute_missing_inputs_fails(self, agent, catalog):
