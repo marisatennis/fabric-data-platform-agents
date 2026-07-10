@@ -29,6 +29,7 @@ from ..judgement import (
 from ..mapping import MappingFile, needs_lineage_resolution, render_design
 from ..profiling import SourceProfileReport
 from ..schemas import LogicalModel
+from ..semantic import build_semantic_model
 
 
 class SourceToTargetMapper(BaseAgent):
@@ -74,7 +75,8 @@ class SourceToTargetMapper(BaseAgent):
         gold field mapping.
         """
         design = build_transformation_design(catalog, model, profiles)
-        return render_design(model, catalog, design, overrides)
+        semantic = build_semantic_model(catalog, model, design)
+        return render_design(model, catalog, design, semantic, overrides)
 
     async def resolve_lineage(
         self,

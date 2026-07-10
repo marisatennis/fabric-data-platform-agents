@@ -19,6 +19,7 @@ from dataclasses import dataclass
 
 from ..discovery.schemas import RequirementsCatalog
 from .schemas import LogicalColumn, LogicalEntity, LogicalModel
+from .schemas.semantic import SemanticModel
 from .schemas.transform import GoldDesign, SilverDesign, TransformationDesign
 
 _FROM_RE = re.compile(r"From\s+(?P<table>\w+)\.(?P<col>\w+)")
@@ -265,17 +266,39 @@ def render_silver_mapping(design: SilverDesign) -> MappingFile:
     return MappingFile(path=path, content=content, entity_id=design.silver_entity)
 
 
+def _semantic_lines(entity_id: str, semantic: SemanticModel) -> list[str]:
+    """The Semantic Model section for a fact: measures, relationships, filters."""
+    measures = semantic.measures_for(entity_id)
+    rels = semantic.relationships_for(entity_id)
+    if not measures and not rels:
+        return []
+    lines = ["", "#### Semantic Model", "", "**Measures**", ""]
+    for m in measures:
+        fmt = f" — format `{m.format_string}`" if m.format_string else ""
+        lines.append(f"- {m.render()}{fmt}")
+    if rels:
+        lines += ["", "**Relationships**", ""]
+        lines += [f"- {r.render()}" for r in rels]
+    filters = [m for m in measures if m.filter]
+    if filters:
+        lines += ["", "**Filters**", ""]
+        lines += [f"- `{m.name}` applies `{m.filter}`" for m in filters]
+    return lines
+
+
 def render_gold_mapping(
     entity: LogicalEntity,
     catalog: RequirementsCatalog,
     design: GoldDesign,
+    semantic: SemanticModel | None = None,
     overrides: dict[str, str] | None = None,
 ) -> MappingFile:
     """Render a gold doc with the transformation design threaded in.
 
     Same field-mapping table as :func:`render_mapping`, but with the Kimball
     **type**, a populated **Join Graph** (multi-silver consolidation + FK
-    lookups), and a real **Stage Chain** with pseudocode.
+    lookups), a real **Stage Chain** with pseudocode, and — for facts — the
+    **Semantic Model** (measures with additivity, relationships, filters).
     """
     target_schema = "dimension" if entity.kind == "dimension" else "fact"
     target_id = f"gold.{target_schema}.{entity.id}"
@@ -332,7 +355,15 @@ def render_gold_mapping(
         if col.dq_flag:
             dq_lines.append(f"- `{col.name}` — flagged by `{col.dq_flag}`")
 
-    content = "\n".join([*header, *join_lines, *stages, *table_header, *rows, *dq_lines, ""])
+    semantic_lines = (
+        _semantic_lines(entity.id, semantic)
+        if semantic is not None and entity.kind == "fact" else []
+    )
+
+    content = "\n".join(
+        [*header, *join_lines, *stages, *table_header, *rows, *dq_lines,
+         *semantic_lines, ""]
+    )
     path = f"design/mapping/gold/{entity.id}.md"
     return MappingFile(path=path, content=content, entity_id=entity.id)
 
@@ -341,13 +372,15 @@ def render_design(
     model: LogicalModel,
     catalog: RequirementsCatalog,
     design: TransformationDesign,
+    semantic: SemanticModel | None = None,
     overrides: dict[str, dict[str, str]] | None = None,
 ) -> list[MappingFile]:
     """Render the full transformation design: every silver doc + every gold doc.
 
-    The gold docs carry the design's type/join/stage detail; silver docs are new
-    (the deterministic ``render_all`` never produced them). ``overrides`` still
-    feeds lineage disambiguation into the gold field mapping.
+    The gold docs carry the design's type/join/stage detail (and, for facts, the
+    semantic model when supplied); silver docs are new (the deterministic
+    ``render_all`` never produced them). ``overrides`` still feeds lineage
+    disambiguation into the gold field mapping.
     """
     overrides = overrides or {}
     files = [render_silver_mapping(s) for s in design.silver]
@@ -356,7 +389,7 @@ def render_design(
         if gold is None:
             files.append(render_mapping(entity, catalog, overrides.get(entity.id)))
         else:
-            files.append(
-                render_gold_mapping(entity, catalog, gold, overrides.get(entity.id))
-            )
+            files.append(render_gold_mapping(
+                entity, catalog, gold, semantic, overrides.get(entity.id)
+            ))
     return files

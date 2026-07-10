@@ -14,6 +14,14 @@ from .logical_model import (
     LogicalModel,
     Relationship,
 )
+from .semantic import (
+    Additivity,
+    Aggregation,
+    CrossFilter,
+    SemanticMeasure,
+    SemanticModel,
+    SemanticRelationship,
+)
 from .transform import (
     DimensionType,
     FactType,
@@ -50,4 +58,11 @@ __all__ = [
     "FKResolution",
     "GoldDesign",
     "TransformationDesign",
+    # semantic model
+    "Aggregation",
+    "Additivity",
+    "CrossFilter",
+    "SemanticMeasure",
+    "SemanticRelationship",
+    "SemanticModel",
 ]
