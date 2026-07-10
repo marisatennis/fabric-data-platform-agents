@@ -8,6 +8,7 @@ and different audiences:
 |---|---|---|---|
 | `agent-showcase/` | **Agent showcase** | *Knowledge about the agent* — what Discovery does, the pipeline, the sub-agents, guarantees, roadmap | Internal / sales / new joiners |
 | `catalog-explorer/` | **Catalogue explorer** | A **rendered engagement deliverable** — the `requirements-catalog.yaml` an engagement produces, as a navigable, searchable site | Consultants + the client |
+| `eval-dashboard/` | **Eval dashboard** | The **scorecard of an agent run** — produced catalogue vs golden reference (section diff, behavioural traps, ingestion timeline), rendered from a `run-report.json` (see `scripts/run_kingsway_discovery_e2e.py`) | Internal — engineering + QA |
 
 The showcase is *about the product*. The catalogue explorer is *an output of the product* —
 it is generated from any engagement's `requirements-catalog.yaml`, so every engagement gets one.
