@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Discovery deep-dive — Data Platform Agents</title>
+<link rel="icon" href="../brand/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../brand/theme.css">
+<style>
+  /* Brand tokens (colours / fonts / logo) live in brand/theme.css — edit there to re-theme. */
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--sans);color:var(--ink);background:var(--bg);line-height:1.5}
+  a{color:var(--navy2)}
+  header{background:linear-gradient(125deg,var(--navy2),var(--navy) 55%,var(--ink));color:#fff;padding:30px 24px 26px}
+  header .wrap{max-width:1080px;margin:0 auto}
+  header h1{margin:0 0 6px;font-size:30px;letter-spacing:-.02em}
+  header p{margin:0;opacity:.92;max-width:760px}
+  .pill{display:inline-block;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);
+    padding:3px 10px;border-radius:999px;font-size:12px;margin:10px 6px 0 0}
+  nav{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line);
+    box-shadow:0 1px 0 rgba(13,30,80,.04)}
+  nav .wrap{max-width:1080px;margin:0 auto;display:flex;gap:4px;overflow-x:auto;padding:0 16px}
+  nav button{appearance:none;border:0;background:none;font:inherit;color:var(--slate);
+    padding:14px 14px;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;font-weight:600}
+  nav button:hover{color:var(--navy)}
+  nav button.active{color:var(--navy);border-bottom-color:var(--navy)}
+  main{max-width:1080px;margin:0 auto;padding:26px 16px 80px}
+  section{display:block;margin-bottom:8px}
+  
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  h2{font-size:22px;margin:4px 0 4px;letter-spacing:-.01em}
+  h2 .sub{display:block;font-size:13px;color:var(--slate);font-weight:500;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+  .grid{display:grid;gap:14px}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+  .g3{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+  .chip{display:inline-block;background:var(--chip);color:var(--navy);border-radius:999px;
+    font-size:11px;font-weight:700;padding:3px 9px;letter-spacing:.02em}
+  .chip.ok{background:#e6f6ee;color:var(--good)} .chip.gap{background:#fdeccd;color:var(--warn)}
+  .muted{color:var(--slate)} .mono{font-family:var(--mono);font-size:12.5px}
+  /* pipeline */
+  .pipe{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:14px 0}
+  .stage{flex:1 1 120px;min-width:120px;background:#fff;border:1px solid var(--line);border-radius:12px;
+    padding:12px 12px;cursor:pointer;transition:.15s;position:relative}
+  .stage:hover{border-color:var(--sky);transform:translateY(-2px)}
+  .stage.sel{border-color:var(--navy);box-shadow:0 0 0 2px rgba(0,51,141,.15)}
+  .stage .n{font-size:11px;color:var(--sky);font-weight:800}
+  .stage .t{font-weight:700;font-size:13.5px;margin-top:2px}
+  .stage .arrow{position:absolute;right:-7px;top:50%;color:#cbd5e1;font-size:14px}
+  .detail{padding:18px;margin-top:8px}
+  .detail h3{margin:0 0 2px;font-size:17px}
+  .kv{display:grid;grid-template-columns:130px 1fr;gap:6px 14px;margin-top:10px;font-size:14px}
+  .kv .k{color:var(--slate);font-weight:600}
+  .guard{background:#f0f7ff;border-left:3px solid var(--sky);padding:8px 12px;border-radius:6px;margin-top:10px;font-size:13.5px}
+  /* agent cards */
+  .agent{padding:16px}
+  .agent h3{margin:0;font-size:16px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .agent .role{color:var(--slate);font-size:13px;margin:6px 0 8px}
+  .agent .g{font-size:12.5px;color:var(--ink);background:#f0f7ff;border-radius:8px;padding:8px 10px}
+  /* scenario */
+  .scn-controls{display:flex;gap:8px;align-items:center;margin:12px 0;flex-wrap:wrap}
+  .btn{appearance:none;border:1px solid var(--navy);background:var(--navy);color:#fff;border-radius:9px;
+    padding:9px 16px;font:inherit;font-weight:700;cursor:pointer}
+  .btn.ghost{background:#fff;color:var(--navy)} .btn:disabled{opacity:.4;cursor:not-allowed}
+  .progress{flex:1;height:7px;background:#e6ecf7;border-radius:99px;overflow:hidden;min-width:120px}
+  .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--navy),var(--sky));width:0;transition:.4s}
+  .step{padding:18px}
+  .step .badge{font-size:12px;font-weight:800;color:var(--sky)}
+  .step h3{margin:4px 0 6px;font-size:18px}
+  .bubble{background:#0b1220;color:#d7e3ff;border-radius:10px;padding:12px 14px;font-family:var(--mono);
+    font-size:12.5px;white-space:pre-wrap;margin:10px 0;overflow-x:auto}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .tag{font-size:12px;background:var(--chip);color:var(--navy);border-radius:8px;padding:6px 10px;font-weight:600}
+  .tag.add{background:#e6f6ee;color:var(--good)} .tag.flag{background:#fdeccd;color:var(--warn)}
+  .tag.sup{background:#fde8ef;color:#9d174d}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--slate);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  .legend{font-size:12px;color:var(--slate);margin-top:6px}
+  .foot{color:var(--slate);font-size:12px;margin-top:18px;text-align:center}
+  .ok-dot{color:var(--good)} .warn-dot{color:var(--warn)}
+  ul.tight{margin:8px 0;padding-left:20px} ul.tight li{margin:3px 0}
+
+section#catalogue h3{font-size:16px;color:var(--navy);margin:22px 0 8px;scroll-margin-top:60px;border-top:1px solid var(--line);padding-top:16px}
+section#catalogue h3:first-of-type{border-top:0}
+.cathead h2{font-size:22px}
+table.cat{width:100%;border-collapse:collapse;font-size:12.5px}
+table.cat th{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--slate);text-align:left;border-bottom:2px solid var(--line);padding:6px 7px;white-space:nowrap}
+table.cat td{border-bottom:1px solid var(--line);padding:8px 7px;vertical-align:top}
+table.cat tr:hover td{background:#fafcff}
+.pill{font-size:10.5px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.id{font-family:var(--mono);font-size:11.5px;font-weight:700;color:var(--navy)}
+.reflink{font-family:var(--mono);font-size:11.5px;font-weight:700;color:#0369a1;background:#eef6ff;border:1px solid #dbeafe;border-radius:5px;padding:0 5px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.reflink:hover{background:#d9ebff}
+.kv{font-family:var(--mono);font-size:11px;background:#f1f5f9;border-radius:5px;padding:0 5px}
+.chip{display:inline-flex;flex-direction:column;line-height:1.1}.chip .crole{font-size:10px;color:var(--slate)}
+.chip.tbd{color:#b45309;font-weight:700}
+.cite{font-size:10px;background:#f0f7ff;color:#0369a1;border-radius:5px;padding:1px 5px;cursor:help;border:1px solid #dbeafe;margin-right:3px}
+.cites{margin-top:4px;display:flex;gap:4px;flex-wrap:wrap}
+.retired td{opacity:.5}.retired .id{text-decoration:line-through}.sup{font-size:11px;color:#9d174d;margin-top:3px}
+.tg{font-size:12px;color:var(--slate);font-weight:400;margin-left:10px}
+.srccard,.factcard{border:1px solid var(--line);border-radius:11px;padding:12px;margin-bottom:11px;background:#fcfdff;scroll-margin-top:60px}
+.srchead{font-size:14px;display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.owners{display:flex;gap:20px;flex-wrap:wrap;margin:9px 0;font-size:12.5px}
+.owners .lab{display:block;font-size:10px;text-transform:uppercase;color:var(--slate)}
+.srcmeta{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--slate)}
+.oq{border:1px solid var(--line);border-left:4px solid #f59e0b;border-radius:10px;padding:10px 12px;margin-bottom:9px;background:#fffdf6;scroll-margin-top:60px}
+.oq.contra{border-left-color:#b91c1c;background:#fff6f6}
+.oqtop{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-bottom:3px}.qtext{font-weight:600}
+tr[id]{scroll-margin-top:60px}
+.flash{animation:fl 1.6s ease}@keyframes fl{0%,40%{background:#fff3bf!important}100%{background:transparent}}
+.raw{background:#0b1220;color:#dbe7ff;padding:14px;border-radius:10px;overflow:auto;font-family:var(--mono);font-size:11.5px;max-height:60vh;white-space:pre}
+svg.concept{width:100%;max-width:600px;height:auto;display:block;margin:0 auto}
+svg.concept .cl{stroke:#c7d2e8;stroke-width:1.5}
+svg.concept .cnode rect{fill:#eef2fb;stroke:#b9c6e8}
+svg.concept .cnode.fact rect{fill:#00338d;stroke:#00338d}
+svg.concept .cnode.dim{cursor:pointer}svg.concept .cnode.dim:hover rect{fill:#dbe9ff}
+svg.concept .ct{text-anchor:middle;font:700 12px var(--mono,monospace);fill:#0b1220}
+svg.concept .ctf{fill:#fff}svg.concept .cts{text-anchor:middle;font:10px sans-serif;fill:#fff;opacity:.9}
+svg.concept .cnode.dim .cts{fill:#64748b}
+/* logical model — ERD + per-entity column tables */
+svg.erd{width:100%;max-width:680px;height:auto;display:block;margin:8px auto 2px}
+svg.erd .ent rect.box{fill:#fff;stroke:#b9c6e8;stroke-width:1.3}
+svg.erd .ent.fact rect.box{stroke:#00338d;stroke-width:1.6}
+svg.erd .ent{cursor:pointer}
+svg.erd .ent:hover rect.box{fill:#f5f9ff}
+svg.erd .eh{font:700 12.5px var(--mono,monospace);fill:#0b1220}
+svg.erd .ent.fact .eh{fill:#00338d}
+svg.erd .er{font:11px var(--mono,monospace);fill:#334155}
+svg.erd .er.k{fill:#00338d;font-weight:700}
+svg.erd .erel{stroke:#94a3b8;stroke-width:1.5}
+svg.erd .erel.broken{stroke:#b91c1c;stroke-dasharray:5 4}
+svg.erd .elab{font:10px var(--mono,monospace);fill:#475569}
+svg.erd .elab.broken{fill:#b91c1c;font-weight:700;cursor:pointer}
+.lment{border:1px solid var(--line);border-radius:11px;padding:12px;margin-bottom:11px;background:#fcfdff;scroll-margin-top:60px}
+.lment .mono{font-family:var(--mono);font-size:12px}
+.kbadge{font-family:var(--mono);font-size:10px;font-weight:700;border-radius:5px;padding:1px 6px;white-space:nowrap}
+.kbadge.pk{background:#00338d;color:#fff}.kbadge.nk{background:#e7f0ff;color:#00338d}
+.kbadge.fk{background:#e6f6ee;color:#0a7d4d}.kbadge.scd{background:#f1f5f9;color:#475569}
+.kbadge.bad{background:#fde7e7;color:#b91c1c}
+
+</style>
+</head>
+<body>
+<div class="site-topbar"><a href="../index.html"><img src="../brand/logo.svg" alt="home"></a>
+  <nav><a href="../index.html">Home</a><a href="index.html" class="on">Docs</a>
+  <a href="../engagements/index.html">Engagements</a><a href="../runs/index.html">Runs</a></nav></div>
+<link rel="stylesheet" href="../shared/site.css">
+<header>
+  <div class="wrap">
+    <div class="brandbar">
+      <img src="../brand/logo-light.svg" alt="Data Platform Agents" class="logo">
+      <span class="eyebrow">Microsoft Fabric · Data Platform</span>
+    </div>
+    <div style="font-size:13px;opacity:.75;margin-bottom:6px"><a href="index.html" style="color:inherit">docs</a> / discovery deep-dive</div><h1>Discovery Agent — deep dive</h1>
+    <p>An AI agent for the <b>pre-build discovery phase</b> of a Fabric data-platform engagement. It ingests
+    meeting transcripts, emails and questionnaires, and maintains a citation-backed <b>requirements catalog</b>,
+    an ADR-style <b>decision log</b>, and surfaces contradictions &amp; gaps — to cut billable discovery hours
+    and produce a defensible trail of who decided what, and why.</p>
+    <div>
+      <span class="pill">6 sub-agents + workflow</span>
+      <span class="pill">Foundry coordinator</span>
+      <span class="pill">Teams bot</span>
+      <span class="pill">Verified live on gpt-5.4 (Foundry, uksouth)</span>
+    </div>
+  </div>
+</header>
+
+<nav><div class="wrap" id="tabs" style="display:flex;gap:6px;flex-wrap:wrap;padding:10px 0">
+  <a href="#overview" style="text-decoration:none"><button>What it does</button></a>
+  <a href="#pipeline" style="text-decoration:none"><button>Pipeline</button></a>
+  <a href="#inout" style="text-decoration:none"><button>Inputs &amp; outputs</button></a>
+  <a href="#agents" style="text-decoration:none"><button>The agents</button></a>
+  <a href="#guarantees" style="text-decoration:none"><button>Guarantees</button></a>
+  <a href="../engagements/index.html" style="text-decoration:none"><button>Live catalogues →</button></a>
+</div></nav>
+
+<main>
+<!-- OVERVIEW -->
+<section id="overview" class="active">
+  <h2>What it does <span class="sub">One ingestion event in → an updated, defensible engagement record out.</span></h2>
+  <div class="grid g3" style="margin-top:14px">
+    <div class="card agent"><h3>📥 Ingest anything</h3><p class="role">A Teams meeting transcript, a forwarded client email, or a filled-in questionnaire. The agent normalizes each into structured, redacted text.</p></div>
+    <div class="card agent"><h3>🧾 Build the catalog</h3><p class="role">Every requirement, decision and open question is extracted <b>with a verbatim citation</b> back to the source, and written into a structured catalog &amp; decision log.</p></div>
+    <div class="card agent"><h3>🔎 Surface the hard bits</h3><p class="role">Contradictions across meetings, missing owners, and unanswered questions are flagged — then turned into a draft next-meeting agenda and follow-up emails for the consultant.</p></div>
+  </div>
+
+  <div class="card detail" style="margin-top:16px">
+    <h3>Why it matters</h3>
+    <div class="kv">
+      <div class="k">Goal</div><div>Reduce consultant hours in discovery (target ~40%) and make the offering cheaper.</div>
+      <div class="k">Defensibility</div><div>Every requirement cites its source; every approved decision carries real approval evidence. Wins the “who approved that?” argument 18 months later.</div>
+      <div class="k">Human-in-the-loop</div><div>The agent <b>flags, the human decides</b>. It never auto-resolves a contradiction, never sends an email, never invents an approver.</div>
+      <div class="k">Client-facing</div><div>The engagement repo is itself a client deliverable — internal-grade structure, client-presentable surface (Teams + SharePoint).</div>
+    </div>
+  </div>
+
+  <div class="card detail" style="margin-top:16px">
+    <h3>The headline run (real, live gpt-5.4)</h3>
+    <p class="muted" style="margin-top:2px">Two meetings ingested for a sample asset-management engagement (“Meridian”). Numbers below are from an actual end-to-end run.</p>
+    <div class="grid g3" style="margin-top:6px">
+      <div class="card agent"><h3 style="font-size:30px;color:var(--navy)">22</h3><div class="muted">cited items extracted across two meetings — 0 hallucinated citations</div></div>
+      <div class="card agent"><h3 style="font-size:30px;color:var(--navy)">4</h3><div class="muted">decisions tracked as ADRs; the decision-log index matched the ADRs 1:1</div></div>
+      <div class="card agent"><h3 style="font-size:30px;color:var(--navy)">2</h3><div class="muted">genuine contradictions surfaced as open questions — neither auto-resolved</div></div>
+    </div>
+    <p class="muted" style="margin-top:12px">Jump to <a href="#" onclick="go('scenario');return false">the scenario walkthrough</a> to step through it.</p>
+  </div>
+</section>
+
+<!-- PIPELINE -->
+<section id="pipeline">
+  <h2>The pipeline <span class="sub">One ingestion event runs through seven stages against a single engagement repo. Click a stage.</span></h2>
+  <div class="pipe" id="pipe"></div>
+  <div class="card detail" id="stageDetail"></div>
+</section>
+
+<!-- IN / OUT -->
+<section id="inout">
+  <h2>Inputs &amp; outputs <span class="sub">Three ways data comes in; one coherent engagement record comes out.</span></h2>
+  <div class="grid g3" id="pathGrid" style="margin-top:14px"></div>
+
+  <div class="card detail" style="margin-top:16px">
+    <h3>What the agent produces (the engagement repo)</h3>
+    <table><thead><tr><th>Output</th><th>What it is</th><th>Written by</th></tr></thead><tbody id="outRows"></tbody></table>
+  </div>
+
+  <div class="card detail" style="margin-top:16px">
+    <h3>Trace one requirement, end to end</h3>
+    <p class="muted" style="margin-top:2px">The same item as it moves from raw transcript → cited extraction → catalog → (later) refined.</p>
+    <div id="trace"></div>
+  </div>
+
+  <div class="card detail" style="margin-top:16px">
+    <h3>Trace one decision, end to end</h3>
+    <div id="traceDec"></div>
+  </div>
+</section>
+
+
+
+<!-- AGENTS -->
+<section id="agents">
+  <h2>The agents <span class="sub">Each one enforces its own guardrail <b>in code</b>, not just in the prompt. All merged to <span class="mono">main</span>.</span></h2>
+  <div class="grid g2" id="agentGrid" style="margin-top:14px"></div>
+</section>
+
+<!-- SCENARIO -->
+
+
+<!-- ROADMAP -->
+
+
+<!-- GUARANTEES -->
+<section id="guarantees">
+  <h2>Code-enforced guarantees <span class="sub">The trust story — each is a structural invariant with unit tests, not a prompt instruction.</span></h2>
+  <div class="grid g2" id="guarGrid" style="margin-top:14px"></div>
+</section>
+
+<!-- STATUS -->
+
+
+<p class="foot">Generated from real end-to-end runs of the discovery agent on gpt-5.4 (Azure AI Foundry, ai-colleagues, uksouth). Open this file in any browser — no internet required.</p>
+</main>
+
+<script>
+/* ---------------- data ---------------- */
+const STAGES = [
+  {n:"01",t:"Normalize",d:"Parse the raw artifact into structured, redacted text.",kind:"det",cat:false,
+    io:{in:".vtt transcript / .eml email / .md questionnaire (raw)",out:"Typed object: speaker turns + timestamps, or email headers+body, or question-id→answer"},
+    detail:"Turns a Teams <code>.vtt</code> transcript, an <code>.eml</code> email, or a markdown questionnaire into a typed object — speaker turns with timestamps, email headers + body, or question-id → answer. PII is redacted; nothing is interpreted yet.",
+    guard:"Pure parsing — deterministic, no model. Redaction is applied before anything leaves the parser."},
+  {n:"02",t:"Extract",d:"Pull cited requirements, decisions & open questions.",kind:"llm",cat:false,
+    io:{in:"Normalized artifact",out:"4 streams — stated reqs, implied reqs, decisions, open questions — each with a verbatim citation"},
+    detail:"A high-recall pass emits four streams — stated requirements, implied requirements, decisions, open questions. <b>Every item must carry a citation</b> (the verbatim quote + where it came from).",
+    guard:"verify_citation() confirms the quote actually appears in the artifact at the cited spot. Hallucinated or mis-timed citations are dropped, not emitted. (Meridian: 22 items, 0 dropped, 0 fabricated.)"},
+  {n:"03",t:"Contradiction-find",d:"Compare against the established catalog.",kind:"llm",cat:true,
+    io:{in:"New extraction + current catalog",out:"Open questions, each carrying BOTH conflicting sources"},
+    detail:"Runs <b>before</b> the catalog is updated, comparing the new extraction against what's already agreed: questionnaire-vs-transcript, transcript-vs-transcript across meetings, requirement-vs-approved-decision.",
+    guard:"Never auto-resolves. Each genuine conflict becomes one open question carrying BOTH conflicting sources, for the consultant to settle."},
+  {n:"04",t:"Catalog-maintain",d:"Write requirements into the catalog.",kind:"mix",cat:true,
+    io:{in:"Extraction + current catalog",out:"Updated catalog: user stories / use cases (with owners + source citations)"},
+    detail:"Maps extracted items to user stories / use cases with owners, and merges them. The LLM proposes; a <b>deterministic merge engine</b> applies. A refined requirement <b>supersedes</b> the old one (kept, linked — never deleted); an exact re-run is skipped (idempotent).",
+    guard:"High precision: approved items are never mutated by construction; the merge engine is deterministic and schema-gated. Anti-staleness via supersession."},
+  {n:"05",t:"Decision-track",d:"Draft & manage ADRs.",kind:"mix",cat:true,
+    io:{in:"Extracted decisions",out:"ADR records (proposed→approved/…); a deterministic lifecycle state machine"},
+    detail:"Each detected decision becomes a proposed Architecture Decision Record. A light LLM drafts the ADR body; a <b>deterministic lifecycle state machine</b> (proposed → approved / rejected / superseded) enforces the rules; ADRs link to the requirements they affect.",
+    guard:"An ADR can only become 'approved' with real approval evidence + a named approver + a date — the schema refuses otherwise."},
+  {n:"06",t:"Sync index",d:"Project the decision log from the ADRs.",kind:"det",cat:true,
+    io:{in:"ADR records",out:"Catalog decision-log index = 1:1 projection of the ADRs"},
+    detail:"The catalog's decision-log index is regenerated as a faithful 1:1 projection of the ADR records — so it can never drift from, or point at, a decision that isn't a real ADR.",
+    guard:"Single source of truth: the index IS the ADR ids. (Meridian: index = ADRs = D-0001..D-0004, verified linked across both ingests.)"},
+  {n:"07",t:"Gap-analyse",d:"Draft the agenda & follow-up emails.",kind:"mix",cat:false,
+    io:{in:"Current catalog + phase",out:"Next-meeting agenda + follow-up email DRAFTS (read-only on the catalog)"},
+    detail:"Against the phase checklist (deterministic), finds what's still missing — unassigned owners, unanswered questions, missing source detail — then an LLM drafts the next-meeting agenda plus follow-up emails to the right client contacts.",
+    guard:"Drafts-only: a hard policy refuses to send. Emails go to the consultant to review and send. (This is where most of the billable-hour saving comes from.)"},
+];
+const KIND={llm:{lbl:"🧠 Reasoning (LLM)",c:"#fde8ef",t:"#9d174d"},det:{lbl:"⚙️ Deterministic",c:"#e6f6ee",t:"#0a7d4d"},mix:{lbl:"🧠+⚙️ LLM + deterministic core",c:"#eef2fb",t:"#00338d"}};
+
+const AGENTS = [
+  {e:"🪪",t:"Extraction sub-agent",tk:"#55682",r:"One artifact in → four cited streams out. High recall, mandatory citations.",g:"Refuses any item without a citation that resolves verbatim against the artifact."},
+  {e:"🗂️",t:"Catalog maintainer",tk:"#55684",r:"Writes extraction into the requirements catalog with high precision.",g:"Preserves approved items by construction; idempotent; refine → supersede (anti-staleness)."},
+  {e:"⚖️",t:"Decision tracker",tk:"#55683",r:"ADR lifecycle state machine; drafts ADRs from detected decisions.",g:"No 'approved' without evidence + named approver + date; legal transitions only."},
+  {e:"🔀",t:"Contradiction finder",tk:"#55685",r:"Cross-artifact conflict detection — the “engage the consultant” moment.",g:"Never auto-resolves; emits an open question with both conflicting sources."},
+  {e:"✍️",t:"Approval capture",tk:"#55688",r:"Email reply / meeting / Teams card → verified approval evidence → approved ADR.",g:"Quote must appear verbatim; structured fields from the artifact; no fabricated approver."},
+  {e:"🧭",t:"Gap analyst",tk:"#55686",r:"Phase-checklist gaps → next-meeting agenda + follow-up email drafts.",g:"Drafts-only — hard-blocked from sending."},
+  {e:"🔗",t:"Intake workflow",tk:"#55689",r:"Chains all six stages over one ingestion event; emits a run summary.",g:"Ordered so contradictions are checked pre-write and the decision index is synced from ADRs."},
+  {e:"☁️",t:"Foundry coordinator",tk:"#55687",r:"Top-level agent in ai-colleagues (uksouth) with 4 high-level tools.",g:"Multi-tenant (engagement_id per call); model-swap layer — swap a model with zero call-site changes."},
+  {e:"💬",t:"Teams bot",tk:"#55692",r:"Chat surface + adaptive-card approvals in the engagement channel.",g:"A card approval is captured as first-class evidence with the clicker's identity."},
+];
+
+const GUARANTEES = [
+  {t:"Mandatory, real citations",d:"No requirement or decision is recorded without a citation whose verbatim quote is found in the source. Fabricated quotes are dropped."},
+  {t:"Approved items are immutable",d:"The catalog maintainer only appends; an approved requirement is never silently mutated or deleted."},
+  {t:"No stale requirements",d:"A refined requirement supersedes the old one with an audit link; a de-scoping decision surfaces the requirement for retirement — nothing lingers silently."},
+  {t:"Contradictions are surfaced, never resolved",d:"Every conflict becomes an open question with both sources attached. The human decides."},
+  {t:"No fabricated approvers",d:"A decision can't be marked approved without real evidence and a named, attributable approver (email / meeting / Teams card)."},
+  {t:"Decision-log integrity",d:"The catalog's decision index is a projection of the actual ADRs — it can never reference a decision that isn't a real record."},
+  {t:"Drafts-only outreach",d:"The agent never sends an email. Follow-ups are drafts for the consultant to review and send."},
+  {t:"Reproducibility",d:"Every write logs the prompt version, model, and input hashes — so any catalog change can be explained and re-run."},
+];
+
+
+/* The Meridian scenario — real outputs from the live run */
+
+/* ---------------- render ---------------- */
+function el(html){const t=document.createElement('template');t.innerHTML=html.trim();return t.content.firstChild;}
+
+// pipeline
+const pipe=document.getElementById('pipe'), stageDetail=document.getElementById('stageDetail');
+STAGES.forEach((s,i)=>{
+  const k=KIND[s.kind];
+  const dot=s.kind==="llm"?"🧠":s.kind==="det"?"⚙️":"🧠⚙️";
+  const node=el(`<div class="stage" data-i="${i}"><div class="n">STAGE ${s.n}</div><div class="t">${s.t}</div>
+    <div class="muted" style="font-size:11.5px;margin-top:4px">${s.d}</div>
+    <div style="margin-top:7px;display:flex;gap:4px;flex-wrap:wrap">
+      <span style="font-size:10px;font-weight:700;background:${k.c};color:${k.t};border-radius:6px;padding:2px 6px">${dot}</span>
+      ${s.cat?'<span style="font-size:10px;font-weight:700;background:#e7f0ff;color:#00338d;border-radius:6px;padding:2px 6px">writes catalog</span>':''}
+    </div>
+    ${i<STAGES.length-1?'<span class="arrow">▸</span>':''}</div>`);
+  node.onclick=()=>selStage(i);
+  pipe.appendChild(node);
+});
+function selStage(i){
+  document.querySelectorAll('.stage').forEach(n=>n.classList.toggle('sel',+n.dataset.i===i));
+  const s=STAGES[i], k=KIND[s.kind];
+  stageDetail.innerHTML=`<h3>${s.n} · ${s.t}</h3>
+    <div class="row" style="margin:2px 0 8px">
+      <span class="tag" style="background:${k.c};color:${k.t}">${k.lbl}</span>
+      <span class="tag" style="background:${s.cat?'#e7f0ff':'#eef2f7'};color:${s.cat?'#00338d':'#64748b'}">${s.cat?'✍️ writes the requirements catalogue':'does not write the catalogue'}</span>
+    </div>
+    <p>${s.detail}</p>
+    <div class="kv"><div class="k">Input</div><div>${s.io.in}</div><div class="k">Output</div><div>${s.io.out}</div></div>
+    <div class="guard"><b>Guardrail —</b> ${s.guard}</div>`;
+}
+selStage(0);
+// pipeline legend
+pipe.insertAdjacentHTML('afterend','<div class="legend" style="margin:-4px 0 0">🧠 reasoning (LLM judgment) · ⚙️ deterministic (pure code) · 🧠⚙️ LLM proposes, deterministic core applies · <b>writes catalog</b> = mutates the requirements catalogue / decision log</div>');
+
+// agents
+const ag=document.getElementById('agentGrid');
+AGENTS.forEach(a=>ag.appendChild(el(`<div class="card agent">
+  <h3><span>${a.e} ${a.t}</span> <span class="chip ok">${a.tk} · live</span></h3>
+  <div class="role">${a.r}</div><div class="g"><b>Guardrail:</b> ${a.g}</div></div>`)));
+
+// guarantees
+const gg=document.getElementById('guarGrid');
+GUARANTEES.forEach(g=>gg.appendChild(el(`<div class="card agent"><h3>🛡️ ${g.t}</h3><div class="role">${g.d}</div></div>`)));
+
+// status tables
+renderStep();
+
+// ---- inputs & outputs ----
+const PATHS=[
+  {e:"🎙️",t:"Meeting transcript",in:"Teams <code>.vtt</code> export — speaker turns with timestamps",
+   out:"Requirements, decisions &amp; open questions, each cited to a timestamped quote"},
+  {e:"✉️",t:"Forwarded email",in:"<code>.eml</code> — headers + body (e.g. a client reply)",
+   out:"Cited items by message-id; approval replies become approval evidence"},
+  {e:"📋",t:"Questionnaire",in:"Filled-in intake questionnaire (markdown, question-id → answer)",
+   out:"Cited items by question-id; structured engagement metadata"},
+];
+const pg=document.getElementById('pathGrid');
+PATHS.forEach(p=>pg.appendChild(el(`<div class="card agent"><h3>${p.e} ${p.t}</h3>
+  <div class="kv" style="grid-template-columns:54px 1fr"><div class="k">In</div><div>${p.in}</div>
+  <div class="k">Out</div><div>${p.out}</div></div></div>`)));
+
+const OUTPUTS=[
+  ["Requirements catalogue","Use cases, user stories (with owners), sources, fact×dim×metric matrix — the headline deliverable","Catalog maintainer (#55684)"],
+  ["Decision log (ADRs)","One Architecture Decision Record per decision, with lifecycle + approval evidence","Decision tracker (#55683)"],
+  ["Open questions","Contradictions &amp; unresolved items, each with its sources","Contradiction finder (#55685) + maintainer"],
+  ["Next-meeting agenda","What's still missing for the phase, as a draft agenda","Gap analyst (#55686)"],
+  ["Follow-up email drafts","Draft emails to the client contacts who can close gaps (never sent)","Gap analyst (#55686)"],
+  ["Write log","Every catalog/decision write, with prompt version + model + input hashes","All write paths (reproducibility)"],
+];
+const outR=document.getElementById('outRows');
+OUTPUTS.forEach(r=>outR.appendChild(el(`<tr><td><b>${r[0]}</b></td><td class="muted">${r[1]}</td><td class="mono">${r[2]}</td></tr>`)));
+
+function traceBox(label,kind,text){
+  const tag=kind?`<span class="tag ${kind[0]}" style="margin-bottom:6px;display:inline-block">${kind[1]}</span>`:'';
+  return `<div style="margin:8px 0">${tag}<div class="muted" style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em">${label}</div>
+    <div class="bubble" style="margin:4px 0">${text.replace(/</g,'&lt;').replace(/&lt;b&gt;/g,'<b>').replace(/&lt;\/b&gt;/g,'</b>')}</div></div>
+    <div style="text-align:center;color:#94a3b8">▼</div>`;
+}
+document.getElementById('trace').innerHTML=
+  traceBox("Raw transcript (input)",["","Meeting 1"],'[00:00:14] Alex Hardy: the month-end board pack has to show adviser-level performance broken down by region.')+
+  traceBox("Extract → cited requirement",["add","Extractor"],'{ "stream":"stated_requirement",\n  "text":"Board pack: adviser performance by region",\n  "citation":{ "type":"transcript","timestamp":"00:00:14",\n     "quote":"...adviser-level performance broken down by region" } }')+
+  traceBox("Catalog → user story (with owner + source)",["add","Catalog maintainer"],'US-001  story: "Board pack: adviser performance by region"\n        use_case: UC-001 (Board reporting)   owner: TBD\n        source: [transcript @ 00:00:14]   status: draft')+
+  traceBox("Meeting 2 refines it → superseded, not deleted",["sup","Maintainer (anti-staleness)"],'US-001  → superseded_by US-010\nUS-010  "...by region AND product line, monthly"  (audit trail kept)').replace(/<div style="text-align:center;color:#94a3b8">▼<\/div>$/,'');
+document.getElementById('traceDec').innerHTML=
+  traceBox("Raw transcript (input)",["","Meeting 1"],'[00:00:55] Alex Hardy: let\'s lock that in — the CRM is the system of record. Everyone happy? Good.')+
+  traceBox("Extract → decision",["add","Extractor"],'{ "stream":"decision","summary":"CRM is the system of record",\n  "decided_by":"Alex Hardy","citation":{...@00:00:55} }')+
+  traceBox("Decision tracker → proposed ADR",["add","Decision tracker"],'D-0001  "Use the CRM as the system of record"   status: proposed\n        (approver: TBD until sign-off)')+
+  traceBox("Teams card Approve → approved with evidence",["add","Approval capture / Teams"],'D-0001  status: APPROVED\n        approver: Priya Shah   evidence: TeamsCardEvidence (identity + timestamp)').replace(/<div style="text-align:center;color:#94a3b8">▼<\/div>$/,'');
+
+// ---- roadmap ----
+
+
+// tabs
+
+</script>
+</body>
+</html>

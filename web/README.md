@@ -8,13 +8,15 @@ Vendor-neutral modern theme; all tokens centralized in `brand/theme.css`.
 web/
 ├── brand/            # THE design system: theme.css tokens + logo/favicon
 ├── shared/site.css   # shared shell: topbar, hero, cards, tables
-├── index.html        # ⌂ HOME — generated
-├── platform/         # authored docs page (what the agents are) + shared topbar
-├── engagements/      # generated hubs: catalogue(s) + runs per engagement
+├── index.html        # ⌂ Overview — ops landing (generated)
+├── platform/         # DOCS: generated hub + per-suite pages (from the repo
+│                     #   READMEs, cannot drift) + authored discovery deep-dive
+├── engagements/      # generated hubs: LIVE catalogue first + golden + runs
 ├── runs/             # generated run scorecards + index
 ├── data/runs/<id>/   # committed run artifacts: report.json + produced-catalog.yaml
+├── data/site-data.json  # the collected operational model (future-service contract)
 ├── catalog-explorer/ # the reusable catalogue renderer (render.py + assets)
-└── build.py          # ONE build — regenerates every generated page
+└── build.py          # ONE build — collect → site-data.json → render all pages
 ```
 
 ## Build the site

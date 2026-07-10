@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import html
 import importlib.util
+import re
 import json
 import sys
 from pathlib import Path
@@ -161,6 +162,7 @@ def collect() -> dict:
             "live_run_id": live_run["id"] if live_run else None,
             "golden_path": str(ref_path),
             "has_golden": golden.exists(),
+            "phase": (live_cat.get("frontmatter") or {}).get("phase"),
             "health": catalogue_health(live_cat),
             "needs_human": needs_human(live_cat, d.name),
             "runs": [r["id"] for r in eng_runs],
@@ -287,6 +289,150 @@ def queue_panel(queue: list[dict], prefix: str, limit=8) -> str:
     return f'<div class="panel"><table><tr><th>type</th><th>item</th><th>engagement</th></tr>{rows}</table>{more}</div>'
 
 
+SUITES = [
+    ("discovery", "Discovery", "transcripts, emails, questionnaire → cited requirements catalogue + decision log"),
+    ("modelling", "Modelling", "catalogue + source profiling → dimensional design + source-to-target mapping"),
+    ("build", "Build", "mapping → built, tested Fabric table → pull request"),
+]
+
+
+def md_to_html(md: str) -> str:
+    """Minimal markdown → HTML for the repo READMEs (headings, fenced code,
+    tables, lists, links, bold/italic/inline code). No deps, no surprises —
+    anything unrecognised passes through as a paragraph."""
+    out, in_code, in_list, table = [], False, False, []
+
+    def inline(s: str) -> str:
+        s = esc(s)
+        s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
+        s = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", s)
+        s = re.sub(r"(?<!\*)\*([^*]+)\*(?!\*)", r"<i>\1</i>", s)
+        def link(m):
+            label, href = m.group(1), m.group(2)
+            # repo-relative links don't exist on the site — keep the label only
+            if not href.startswith("http"):
+                return f"<code>{label}</code>"
+            return f'<a href="{href}">{label}</a>'
+        s = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", link, s)
+        return s
+
+    def flush_table():
+        if not table:
+            return
+        head = "".join(f"<th>{inline(c)}</th>" for c in table[0])
+        rows = "".join("<tr>" + "".join(f"<td>{inline(c)}</td>" for c in r) + "</tr>"
+                       for r in table[2:] if r)
+        out.append(f'<div class="panel" style="margin:14px 0"><table>'
+                   f"<tr>{head}</tr>{rows}</table></div>")
+        table.clear()
+
+    for line in md.splitlines():
+        if line.strip().startswith("```"):
+            flush_table()
+            out.append("</code></pre>" if in_code else
+                       '<pre style="background:#0f172a;color:#e2e8f0;border-radius:12px;'
+                       'padding:16px 18px;overflow-x:auto;font-size:12.5px;line-height:1.5">'
+                       "<code>")
+            in_code = not in_code
+            continue
+        if in_code:
+            out.append(esc(line))
+            continue
+        if line.startswith("|"):
+            table.append([c.strip() for c in line.strip("|").split("|")])
+            continue
+        flush_table()
+        m = re.match(r"^(#{1,4}) (.*)", line)
+        if m:
+            lvl = min(len(m.group(1)) + 1, 4)  # h1 in md -> h2 on page
+            out.append(f"<h{lvl}>{inline(m.group(2))}</h{lvl}>")
+            continue
+        if re.match(r"^\s*[-*] ", line):
+            if not in_list:
+                out.append("<ul>")
+                in_list = True
+            out.append(f"<li>{inline(re.sub(r'^\s*[-*] ', '', line))}</li>")
+            continue
+        if in_list and not line.strip():
+            out.append("</ul>")
+            in_list = False
+        if line.strip():
+            out.append(f"<p>{inline(line)}</p>")
+    if in_list:
+        out.append("</ul>")
+    if in_code:
+        out.append("</code></pre>")
+    flush_table()
+    return "\n".join(out)
+
+
+def pipeline_strip(prefix: str, active: str | None = None, phase: str | None = None) -> str:
+    """The spine: DISCOVERY → MODELLING → BUILD, linking to the docs pages.
+    `phase` (catalogue frontmatter) highlights where an engagement sits."""
+    phase_suite = {"use_case": "discovery", "data_custodians": "discovery",
+                   "sources_quality": "discovery", "design_refinement": "modelling",
+                   "locked": "build"}.get(phase or "", active)
+    segs = []
+    for key, label, _blurb in SUITES:
+        on = key == phase_suite
+        style = ("background:var(--accent-soft);color:var(--accent);border-color:var(--accent)"
+                 if on else "color:var(--slate)")
+        segs.append(f'<a href="{prefix}platform/{key}.html" style="text-decoration:none;'
+                    f'border:1px solid var(--line);border-radius:10px;padding:6px 14px;'
+                    f'font-size:12.5px;font-weight:700;letter-spacing:.05em;{style}">'
+                    f"{label.upper()}</a>")
+    arrow = '<span style="color:var(--faint)">→</span>'
+    return ('<div style="display:flex;gap:10px;align-items:center;margin:18px 0 0">'
+            + arrow.join(segs) + "</div>")
+
+
+def build_docs(site: dict) -> None:
+    """Docs = generated hub + one page per suite, from the repo's own READMEs
+    (single source of truth — they cannot drift from the code), plus the
+    authored discovery deep-dive."""
+    pdir = WEB / "platform"
+    pdir.mkdir(exist_ok=True)
+
+    # per-suite pages
+    for key, label, blurb in SUITES:
+        md = (REPO / "src" / "data_platform_agents" / key / "README.md").read_text()
+        crumbs = ('<div class="crumbs" style="color:rgba(255,255,255,.75)">'
+                  f'<a style="color:inherit" href="index.html">docs</a> / {key}</div>')
+        extra = ""
+        if key == "discovery":
+            extra = ('<div class="site-cards wide" style="margin-top:24px">'
+                     '<a class="scard" href="deep-dive.html"><h3>Discovery deep-dive →</h3>'
+                     '<div class="muted">stage-by-stage pipeline, the sub-agents, '
+                     'code-enforced guarantees</div></a>'
+                     '<a class="scard" href="../engagements/index.html"><h3>See it live →</h3>'
+                     '<div class="muted">the catalogues the agents are building</div></a></div>')
+        body = f'<div class="scard" style="margin-top:-30px">{md_to_html(md)}</div>{extra}'
+        (pdir / f"{key}.html").write_text(
+            shell(title=f"{label} — docs", prefix="../", active="docs",
+                  hero=f"<h1>{label}</h1><div class='sub'>{esc(blurb)}</div>"
+                       + pipeline_strip("../", active=key),
+                  body=body, crumbs=crumbs))
+
+    # hub from the top-level README (pipeline story + three-suites table)
+    md = (REPO / "README.md").read_text()
+    hub_md = md.split("## Package layout")[0]  # story + suites table only
+    cards = "".join(
+        f'<a class="scard" href="{key}.html"><h3>{label} →</h3>'
+        f'<div class="muted">{esc(blurb)}</div></a>'
+        for key, label, blurb in SUITES)
+    cards += ('<a class="scard" href="deep-dive.html"><h3>Discovery deep-dive →</h3>'
+              '<div class="muted">the authored walkthrough: stages, agents, guarantees</div></a>')
+    body = (f'<div class="site-cards wide" style="margin-top:-30px">{cards}</div>'
+            f'<div class="scard" style="margin-top:24px">{md_to_html(hub_md)}</div>')
+    (pdir / "index.html").write_text(
+        shell(title="Docs — Data Platform Agents", prefix="../", active="docs",
+              hero="<h1>How the platform works</h1>"
+                   "<div class='sub'>three agent suites over a shared core, mirroring the "
+                   "real engagement pipeline — each consumes the previous suite's artefact</div>"
+                   + pipeline_strip("../"),
+              body=body))
+
+
 def build_overview(site: dict) -> None:
     k = site["kpis"]
     cards = "".join([
@@ -336,7 +482,8 @@ def build_overview(site: dict) -> None:
             "<div class='sub'>Agents that run a Fabric data-platform engagement end to "
             "end: discovery turns stakeholder conversations into a cited requirements "
             "catalogue, modelling turns the catalogue into a dimensional design, build "
-            "ships the tables. This console is where you watch them do it.</div>")
+            "ships the tables. This console is where you watch them do it.</div>"
+            + pipeline_strip(""))
     body = f"""
   <div class="site-cards">{cards}</div>
   <h2>Needs a human<span class="note">the queue only a person can move</span></h2>
@@ -390,7 +537,8 @@ def build_engagements(site: dict) -> None:
             '<tr><td colspan="3" class="muted">no runs yet</td></tr>'
 
         hero = (f"<h1>{esc(e['client'])}</h1>"
-                f"<div class='sub'>{esc(e['project'])}</div>")
+                f"<div class='sub'>{esc(e['project'])}</div>"
+                + pipeline_strip("../../", phase=e.get("phase")))
         crumbs = ('<div class="crumbs" style="color:rgba(255,255,255,.75)">'
                   f'<a style="color:inherit" href="../index.html">engagements</a> / {esc(name)}</div>')
         body = f"""
@@ -524,6 +672,7 @@ def build_runs(site: dict) -> None:
 
 def main() -> int:
     site = collect()
+    build_docs(site)
     build_overview(site)
     build_engagements(site)
     build_runs(site)

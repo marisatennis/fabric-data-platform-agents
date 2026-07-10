@@ -618,10 +618,7 @@ def render(catalog_path, questionnaire_path=None, out_path=None,
 <body>
 {topbar}
 <div class="top">
-  <div class="brandbar">
-    <img src="{asset_prefix}/logo.svg" alt="Data Platform Agents" class="logo" style="color:#fff">
-    <span class="eyebrow">Requirements Catalogue</span>
-  </div>
+  <span class="eyebrow" style="border:none;padding:0">Requirements Catalogue</span>
   <span class="ttl">{esc(client)}</span>
   <span class="eng">{(" — " + esc(project)) if project else ""}</span>
   <span class="spacer"></span>

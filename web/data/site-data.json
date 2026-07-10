@@ -9,6 +9,7 @@
       "live_run_id": "kingsway-2026-07-10-gpt54",
       "golden_path": "/Users/maria/Documents/repos/work/fabric-data-platform-agents-e2e/examples/engagements/kingsway/expected/requirements-catalog.yaml",
       "has_golden": true,
+      "phase": "use_case",
       "health": {
         "items_total": 82,
         "funnel": {
@@ -229,6 +230,7 @@
       "live_run_id": null,
       "golden_path": "/Users/maria/Documents/repos/work/fabric-data-platform-agents-e2e/examples/engagements/meridian/requirements-catalog.yaml",
       "has_golden": false,
+      "phase": "design_refinement",
       "health": {
         "items_total": 24,
         "funnel": {

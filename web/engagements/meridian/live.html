@@ -17,7 +17,7 @@
   small{font-size:85%}
   .small{font-size:12px}
   .muted{color:var(--slate)} .mono{font-family:var(--mono);font-size:12.5px}
-  .top{position:sticky;top:0;z-index:40;background:linear-gradient(125deg,var(--navy2),var(--navy) 60%,var(--ink));color:#fff;
+  .top{position:sticky;top:0;z-index:40;background:var(--grad-accent,linear-gradient(125deg,var(--navy2),var(--navy)));color:#fff;
     padding:14px 20px;display:flex;align-items:center;gap:16px;box-shadow:0 2px 10px rgba(12,35,60,.18)}
   .top .brandbar{display:flex;align-items:center;gap:12px}
   .top .logo{height:26px;width:auto;display:block}
@@ -105,24 +105,24 @@
   .oqtop{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-bottom:3px}.qtext{font-weight:600}
   tr[id]{scroll-margin-top:120px}
   .flash{animation:fl 1.6s ease}@keyframes fl{0%,40%{background:#fff3bf!important}100%{background:transparent}}
-  .raw{background:#0b1220;color:#dbe7ff;padding:14px;border-radius:10px;overflow:auto;font-family:var(--mono);font-size:11.5px;max-height:60vh;white-space:pre}
+  .raw{background:var(--ink);color:#dbe7ff;padding:14px;border-radius:10px;overflow:auto;font-family:var(--mono);font-size:11.5px;max-height:60vh;white-space:pre}
   svg.concept{width:100%;max-width:600px;height:auto;display:block;margin:0 auto}
   svg.concept .cl{stroke:#c7d2e8;stroke-width:1.5}
   svg.concept .cnode rect{fill:#eef2fb;stroke:#b9c6e8}
-  svg.concept .cnode.fact rect{fill:#00338d;stroke:#00338d}
+  svg.concept .cnode.fact rect{fill:var(--accent);stroke:var(--accent)}
   svg.concept .cnode.dim{cursor:pointer}svg.concept .cnode.dim:hover rect{fill:#dbe9ff}
-  svg.concept .ct{text-anchor:middle;font:700 12px var(--mono,monospace);fill:#0b1220}
+  svg.concept .ct{text-anchor:middle;font:700 12px var(--mono,monospace);fill:var(--ink)}
   svg.concept .ctf{fill:#fff}svg.concept .cts{text-anchor:middle;font:10px sans-serif;fill:#fff;opacity:.9}
   svg.concept .cnode.dim .cts{fill:#64748b}
   svg.erd{width:100%;max-width:680px;height:auto;display:block;margin:8px auto 2px}
   svg.erd .ent rect.box{fill:#fff;stroke:#b9c6e8;stroke-width:1.3}
-  svg.erd .ent.fact rect.box{stroke:#00338d;stroke-width:1.6}
+  svg.erd .ent.fact rect.box{stroke:var(--accent);stroke-width:1.6}
   svg.erd .ent{cursor:pointer}
   svg.erd .ent:hover rect.box{fill:#f5f9ff}
-  svg.erd .eh{font:700 12.5px var(--mono,monospace);fill:#0b1220}
-  svg.erd .ent.fact .eh{fill:#00338d}
+  svg.erd .eh{font:700 12.5px var(--mono,monospace);fill:var(--ink)}
+  svg.erd .ent.fact .eh{fill:var(--accent)}
   svg.erd .er{font:11px var(--mono,monospace);fill:#334155}
-  svg.erd .er.k{fill:#00338d;font-weight:700}
+  svg.erd .er.k{fill:var(--accent);font-weight:700}
   svg.erd .erel{stroke:#94a3b8;stroke-width:1.5}
   svg.erd .erel.broken{stroke:#b91c1c;stroke-dasharray:5 4}
   svg.erd .elab{font:10px var(--mono,monospace);fill:#475569}
@@ -130,7 +130,7 @@
   .lment{border:1px solid var(--line);border-radius:11px;padding:12px;margin-bottom:11px;background:#fcfdff;scroll-margin-top:120px}
   .lment .mono{font-family:var(--mono);font-size:12px}
   .kbadge{font-family:var(--mono);font-size:10px;font-weight:700;border-radius:5px;padding:1px 6px;white-space:nowrap}
-  .kbadge.pk{background:#00338d;color:#fff}.kbadge.nk{background:#e7f0ff;color:#00338d}
+  .kbadge.pk{background:var(--accent);color:#fff}.kbadge.nk{background:#e7f0ff;color:var(--accent)}
   .kbadge.fk{background:#e6f6ee;color:#0a7d4d}.kbadge.scd{background:#f1f5f9;color:#475569}
   .kbadge.bad{background:#fde7e7;color:#b91c1c}
   .totop{position:fixed;right:22px;bottom:22px;z-index:50;width:42px;height:42px;border-radius:50%;border:0;
@@ -152,10 +152,7 @@
 <body>
 <div class="site-topbar"><a href="../../index.html"><img src="../../brand/logo.svg" alt="home"></a><nav><a href="../../index.html">Overview</a><a href="../../engagements/index.html" class="on">Engagements</a><a href="../../runs/index.html">Runs</a><a href="../../platform/index.html">Docs</a></nav></div>
 <div class="top">
-  <div class="brandbar">
-    <img src="../../brand/logo.svg" alt="Data Platform Agents" class="logo" style="color:#fff">
-    <span class="eyebrow">Requirements Catalogue</span>
-  </div>
+  <span class="eyebrow" style="border:none;padding:0">Requirements Catalogue</span>
   <span class="ttl">Meridian Capital</span>
   <span class="eng"> — Fabric Data Platform — Adviser Analytics</span>
   <span class="spacer"></span>
