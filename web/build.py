@@ -1,24 +1,26 @@
 #!/usr/bin/env python3
-"""Build the whole site — ONE entry point, everything connected.
+"""Build the operational console — ONE entry point, everything connected.
 
     python web/build.py
 
-Regenerates every generated page from its sources:
+Two phases, deliberately separated so a hosted service can replace phase 2
+later without touching phase 1:
 
-    index.html                       home — the single entry point
-    engagements/index.html           engagement list
-    engagements/<name>/index.html    engagement hub: catalogue(s) + its runs
-    engagements/<name>/golden.html   golden catalogue (catalogue explorer)
-    engagements/<name>/produced-<run>.html   what the agents ACTUALLY produced,
-                                     rendered through the SAME explorer
-    runs/index.html + runs/<id>.html run scorecards (golden diff, traps, timeline)
+1. **collect** — aggregate every source of truth into ONE operational data
+   model, written to ``web/data/site-data.json``. This JSON is the contract:
+   engagements (live catalogue + health), runs (scores + stage stats),
+   platform KPIs (run outcomes / catalogue health / agent health) and the
+   needs-a-human queue. A future hosted app consumes exactly this.
+2. **render** — static pages from the collected model only:
 
-Sources of truth (nothing on the site is hand-duplicated):
-    examples/engagements/<name>/     fixtures + golden catalogues
-    web/data/runs/<run-id>/          report.json (+ produced-catalog.yaml)
-    web/platform/index.html          authored docs page (only page not generated)
+    index.html                      Overview: what this is + operational KPIs
+    engagements/…                   per-engagement hub — LIVE catalogue first
+    runs/…                          run scorecards + index
+    platform/index.html             docs (authored page, shared topbar)
 
-Theme lives in web/brand/theme.css; shared shell in web/shared/site.css.
+Sources: ``examples/engagements/<name>/`` (fixtures + goldens) and
+``web/data/runs/<run-id>/`` (report.json + produced-catalog.yaml).
+Theme: ``web/brand/theme.css``; shell: ``web/shared/site.css``.
 """
 
 from __future__ import annotations
@@ -36,37 +38,197 @@ REPO = WEB.parent
 ENGAGEMENTS_SRC = REPO / "examples" / "engagements"
 RUNS_SRC = WEB / "data" / "runs"
 
-# import the catalogue-explorer renderer (path has a dash → spec import)
 _spec = importlib.util.spec_from_file_location(
     "catalog_explorer_render", WEB / "catalog-explorer" / "render.py")
 _explorer = importlib.util.module_from_spec(_spec)
 sys.modules["catalog_explorer_render"] = _explorer
 _spec.loader.exec_module(_explorer)
 
+ITEM_SECTIONS = ["use_cases", "user_stories", "sources", "data_quality_findings",
+                 "silver_entities", "dimensions", "nfrs"]
+
 
 def esc(s) -> str:
     return html.escape("" if s is None else str(s), quote=False)
 
 
-# ---------------------------------------------------------------------------
-# shell
-# ---------------------------------------------------------------------------
+# ===========================================================================
+# PHASE 1 — collect: sources → site-data.json (the future-service contract)
+# ===========================================================================
+
+def catalogue_health(cat: dict) -> dict:
+    """Operational health metrics for one catalogue dict."""
+    items: list[dict] = []
+    for sec in ITEM_SECTIONS:
+        items.extend(cat.get(sec) or [])
+    for f in cat.get("facts") or []:
+        items.extend(f.get("metrics") or [])
+    statuses = [i.get("status") for i in items if isinstance(i, dict)]
+    cited = sum(1 for i in items if isinstance(i, dict) and i.get("source"))
+    oqs = cat.get("open_questions") or []
+    decisions = cat.get("decision_log_index") or []
+    return {
+        "items_total": len(items),
+        "funnel": {
+            "draft": statuses.count("draft"),
+            "confirmed": statuses.count("confirmed"),
+            "approved": statuses.count("approved"),
+        },
+        "citation_coverage_pct": round(100 * cited / len(items)) if items else 0,
+        "open_questions_open": sum(1 for q in oqs if q.get("status") == "open"),
+        "decisions_proposed": sum(1 for d in decisions if d.get("status") == "proposed"),
+        "counts": {
+            "use cases": len(cat.get("use_cases") or []),
+            "stories": len(cat.get("user_stories") or []),
+            "sources": len(cat.get("sources") or []),
+            "DQ": len(cat.get("data_quality_findings") or []),
+            "decisions": len(decisions),
+            "open questions": len(oqs),
+        },
+    }
+
+
+def needs_human(cat: dict, engagement: str) -> list[dict]:
+    """The queue: things only a person can move forward."""
+    queue = []
+    for q in cat.get("open_questions") or []:
+        if q.get("status") == "open":
+            queue.append({"engagement": engagement, "kind": "open question",
+                          "id": q.get("id"), "text": q.get("question", "")})
+    for d in cat.get("decision_log_index") or []:
+        if d.get("status") == "proposed":
+            queue.append({"engagement": engagement, "kind": "decision to approve",
+                          "id": d.get("id"), "text": d.get("title", "")})
+    for f in cat.get("data_quality_findings") or []:
+        if f.get("status") == "open" and f.get("severity") in ("high", "critical"):
+            queue.append({"engagement": engagement, "kind": "high-severity DQ",
+                          "id": f.get("id"), "text": f.get("issue", "")})
+    return queue
+
+
+def run_scores(report: dict) -> dict:
+    ev = report.get("eval", {})
+    c = ev.get("counts", {})
+    traps = report.get("traps", [])
+    arts = report.get("artifacts", [])
+    total = c.get("matched", 0) + c.get("missing", 0)
+    return {
+        "pct": round(100 * c.get("matched", 0) / total) if total else 0,
+        "total": total, "counts": c, "ok": bool(ev.get("ok")),
+        "traps_ok": sum(1 for t in traps if t.get("passed")), "traps": len(traps),
+        "arts_ok": sum(1 for a in arts if not a.get("error")), "arts": len(arts),
+    }
+
+
+def collect() -> dict:
+    # runs
+    runs = []
+    if RUNS_SRC.exists():
+        for d in sorted(RUNS_SRC.iterdir()):
+            rep = d / "report.json"
+            if not rep.exists():
+                continue
+            report = json.loads(rep.read_text())
+            runs.append({
+                "id": d.name, "report": report, "scores": run_scores(report),
+                "produced_path": str(d / "produced-catalog.yaml")
+                if (d / "produced-catalog.yaml").exists() else None,
+            })
+    runs.sort(key=lambda r: r["report"].get("run", {}).get("started_at", ""),
+              reverse=True)
+
+    # engagements — LIVE catalogue = latest produced from a run, else reference
+    engagements: dict[str, dict] = {}
+    for d in sorted(p for p in ENGAGEMENTS_SRC.iterdir() if p.is_dir()):
+        golden = d / "expected" / "requirements-catalog.yaml"
+        flat = d / "requirements-catalog.yaml"
+        ref_path = golden if golden.exists() else (flat if flat.exists() else None)
+        if ref_path is None:
+            continue
+        eng_runs = [r for r in runs
+                    if r["report"].get("run", {}).get("fixture") == d.name]
+        live_run = next((r for r in eng_runs if r["produced_path"]), None)
+        live_path = Path(live_run["produced_path"]) if live_run else ref_path
+        live_cat = yaml.safe_load(live_path.read_text())
+        meta = yaml.safe_load(ref_path.read_text()).get("frontmatter", {}) \
+            .get("engagement", {})
+        engagements[d.name] = {
+            "name": d.name,
+            "client": meta.get("client", d.name.title()),
+            "project": meta.get("project", ""),
+            "live_path": str(live_path),
+            "live_is_agent_output": live_run is not None,
+            "live_run_id": live_run["id"] if live_run else None,
+            "golden_path": str(ref_path),
+            "has_golden": golden.exists(),
+            "health": catalogue_health(live_cat),
+            "needs_human": needs_human(live_cat, d.name),
+            "runs": [r["id"] for r in eng_runs],
+        }
+
+    # agent / stage health across all runs
+    stage_stats: dict[str, dict] = {}
+    kind_secs: dict[str, list] = {}
+    for r in runs:
+        for a in r["report"].get("artifacts", []):
+            kind_secs.setdefault(a.get("kind", "?"), []).append(a.get("seconds", 0))
+            for s in a.get("stages", []):
+                st = stage_stats.setdefault(s["name"], {"ok": 0, "failed": 0, "skipped": 0})
+                st[s["status"]] = st.get(s["status"], 0) + 1
+    agent_health = [
+        {"stage": name, **st,
+         "success_pct": round(100 * st["ok"] / max(1, st["ok"] + st["failed"]))}
+        for name, st in stage_stats.items()]
+    ingest_speed = {k: round(sum(v) / len(v), 1) for k, v in kind_secs.items() if v}
+
+    queue = [q for e in engagements.values() for q in e["needs_human"]]
+    site = {
+        "engagements": engagements,
+        "runs": [{"id": r["id"], "scores": r["scores"],
+                  "run": r["report"].get("run", {}),
+                  "produced": bool(r["produced_path"])} for r in runs],
+        "kpis": {
+            "runs_total": len(runs),
+            "avg_golden_match_pct": round(sum(r["scores"]["pct"] for r in runs)
+                                          / len(runs)) if runs else 0,
+            "traps_pass_pct": round(100 * sum(r["scores"]["traps_ok"] for r in runs)
+                                    / max(1, sum(r["scores"]["traps"] for r in runs))),
+            "items_under_management": sum(e["health"]["items_total"]
+                                          for e in engagements.values()),
+            "citation_coverage_pct": round(
+                sum(e["health"]["citation_coverage_pct"] for e in engagements.values())
+                / max(1, len(engagements))),
+            "needs_human_total": len(queue),
+        },
+        "agent_health": sorted(agent_health, key=lambda x: x["success_pct"]),
+        "ingest_speed_s": ingest_speed,
+        "needs_human": queue,
+    }
+    (WEB / "data" / "site-data.json").write_text(json.dumps(site, indent=2))
+    # keep full reports handy for the run-page renderer
+    site["_reports"] = {r["id"]: r["report"] for r in runs}
+    site["_produced"] = {r["id"]: r["produced_path"] for r in runs}
+    return site
+
+
+# ===========================================================================
+# PHASE 2 — render: site-data → static pages
+# ===========================================================================
 
 def topbar(prefix: str, active: str) -> str:
-    def item(label: str, href: str, key: str) -> str:
+    def item(label, href, key):
         cls = ' class="on"' if key == active else ""
         return f'<a href="{prefix}{href}"{cls}>{label}</a>'
     return (f'<div class="site-topbar"><a href="{prefix}index.html">'
             f'<img src="{prefix}brand/logo.svg" alt="home"></a><nav>'
-            + item("Home", "index.html", "home")
-            + item("Platform", "platform/index.html", "platform")
+            + item("Overview", "index.html", "overview")
             + item("Engagements", "engagements/index.html", "engagements")
             + item("Runs", "runs/index.html", "runs")
+            + item("Docs", "platform/index.html", "docs")
             + "</nav></div>")
 
 
-def shell(*, title: str, prefix: str, active: str, hero: str, body: str,
-          crumbs: str = "") -> str:
+def shell(*, title, prefix, active, hero, body, crumbs="") -> str:
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -80,15 +242,19 @@ a{{color:var(--accent);text-decoration:none}} a:hover{{text-decoration:underline
 {topbar(prefix, active)}
 <div class="site-hero"><div class="wrap">{crumbs}{hero}</div></div>
 <main class="site-main">{body}</main>
-<footer class="site-footer">Generated by <code>web/build.py</code> — sources:
-<code>examples/engagements/</code> + <code>web/data/runs/</code></footer>
+<footer class="site-footer">Operational console · generated by <code>web/build.py</code>
+· data contract: <code>web/data/site-data.json</code></footer>
 </body></html>"""
 
 
-def kpi(label, value, sub, pct, tone) -> str:
+def kpi(label, value, sub, pct, tone_cls) -> str:
     bar = f'<div class="bar"><i style="width:{max(3, pct)}%"></i></div>' if pct is not None else ""
-    return (f'<div class="scard kpi {tone}"><div class="v">{esc(value)}</div>'
+    return (f'<div class="scard kpi {tone_cls}"><div class="v">{esc(value)}</div>'
             f'<div class="l">{esc(label)}</div><div class="s">{esc(sub)}</div>{bar}</div>')
+
+
+def tone(p) -> str:
+    return "good" if p >= 80 else ("warn" if p >= 40 else "bad")
 
 
 def chips(ids, cls) -> str:
@@ -97,309 +263,272 @@ def chips(ids, cls) -> str:
     return "".join(f'<span class="chip {cls}">{esc(i)}</span>' for i in ids)
 
 
-def tone(p: int) -> str:
-    return "good" if p >= 80 else ("warn" if p >= 40 else "bad")
+def funnel_html(f: dict) -> str:
+    total = max(1, sum(f.values()))
+    seg = "".join(
+        f'<i style="width:{100 * v / total:.0f}%;background:{c}" title="{k}: {v}"></i>'
+        for (k, v), c in zip(f.items(), ("#94A3B8", "#818CF8", "#059669")) if v)
+    return (f'<div class="bar" style="display:flex">{seg}</div>'
+            f'<div class="muted" style="margin-top:6px">draft {f["draft"]} · '
+            f'confirmed {f["confirmed"]} · approved {f["approved"]}</div>')
 
 
-# ---------------------------------------------------------------------------
-# data discovery
-# ---------------------------------------------------------------------------
-
-def find_engagements() -> dict[str, dict]:
-    out: dict[str, dict] = {}
-    for d in sorted(ENGAGEMENTS_SRC.iterdir()):
-        if not d.is_dir():
-            continue
-        golden = d / "expected" / "requirements-catalog.yaml"
-        flat = d / "requirements-catalog.yaml"
-        cat_path = golden if golden.exists() else (flat if flat.exists() else None)
-        if cat_path is None:
-            continue
-        cat = yaml.safe_load(cat_path.read_text())
-        eng = cat.get("frontmatter", {}).get("engagement", {})
-        out[d.name] = {
-            "name": d.name,
-            "client": eng.get("client", d.name.title()),
-            "project": eng.get("project", ""),
-            "catalog_path": cat_path,
-            "is_golden": golden.exists(),
-            "counts": {
-                "use cases": len(cat.get("use_cases", [])),
-                "stories": len(cat.get("user_stories", [])),
-                "sources": len(cat.get("sources", [])),
-                "DQ findings": len(cat.get("data_quality_findings", [])),
-                "facts": len(cat.get("facts", [])),
-            },
-            "runs": [],
-        }
-    return out
+def queue_panel(queue: list[dict], prefix: str, limit=8) -> str:
+    if not queue:
+        return '<div class="panel"><div class="check ok"><div class="ico">✓</div>' \
+               '<div><b>Queue clear</b><div class="muted">nothing waiting on a human</div></div></div></div>'
+    rows = "".join(
+        f'<tr><td><span class="chip chg">{esc(q["kind"])}</span></td>'
+        f'<td><b>{esc(q["id"])}</b> {esc(q["text"][:110])}</td>'
+        f'<td><a href="{prefix}engagements/{q["engagement"]}/index.html">{esc(q["engagement"])}</a></td></tr>'
+        for q in queue[:limit])
+    more = (f'<div class="muted" style="padding:10px 16px">+ {len(queue) - limit} more</div>'
+            if len(queue) > limit else "")
+    return f'<div class="panel"><table><tr><th>type</th><th>item</th><th>engagement</th></tr>{rows}</table>{more}</div>'
 
 
-def find_runs() -> list[dict]:
-    runs = []
-    if not RUNS_SRC.exists():
-        return runs
-    for d in sorted(RUNS_SRC.iterdir()):
-        rep = d / "report.json"
-        if not rep.exists():
-            continue
-        report = json.loads(rep.read_text())
-        runs.append({
-            "id": d.name,
-            "report": report,
-            "produced": (d / "produced-catalog.yaml"
-                         if (d / "produced-catalog.yaml").exists() else None),
-        })
-    runs.sort(key=lambda r: r["report"].get("run", {}).get("started_at", ""), reverse=True)
-    return runs
-
-
-# ---------------------------------------------------------------------------
-# pages
-# ---------------------------------------------------------------------------
-
-def run_scores(report: dict) -> dict:
-    ev = report.get("eval", {})
-    counts = ev.get("counts", {})
-    traps = report.get("traps", [])
-    arts = report.get("artifacts", [])
-    total = counts.get("matched", 0) + counts.get("missing", 0)
-    return {
-        "pct": round(100 * counts.get("matched", 0) / total) if total else 0,
-        "total": total, "counts": counts,
-        "traps_ok": sum(1 for t in traps if t.get("passed")), "traps": len(traps),
-        "arts_ok": sum(1 for a in arts if not a.get("error")), "arts": len(arts),
-        "ok": bool(ev.get("ok")),
-    }
-
-
-def build_run_page(run: dict, engagements: dict) -> None:
-    report = run["report"]
-    rmeta = report.get("run", {})
-    fixture = rmeta.get("fixture", "run")
-    s = run_scores(report)
-    eng = engagements.get(fixture)
-
-    links = []
-    if eng:
-        links.append(f'<a class="scard" href="../engagements/{fixture}/index.html">'
-                     f'<h3>Engagement hub →</h3><div class="muted">{esc(eng["client"])}'
-                     "</div></a>")
-        links.append(f'<a class="scard" href="../engagements/{fixture}/golden.html">'
-                     '<h3>Golden catalogue →</h3><div class="muted">what the agents '
-                     "should have produced</div></a>")
-    if run["produced"]:
-        links.append(f'<a class="scard" href="../engagements/{fixture}/produced-{run["id"]}.html">'
-                     '<h3>Produced catalogue →</h3><div class="muted">what the agents '
-                     "ACTUALLY produced, in the same explorer</div></a>")
-
+def build_overview(site: dict) -> None:
+    k = site["kpis"]
     cards = "".join([
-        kpi("golden match", f"{s['pct']}%",
-            f"{s['counts'].get('matched', 0)} of {s['total']} structural items",
-            s["pct"], tone(s["pct"])),
-        kpi("traps dodged", f"{s['traps_ok']}/{s['traps']}", "behavioural checks",
-            round(100 * s["traps_ok"] / s["traps"]) if s["traps"] else 0,
-            tone(round(100 * s["traps_ok"] / s["traps"]) if s["traps"] else 0)),
-        kpi("clean ingestions", f"{s['arts_ok']}/{s['arts']}", "artifacts through the pipeline",
-            round(100 * s["arts_ok"] / s["arts"]) if s["arts"] else 0,
-            tone(round(100 * s["arts_ok"] / s["arts"]) if s["arts"] else 0)),
-        kpi("hallucinated", str(s["counts"].get("extra", 0)), "produced, not in golden",
-            None, "good" if not s["counts"].get("extra") else "warn"),
+        kpi("runs scored", str(k["runs_total"]), "end-to-end agent runs", None, ""),
+        kpi("avg golden match", f"{k['avg_golden_match_pct']}%",
+            "structural accuracy vs golden", k["avg_golden_match_pct"],
+            tone(k["avg_golden_match_pct"])),
+        kpi("traps passed", f"{k['traps_pass_pct']}%", "behavioural checks",
+            k["traps_pass_pct"], tone(k["traps_pass_pct"])),
+        kpi("items under management", str(k["items_under_management"]),
+            "catalogue items across engagements", None, ""),
+        kpi("citation coverage", f"{k['citation_coverage_pct']}%",
+            "items backed by a verbatim citation", k["citation_coverage_pct"],
+            tone(k["citation_coverage_pct"])),
+        kpi("needs a human", str(k["needs_human_total"]),
+            "open questions · approvals · high DQ", None,
+            "warn" if k["needs_human_total"] else "good"),
     ])
 
-    ev = report.get("eval", {})
-    section_rows = "".join(
-        f"<tr><td><b>{esc(x['section'])}</b></td><td class='num'>{x['matched']}</td>"
-        f"<td>{chips(x['missing'], 'miss')}</td><td>{chips(x['extra'], 'extra')}</td>"
-        f"<td>{chips(x['changed'], 'chg')}</td></tr>"
-        for x in ev.get("sections", []))
-    trap_items = "".join(
-        f'<div class="check {"ok" if t["passed"] else "bad"}">'
-        f'<div class="ico">{"✓" if t["passed"] else "✕"}</div>'
-        f'<div><b>{esc(t["name"])}</b><div class="muted">{esc(t.get("detail", ""))}</div></div></div>'
-        for t in report.get("traps", []))
-    art_rows = ""
-    for a in report.get("artifacts", []):
-        stages = "".join(
-            f'<span class="stage {x["status"]}" title="{html.escape(x.get("detail", ""), quote=True)}">'
-            f'{esc(x["name"])}</span>' for x in a.get("stages", []))
-        err = f'<div class="err">{esc(a["error"])}</div>' if a.get("error") else ""
-        art_rows += (f"<tr><td><b>{esc(a['artifact'])}</b>"
-                     f"<div class='muted'>{esc(a['kind'])} · {a.get('seconds', '?')}s</div>{err}</td>"
-                     f"<td class='num'>{a.get('extracted', 0)}</td>"
-                     f"<td class='num'>{a.get('requirements_added', 0)}</td>"
-                     f"<td class='num'>{a.get('contradictions_open_questions', 0)}</td>"
-                     f"<td class='num'>{a.get('decisions_proposed', 0)}</td><td>{stages}</td></tr>")
+    eng_rows = "".join(
+        f'<tr><td><a href="engagements/{name}/index.html"><b>{esc(e["client"])}</b></a>'
+        f'<div class="muted">{("agent-built (run " + esc(e["live_run_id"]) + ")") if e["live_is_agent_output"] else "reference catalogue"}</div></td>'
+        f'<td class="num">{e["health"]["items_total"]}</td>'
+        f'<td style="min-width:180px">{funnel_html(e["health"]["funnel"])}</td>'
+        f'<td class="num">{e["health"]["citation_coverage_pct"]}%</td>'
+        f'<td class="num">{e["health"]["open_questions_open"]}</td></tr>'
+        for name, e in site["engagements"].items())
 
-    verdict = ('<span class="badge">✓ GOLDEN MATCH</span>' if s["ok"]
-               else '<span class="badge">△ DIVERGES FROM GOLDEN</span>')
-    hero = (f"<h1>{esc(fixture.title())} run scorecard{verdict}</h1>"
-            f"<div class='sub'>{esc(rmeta.get('suite', 'discovery'))} suite · backend "
-            f"{esc(rmeta.get('backend'))} · {esc(rmeta.get('started_at'))} → "
-            f"{esc(rmeta.get('finished_at'))}</div>")
-    crumbs = '<div class="crumbs" style="color:rgba(255,255,255,.75)">' \
-             f'<a style="color:inherit" href="index.html">runs</a> / {esc(run["id"])}</div>'
+    agent_rows = "".join(
+        f'<tr><td><b>{esc(a["stage"])}</b></td>'
+        f'<td class="num">{a["ok"]}</td><td class="num">{a["failed"]}</td>'
+        f'<td style="min-width:140px"><div class="bar"><i style="width:{a["success_pct"]}%;'
+        f'background:var(--{"good" if a["success_pct"] >= 99 else ("warn" if a["success_pct"] >= 80 else "bad")})"></i></div></td>'
+        f'<td class="num">{a["success_pct"]}%</td></tr>'
+        for a in site["agent_health"]) or '<tr><td colspan="5" class="muted">no runs yet</td></tr>'
+    speed = " · ".join(f"{k_} ≈ {v}s" for k_, v in site["ingest_speed_s"].items())
+
+    run_rows = "".join(
+        f'<tr><td><a href="runs/{r["id"]}.html"><b>{esc(r["id"])}</b></a>'
+        f'<div class="muted">{esc(r["run"].get("backend"))} · {esc(r["run"].get("started_at", ""))[:16]}</div></td>'
+        f'<td class="num">{r["scores"]["pct"]}%</td>'
+        f'<td class="num">{r["scores"]["traps_ok"]}/{r["scores"]["traps"]}</td>'
+        f'<td>{"<span class=\"badge ok\">golden match</span>" if r["scores"]["ok"] else "<span class=\"badge bad\">diverges</span>"}</td></tr>'
+        for r in site["runs"][:6])
+
+    hero = ("<h1>Data Platform Agents — operations</h1>"
+            "<div class='sub'>Agents that run a Fabric data-platform engagement end to "
+            "end: discovery turns stakeholder conversations into a cited requirements "
+            "catalogue, modelling turns the catalogue into a dimensional design, build "
+            "ships the tables. This console is where you watch them do it.</div>")
     body = f"""
   <div class="site-cards">{cards}</div>
-  <h2>Connected views</h2>
-  <div class="site-cards wide" style="margin-top:0">{''.join(links)}</div>
-  <h2>Golden diff by section<span class="note">matching is structural — ids are labels</span></h2>
-  <div class="panel"><table><tr><th>section</th><th>matched</th>
-    <th>missing — in golden, not produced</th><th>extra</th><th>changed</th></tr>
-    {section_rows}</table></div>
-  <h2>Behavioural traps<span class="note">the checks a diff can't express</span></h2>
-  <div class="panel">{trap_items}</div>
-  <h2>Ingestion timeline</h2>
-  <div class="panel"><table><tr><th>artifact</th><th>extracted</th><th>stories +</th>
-    <th>OQs +</th><th>decisions</th><th>stages</th></tr>{art_rows}</table></div>"""
-    (WEB / "runs" / f"{run['id']}.html").write_text(
-        shell(title=f"{fixture} · run {run['id']}", prefix="../", active="runs",
-              hero=hero, body=body, crumbs=crumbs))
+  <h2>Needs a human<span class="note">the queue only a person can move</span></h2>
+  {queue_panel(site["needs_human"], "")}
+  <h2>Catalogues being built<span class="note">live state per engagement</span></h2>
+  <div class="panel"><table><tr><th>engagement</th><th>items</th>
+    <th>draft → confirmed → approved</th><th>cited</th><th>open Qs</th></tr>{eng_rows}</table></div>
+  <h2>Agent health<span class="note">per-stage outcomes across all runs · {speed or "no runs yet"}</span></h2>
+  <div class="panel"><table><tr><th>stage</th><th>ok</th><th>failed</th><th></th><th>success</th></tr>{agent_rows}</table></div>
+  <h2>Recent runs</h2>
+  <div class="panel"><table><tr><th>run</th><th>golden match</th><th>traps</th><th>verdict</th></tr>{run_rows}</table></div>"""
+    (WEB / "index.html").write_text(
+        shell(title="Data Platform Agents — operations", prefix="", active="overview",
+              hero=hero, body=body))
 
 
-def build_runs_index(runs: list[dict]) -> None:
-    cards = ""
-    for r in runs:
-        rmeta = r["report"].get("run", {})
-        s = run_scores(r["report"])
-        badge = ('<span class="badge ok">golden match</span>' if s["ok"]
-                 else '<span class="badge bad">diverges</span>')
-        cards += f"""
-  <a class="scard" href="{r['id']}.html">
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <h3 style="margin:0">{esc(rmeta.get('fixture', r['id']))}</h3>{badge}</div>
-    <div class="muted" style="margin:6px 0 10px">{esc(rmeta.get('suite', 'discovery'))} ·
-      {esc(rmeta.get('backend'))} · {esc(rmeta.get('started_at', ''))[:10]}</div>
-    <div class="bar"><i style="width:{max(3, s['pct'])}%"></i></div>
-    <div class="muted" style="margin-top:8px">{s['pct']}% golden match ·
-      {s['traps_ok']}/{s['traps']} traps dodged</div></a>"""
-    hero = ("<h1>Agent runs</h1><div class='sub'>every end-to-end run, scored "
-            "against its engagement's golden reference — click through to the "
-            "scorecard, then to the catalogues it produced</div>")
-    (WEB / "runs" / "index.html").write_text(
-        shell(title="Runs", prefix="../", active="runs", hero=hero,
-              body=f'<div class="site-cards wide">{cards}</div>'))
-
-
-def build_engagement_pages(engagements: dict, runs: list[dict]) -> None:
-    for r in runs:
-        fx = r["report"].get("run", {}).get("fixture")
-        if fx in engagements:
-            engagements[fx]["runs"].append(r)
-
-    for name, e in engagements.items():
-        out_dir = WEB / "engagements" / name
-        out_dir.mkdir(parents=True, exist_ok=True)
+def build_engagements(site: dict) -> None:
+    for name, e in site["engagements"].items():
+        out = WEB / "engagements" / name
+        out.mkdir(parents=True, exist_ok=True)
         tb = topbar("../../", "engagements")
 
-        # golden / reference catalogue via the explorer
-        golden_page = "golden.html" if e["is_golden"] else "catalog.html"
-        _explorer.render(
-            str(e["catalog_path"]), questionnaire_path=None,
-            out_path=str(out_dir / golden_page),
-            asset_prefix="../../brand", topbar=tb,
-            back_href="index.html", back_label="← engagement hub")
+        # LIVE catalogue (primary view)
+        _explorer.render(e["live_path"], out_path=str(out / "live.html"),
+                         asset_prefix="../../brand", topbar=tb,
+                         back_href="index.html", back_label="← engagement hub")
+        # golden/reference (secondary)
+        if e["has_golden"]:
+            _explorer.render(e["golden_path"], out_path=str(out / "golden.html"),
+                             asset_prefix="../../brand", topbar=tb,
+                             back_href="index.html", back_label="← engagement hub")
 
-        # produced catalogues from runs, through the SAME explorer
-        for r in e["runs"]:
-            if r["produced"]:
-                _explorer.render(
-                    str(r["produced"]), questionnaire_path=None,
-                    out_path=str(out_dir / f"produced-{r['id']}.html"),
-                    asset_prefix="../../brand", topbar=tb,
-                    back_href=f"../../runs/{r['id']}.html",
-                    back_label="← run scorecard")
-
-        counts = " · ".join(f"{v} {k}" for k, v in e["counts"].items())
-        run_rows = "".join(
-            f'<tr><td><a href="../../runs/{r["id"]}.html"><b>{esc(r["id"])}</b></a>'
-            f'<div class="muted">{esc(r["report"]["run"].get("backend"))}</div></td>'
-            f'<td class="num">{run_scores(r["report"])["pct"]}%</td>'
-            f'<td class="num">{run_scores(r["report"])["traps_ok"]}/{run_scores(r["report"])["traps"]}</td>'
-            f'<td>{"<a href=\"produced-" + r["id"] + ".html\">produced catalogue →</a>" if r["produced"] else "<span class=\"muted\">—</span>"}</td></tr>'
-            for r in e["runs"]) or '<tr><td colspan="4" class="muted">no runs yet — see scripts/run_kingsway_discovery_e2e.py</td></tr>'
-
-        golden_label = ("Golden catalogue" if e["is_golden"] else "Requirements catalogue")
+        h = e["health"]
+        live_tag = (f"agent-built · run {e['live_run_id']}" if e["live_is_agent_output"]
+                    else "reference catalogue (no agent runs yet)")
         cards = (
-            f'<a class="scard" href="{golden_page}"><h3>{golden_label} →</h3>'
-            f'<div class="muted">{counts}</div></a>')
+            f'<a class="scard" href="live.html"><h3>Live catalogue →</h3>'
+            f'<div class="muted">{live_tag}</div>'
+            f'<div class="muted" style="margin-top:8px">'
+            + " · ".join(f"{v} {k_}" for k_, v in h["counts"].items()) + "</div></a>")
+        if e["has_golden"]:
+            cards += ('<a class="scard" href="golden.html"><h3>Golden reference →</h3>'
+                      '<div class="muted">what a perfect run should produce — the eval target</div></a>')
+
+        run_rows = "".join(
+            f'<tr><td><a href="../../runs/{rid}.html"><b>{esc(rid)}</b></a></td>'
+            f'<td class="num">{next(r["scores"]["pct"] for r in site["runs"] if r["id"] == rid)}%</td>'
+            f'<td class="num">{next(r["scores"]["traps_ok"] for r in site["runs"] if r["id"] == rid)}'
+            f'/{next(r["scores"]["traps"] for r in site["runs"] if r["id"] == rid)}</td></tr>'
+            for rid in e["runs"]) or \
+            '<tr><td colspan="3" class="muted">no runs yet</td></tr>'
+
         hero = (f"<h1>{esc(e['client'])}</h1>"
-                f"<div class='sub'>{esc(e['project'])} · fixture <code>examples/engagements/{name}/</code></div>")
+                f"<div class='sub'>{esc(e['project'])}</div>")
         crumbs = ('<div class="crumbs" style="color:rgba(255,255,255,.75)">'
                   f'<a style="color:inherit" href="../index.html">engagements</a> / {esc(name)}</div>')
         body = f"""
-  <div class="site-cards wide">{cards}</div>
+  <div class="site-cards wide" style="margin-top:-30px">{cards}</div>
+  <h2>Catalogue health</h2>
+  <div class="site-cards" style="margin-top:0">
+    {kpi("items", str(h["items_total"]), "in the live catalogue", None, "")}
+    {kpi("cited", f'{h["citation_coverage_pct"]}%', "items with verbatim citations",
+         h["citation_coverage_pct"], tone(h["citation_coverage_pct"]))}
+    {kpi("open questions", str(h["open_questions_open"]), "awaiting a human", None,
+         "warn" if h["open_questions_open"] else "good")}
+  </div>
+  <div class="scard" style="margin-top:16px"><b>Approval funnel</b>{funnel_html(h["funnel"])}</div>
+  <h2>Needs a human</h2>
+  {queue_panel(e["needs_human"], "../../")}
   <h2>Runs on this engagement</h2>
-  <div class="panel"><table><tr><th>run</th><th>golden match</th><th>traps</th><th>agent output</th></tr>
-  {run_rows}</table></div>"""
-        (out_dir / "index.html").write_text(
+  <div class="panel"><table><tr><th>run</th><th>golden match</th><th>traps</th></tr>{run_rows}</table></div>"""
+        (out / "index.html").write_text(
             shell(title=e["client"], prefix="../../", active="engagements",
                   hero=hero, body=body, crumbs=crumbs))
 
-    # engagements index
     cards = "".join(
         f'<a class="scard" href="{name}/index.html"><h3>{esc(e["client"])}</h3>'
         f'<div class="muted">{esc(e["project"])}</div>'
-        f'<div class="muted" style="margin-top:8px">{len(e["runs"])} run(s) · '
-        f'{"golden fixture" if e["is_golden"] else "reference example"}</div></a>'
-        for name, e in engagements.items())
-    hero = ("<h1>Engagements</h1><div class='sub'>every engagement fixture — its "
-            "requirements catalogue, and the agent runs scored against it</div>")
+        f'<div style="margin-top:12px">{funnel_html(e["health"]["funnel"])}</div>'
+        f'<div class="muted" style="margin-top:8px">{e["health"]["items_total"]} items · '
+        f'{len(e["runs"])} run(s) · {e["health"]["open_questions_open"]} open Q(s)</div></a>'
+        for name, e in site["engagements"].items())
+    hero = ("<h1>Engagements</h1><div class='sub'>each engagement's catalogue as the "
+            "agents are building it — health, queue, and every scored run</div>")
     (WEB / "engagements" / "index.html").write_text(
         shell(title="Engagements", prefix="../", active="engagements", hero=hero,
-              body=f'<div class="site-cards wide">{cards}</div>'))
+              body=f'<div class="site-cards wide" style="margin-top:-30px">{cards}</div>'))
 
 
-def build_home(engagements: dict, runs: list[dict]) -> None:
-    latest = runs[0] if runs else None
-    latest_html = ""
-    if latest:
-        s = run_scores(latest["report"])
-        rmeta = latest["report"].get("run", {})
-        badge = ('<span class="badge ok">golden match</span>' if s["ok"]
-                 else '<span class="badge bad">diverges</span>')
-        latest_html = f"""
-  <h2>Latest run</h2>
-  <a class="scard" href="runs/{latest['id']}.html" style="display:block">
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <h3 style="margin:0">{esc(rmeta.get('fixture'))} · {esc(rmeta.get('backend'))}</h3>{badge}</div>
-    <div class="muted" style="margin:8px 0 10px">{s['pct']}% golden match ·
-      {s['traps_ok']}/{s['traps']} traps dodged · {s['arts_ok']}/{s['arts']} clean ingestions</div>
-    <div class="bar"><i style="width:{max(3, s['pct'])}%"></i></div></a>"""
+def build_runs(site: dict) -> None:
+    (WEB / "runs").mkdir(exist_ok=True)
+    for r in site["runs"]:
+        report = site["_reports"][r["id"]]
+        s = r["scores"]
+        fixture = r["run"].get("fixture", "run")
+        eng = site["engagements"].get(fixture)
 
-    sections = f"""
-  <div class="site-cards wide" style="margin-top:-30px">
-    <a class="scard" href="platform/index.html"><h3>Platform →</h3>
-      <div class="muted">what the agents are: the discovery → modelling → build
-      pipeline, the sub-agents, the guarantees</div></a>
-    <a class="scard" href="engagements/index.html"><h3>Engagements →</h3>
-      <div class="muted">{len(engagements)} engagement fixture(s) — requirements
-      catalogues, source data, golden references</div></a>
-    <a class="scard" href="runs/index.html"><h3>Runs →</h3>
-      <div class="muted">{len(runs)} scored run(s) — agent output diffed against
-      the golden, traps, ingestion timelines</div></a>
-  </div>"""
-    hero = ("<h1>Data Platform Agents</h1>"
-            "<div class='sub'>One place for everything the agents do: the platform "
-            "documentation, the engagement catalogues they produce, and every "
-            "end-to-end run scored against its golden reference.</div>")
-    (WEB / "index.html").write_text(
-        shell(title="Data Platform Agents", prefix="", active="home",
-              hero=hero, body=sections + latest_html))
+        links = ""
+        if eng:
+            links += (f'<a class="scard" href="../engagements/{fixture}/index.html">'
+                      f'<h3>Engagement hub →</h3><div class="muted">{esc(eng["client"])}</div></a>')
+            if r["produced"] and eng["live_run_id"] == r["id"]:
+                links += (f'<a class="scard" href="../engagements/{fixture}/live.html">'
+                          '<h3>Produced catalogue →</h3><div class="muted">this run\'s output '
+                          'is the current live catalogue</div></a>')
+            if eng["has_golden"]:
+                links += (f'<a class="scard" href="../engagements/{fixture}/golden.html">'
+                          '<h3>Golden reference →</h3><div class="muted">the eval target</div></a>')
+
+        cards = "".join([
+            kpi("golden match", f"{s['pct']}%",
+                f"{s['counts'].get('matched', 0)} of {s['total']} items", s["pct"], tone(s["pct"])),
+            kpi("traps dodged", f"{s['traps_ok']}/{s['traps']}", "behavioural checks",
+                round(100 * s["traps_ok"] / max(1, s["traps"])),
+                tone(round(100 * s["traps_ok"] / max(1, s["traps"])))),
+            kpi("clean ingestions", f"{s['arts_ok']}/{s['arts']}", "artifacts processed",
+                round(100 * s["arts_ok"] / max(1, s["arts"])),
+                tone(round(100 * s["arts_ok"] / max(1, s["arts"])))),
+            kpi("hallucinated", str(s["counts"].get("extra", 0)), "produced, not in golden",
+                None, "good" if not s["counts"].get("extra") else "warn"),
+        ])
+        ev = report.get("eval", {})
+        section_rows = "".join(
+            f"<tr><td><b>{esc(x['section'])}</b></td><td class='num'>{x['matched']}</td>"
+            f"<td>{chips(x['missing'], 'miss')}</td><td>{chips(x['extra'], 'extra')}</td>"
+            f"<td>{chips(x['changed'], 'chg')}</td></tr>" for x in ev.get("sections", []))
+        trap_items = "".join(
+            f'<div class="check {"ok" if t["passed"] else "bad"}">'
+            f'<div class="ico">{"✓" if t["passed"] else "✕"}</div>'
+            f'<div><b>{esc(t["name"])}</b><div class="muted">{esc(t.get("detail", ""))}</div></div></div>'
+            for t in report.get("traps", []))
+        art_rows = ""
+        for a in report.get("artifacts", []):
+            stages = "".join(
+                f'<span class="stage {x["status"]}" title="{html.escape(x.get("detail", ""), quote=True)}">'
+                f'{esc(x["name"])}</span>' for x in a.get("stages", []))
+            err = f'<div class="err">{esc(a["error"])}</div>' if a.get("error") else ""
+            art_rows += (f"<tr><td><b>{esc(a['artifact'])}</b>"
+                         f"<div class='muted'>{esc(a['kind'])} · {a.get('seconds', '?')}s</div>{err}</td>"
+                         f"<td class='num'>{a.get('extracted', 0)}</td>"
+                         f"<td class='num'>{a.get('requirements_added', 0)}</td>"
+                         f"<td class='num'>{a.get('contradictions_open_questions', 0)}</td>"
+                         f"<td class='num'>{a.get('decisions_proposed', 0)}</td><td>{stages}</td></tr>")
+
+        verdict = ('<span class="badge">✓ GOLDEN MATCH</span>' if s["ok"]
+                   else '<span class="badge">△ DIVERGES FROM GOLDEN</span>')
+        hero = (f"<h1>{esc(fixture.title())} run scorecard{verdict}</h1>"
+                f"<div class='sub'>{esc(r['run'].get('suite', 'discovery'))} · backend "
+                f"{esc(r['run'].get('backend'))} · {esc(r['run'].get('started_at'))} → "
+                f"{esc(r['run'].get('finished_at'))}</div>")
+        crumbs = ('<div class="crumbs" style="color:rgba(255,255,255,.75)">'
+                  f'<a style="color:inherit" href="index.html">runs</a> / {esc(r["id"])}</div>')
+        body = f"""
+  <div class="site-cards">{cards}</div>
+  <h2>Connected views</h2>
+  <div class="site-cards wide" style="margin-top:0">{links}</div>
+  <h2>Golden diff by section<span class="note">matching is structural — ids are labels</span></h2>
+  <div class="panel"><table><tr><th>section</th><th>matched</th>
+    <th>missing — in golden, not produced</th><th>extra</th><th>changed</th></tr>{section_rows}</table></div>
+  <h2>Behavioural traps</h2><div class="panel">{trap_items}</div>
+  <h2>Ingestion timeline</h2>
+  <div class="panel"><table><tr><th>artifact</th><th>extracted</th><th>stories +</th>
+    <th>OQs +</th><th>decisions</th><th>stages</th></tr>{art_rows}</table></div>"""
+        (WEB / "runs" / f"{r['id']}.html").write_text(
+            shell(title=f"{fixture} · {r['id']}", prefix="../", active="runs",
+                  hero=hero, body=body, crumbs=crumbs))
+
+    cards = "".join(
+        f'<a class="scard" href="{r["id"]}.html">'
+        f'<div style="display:flex;justify-content:space-between;align-items:center">'
+        f'<h3 style="margin:0">{esc(r["run"].get("fixture", r["id"]))}</h3>'
+        f'{"<span class=\"badge ok\">golden match</span>" if r["scores"]["ok"] else "<span class=\"badge bad\">diverges</span>"}</div>'
+        f'<div class="muted" style="margin:6px 0 10px">{esc(r["run"].get("suite", "discovery"))} · '
+        f'{esc(r["run"].get("backend"))} · {esc(r["run"].get("started_at", ""))[:10]}</div>'
+        f'<div class="bar"><i style="width:{max(3, r["scores"]["pct"])}%"></i></div>'
+        f'<div class="muted" style="margin-top:8px">{r["scores"]["pct"]}% golden match · '
+        f'{r["scores"]["traps_ok"]}/{r["scores"]["traps"]} traps dodged</div></a>'
+        for r in site["runs"])
+    hero = ("<h1>Runs</h1><div class='sub'>every end-to-end agent run, scored against "
+            "its engagement's golden reference</div>")
+    (WEB / "runs" / "index.html").write_text(
+        shell(title="Runs", prefix="../", active="runs", hero=hero,
+              body=f'<div class="site-cards wide" style="margin-top:-30px">{cards}</div>'))
 
 
 def main() -> int:
-    (WEB / "runs").mkdir(exist_ok=True)
-    (WEB / "engagements").mkdir(exist_ok=True)
-    engagements = find_engagements()
-    runs = find_runs()
-    for r in runs:
-        build_run_page(r, engagements)
-    build_runs_index(runs)
-    build_engagement_pages(engagements, runs)
-    build_home(engagements, runs)
-    n = 3 + len(runs) + len(engagements) * 2 + sum(1 for r in runs if r["produced"])
-    print(f"built ~{n} pages: index, engagements/*, runs/*")
+    site = collect()
+    build_overview(site)
+    build_engagements(site)
+    build_runs(site)
+    print(f"site-data.json + pages built: {len(site['engagements'])} engagements, "
+          f"{len(site['runs'])} runs, queue={len(site['needs_human'])}")
     return 0
 
 
