@@ -1,0 +1,761 @@
+{
+  "engagement": "kingsway",
+  "epics": [
+    {
+      "type": "Epic",
+      "title": "Sales line",
+      "description": "Data product: Sales line (grain: one row per order line (transaction fact)).",
+      "tags": [
+        "agents-eval-2026-07-12",
+        "kingsway-e2e-test"
+      ],
+      "relations": [
+        {
+          "kind": "entity",
+          "ref": "f_sales_line",
+          "note": null
+        },
+        {
+          "kind": "requirement",
+          "ref": "M-001",
+          "note": null
+        },
+        {
+          "kind": "requirement",
+          "ref": "M-002",
+          "note": null
+        },
+        {
+          "kind": "requirement",
+          "ref": "M-003",
+          "note": null
+        },
+        {
+          "kind": "requirement",
+          "ref": "M-004",
+          "note": null
+        }
+      ],
+      "ref": "f_sales_line-epic",
+      "children": [
+        {
+          "type": "Feature",
+          "title": "Design",
+          "description": null,
+          "tags": [
+            "agents-eval-2026-07-12",
+            "kingsway-e2e-test"
+          ],
+          "relations": [],
+          "ref": "f_sales_line-design",
+          "children": [
+            {
+              "type": "Task",
+              "title": "Logical model \u2014 Sales line",
+              "description": null,
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "f_sales_line",
+                  "note": null
+                }
+              ],
+              "ref": "f_sales_line-design-model",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "Mapping doc \u2014 f_sales_line",
+              "description": null,
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "f_sales_line",
+                  "note": null
+                }
+              ],
+              "ref": "f_sales_line-design-map-f_sales_line",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "Mapping doc \u2014 d_store",
+              "description": null,
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_store",
+                  "note": null
+                }
+              ],
+              "ref": "f_sales_line-design-map-d_store",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "Mapping doc \u2014 d_product",
+              "description": null,
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_product",
+                  "note": null
+                }
+              ],
+              "ref": "f_sales_line-design-map-d_product",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "Mapping doc \u2014 d_customer",
+              "description": null,
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_customer",
+                  "note": null
+                }
+              ],
+              "ref": "f_sales_line-design-map-d_customer",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "Mapping doc \u2014 d_channel",
+              "description": null,
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_channel",
+                  "note": null
+                }
+              ],
+              "ref": "f_sales_line-design-map-d_channel",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "Mapping doc \u2014 d_date",
+              "description": null,
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_date",
+                  "note": null
+                }
+              ],
+              "ref": "f_sales_line-design-map-d_date",
+              "children": []
+            }
+          ]
+        },
+        {
+          "type": "Feature",
+          "title": "Build",
+          "description": null,
+          "tags": [
+            "agents-eval-2026-07-12",
+            "kingsway-e2e-test"
+          ],
+          "relations": [],
+          "ref": "f_sales_line-build",
+          "children": [
+            {
+              "type": "Task",
+              "title": "Build f_sales_line",
+              "description": "Build the f_sales_line table (dp-agents process-ticket).",
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "f_sales_line",
+                  "note": null
+                }
+              ],
+              "ref": "f_sales_line-build-f_sales_line",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "Build d_store",
+              "description": "Build the d_store table (dp-agents process-ticket).",
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_store",
+                  "note": null
+                }
+              ],
+              "ref": "f_sales_line-build-d_store",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "Build d_product",
+              "description": "Build the d_product table (dp-agents process-ticket).",
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_product",
+                  "note": null
+                }
+              ],
+              "ref": "f_sales_line-build-d_product",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "Build d_customer",
+              "description": "Build the d_customer table (dp-agents process-ticket).",
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_customer",
+                  "note": null
+                }
+              ],
+              "ref": "f_sales_line-build-d_customer",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "Build d_channel",
+              "description": "Build the d_channel table (dp-agents process-ticket).",
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_channel",
+                  "note": null
+                }
+              ],
+              "ref": "f_sales_line-build-d_channel",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "Build d_date",
+              "description": "Build the d_date table (dp-agents process-ticket).",
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_date",
+                  "note": null
+                }
+              ],
+              "ref": "f_sales_line-build-d_date",
+              "children": []
+            }
+          ]
+        },
+        {
+          "type": "Feature",
+          "title": "Test / evaluation",
+          "description": null,
+          "tags": [
+            "agents-eval-2026-07-12",
+            "kingsway-e2e-test"
+          ],
+          "relations": [],
+          "ref": "f_sales_line-test",
+          "children": [
+            {
+              "type": "Task",
+              "title": "DQ tests \u2014 f_sales_line",
+              "description": null,
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "f_sales_line",
+                  "note": null
+                }
+              ],
+              "ref": "f_sales_line-test-f_sales_line",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "DQ tests \u2014 d_store",
+              "description": null,
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_store",
+                  "note": null
+                }
+              ],
+              "ref": "f_sales_line-test-d_store",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "DQ tests \u2014 d_product",
+              "description": null,
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_product",
+                  "note": null
+                }
+              ],
+              "ref": "f_sales_line-test-d_product",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "DQ tests \u2014 d_customer",
+              "description": null,
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_customer",
+                  "note": null
+                }
+              ],
+              "ref": "f_sales_line-test-d_customer",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "DQ tests \u2014 d_channel",
+              "description": null,
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_channel",
+                  "note": null
+                }
+              ],
+              "ref": "f_sales_line-test-d_channel",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "DQ tests \u2014 d_date",
+              "description": null,
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_date",
+                  "note": null
+                }
+              ],
+              "ref": "f_sales_line-test-d_date",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "Golden eval \u2014 Sales line",
+              "description": "Diff the built output against the golden reference for this product.",
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [],
+              "ref": "f_sales_line-test-eval",
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Epic",
+      "title": "Stock snapshot",
+      "description": "Data product: Stock snapshot (grain: one row per store per SKU per day (periodic snapshot fact)).",
+      "tags": [
+        "agents-eval-2026-07-12",
+        "kingsway-e2e-test"
+      ],
+      "relations": [
+        {
+          "kind": "entity",
+          "ref": "f_stock_snapshot",
+          "note": null
+        },
+        {
+          "kind": "requirement",
+          "ref": "M-005",
+          "note": null
+        },
+        {
+          "kind": "requirement",
+          "ref": "M-006",
+          "note": null
+        },
+        {
+          "kind": "requirement",
+          "ref": "M-007",
+          "note": null
+        },
+        {
+          "kind": "requirement",
+          "ref": "M-008",
+          "note": null
+        }
+      ],
+      "ref": "f_stock_snapshot-epic",
+      "children": [
+        {
+          "type": "Feature",
+          "title": "Design",
+          "description": null,
+          "tags": [
+            "agents-eval-2026-07-12",
+            "kingsway-e2e-test"
+          ],
+          "relations": [],
+          "ref": "f_stock_snapshot-design",
+          "children": [
+            {
+              "type": "Task",
+              "title": "Logical model \u2014 Stock snapshot",
+              "description": null,
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "f_stock_snapshot",
+                  "note": null
+                }
+              ],
+              "ref": "f_stock_snapshot-design-model",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "Mapping doc \u2014 f_stock_snapshot",
+              "description": null,
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "f_stock_snapshot",
+                  "note": null
+                }
+              ],
+              "ref": "f_stock_snapshot-design-map-f_stock_snapshot",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "Mapping doc \u2014 d_store",
+              "description": null,
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_store",
+                  "note": null
+                }
+              ],
+              "ref": "f_stock_snapshot-design-map-d_store",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "Mapping doc \u2014 d_product",
+              "description": null,
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_product",
+                  "note": null
+                }
+              ],
+              "ref": "f_stock_snapshot-design-map-d_product",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "Mapping doc \u2014 d_date",
+              "description": null,
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_date",
+                  "note": null
+                }
+              ],
+              "ref": "f_stock_snapshot-design-map-d_date",
+              "children": []
+            }
+          ]
+        },
+        {
+          "type": "Feature",
+          "title": "Build",
+          "description": null,
+          "tags": [
+            "agents-eval-2026-07-12",
+            "kingsway-e2e-test"
+          ],
+          "relations": [],
+          "ref": "f_stock_snapshot-build",
+          "children": [
+            {
+              "type": "Task",
+              "title": "Build f_stock_snapshot",
+              "description": "Build the f_stock_snapshot table (dp-agents process-ticket).",
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "f_stock_snapshot",
+                  "note": null
+                }
+              ],
+              "ref": "f_stock_snapshot-build-f_stock_snapshot",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "Build d_store",
+              "description": "Build the d_store table (dp-agents process-ticket).",
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_store",
+                  "note": null
+                }
+              ],
+              "ref": "f_stock_snapshot-build-d_store",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "Build d_product",
+              "description": "Build the d_product table (dp-agents process-ticket).",
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_product",
+                  "note": null
+                }
+              ],
+              "ref": "f_stock_snapshot-build-d_product",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "Build d_date",
+              "description": "Build the d_date table (dp-agents process-ticket).",
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_date",
+                  "note": null
+                }
+              ],
+              "ref": "f_stock_snapshot-build-d_date",
+              "children": []
+            }
+          ]
+        },
+        {
+          "type": "Feature",
+          "title": "Test / evaluation",
+          "description": null,
+          "tags": [
+            "agents-eval-2026-07-12",
+            "kingsway-e2e-test"
+          ],
+          "relations": [],
+          "ref": "f_stock_snapshot-test",
+          "children": [
+            {
+              "type": "Task",
+              "title": "DQ tests \u2014 f_stock_snapshot",
+              "description": null,
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "f_stock_snapshot",
+                  "note": null
+                }
+              ],
+              "ref": "f_stock_snapshot-test-f_stock_snapshot",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "DQ tests \u2014 d_store",
+              "description": null,
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_store",
+                  "note": null
+                }
+              ],
+              "ref": "f_stock_snapshot-test-d_store",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "DQ tests \u2014 d_product",
+              "description": null,
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_product",
+                  "note": null
+                }
+              ],
+              "ref": "f_stock_snapshot-test-d_product",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "DQ tests \u2014 d_date",
+              "description": null,
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [
+                {
+                  "kind": "entity",
+                  "ref": "d_date",
+                  "note": null
+                }
+              ],
+              "ref": "f_stock_snapshot-test-d_date",
+              "children": []
+            },
+            {
+              "type": "Task",
+              "title": "Golden eval \u2014 Stock snapshot",
+              "description": "Diff the built output against the golden reference for this product.",
+              "tags": [
+                "agents-eval-2026-07-12",
+                "kingsway-e2e-test"
+              ],
+              "relations": [],
+              "ref": "f_stock_snapshot-test-eval",
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

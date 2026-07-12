@@ -108,12 +108,31 @@ def needs_human(cat: dict, engagement: str) -> list[dict]:
 
 
 def run_scores(report: dict) -> dict:
+    stage = report.get("run", {}).get("stage", "discovery")
+    if stage == "modelling":
+        dq = report.get("dq_eval", {})
+        stages = report.get("stages", [])
+        last_mapper = next((s for s in reversed(stages) if s["stage"] == "mapper"), {})
+        out = (last_mapper.get("output") or {})
+        return {
+            "stage": stage,
+            "pct": round(100 * dq.get("found", 0) / max(1, dq.get("planted_total", 1))),
+            "total": dq.get("planted_total", 0), "counts": {},
+            "ok": bool(report.get("mapping_files_written"))
+                  and not out.get("keys_unresolved", 1),
+            "traps_ok": 0, "traps": 0,
+            "arts_ok": sum(1 for s in stages if s.get("success")), "arts": len(stages),
+            "keys_verified": out.get("keys_verified", 0),
+            "keys_unresolved": out.get("keys_unresolved", 0),
+            "mapping_files": report.get("mapping_files_written", 0),
+        }
     ev = report.get("eval", {})
     c = ev.get("counts", {})
     traps = report.get("traps", [])
     arts = report.get("artifacts", [])
     total = c.get("matched", 0) + c.get("missing", 0)
     return {
+        "stage": stage,
         "pct": round(100 * c.get("matched", 0) / total) if total else 0,
         "total": total, "counts": c, "ok": bool(ev.get("ok")),
         "traps_ok": sum(1 for t in traps if t.get("passed")), "traps": len(traps),
@@ -580,6 +599,58 @@ def build_engagements(site: dict) -> None:
               body=f'<div class="site-cards wide" style="margin-top:-30px">{cards}</div>'))
 
 
+def _build_modelling_scorecard(r: dict, report: dict, fixture: str) -> None:
+    s = r["scores"]
+    dq = report.get("dq_eval", {})
+    cards = "".join([
+        kpi("planted DQ found", f"{dq.get('found', 0)}/{dq.get('planted_total', 0)}",
+            "profiler vs planted ground truth", s["pct"], tone(s["pct"])),
+        kpi("join keys verified", str(s.get("keys_verified", 0)),
+            "deterministic schema check + LLM overlay", None,
+            "good" if not s.get("keys_unresolved") else "warn"),
+        kpi("keys unresolved", str(s.get("keys_unresolved", 0)), "after judgement overlay",
+            None, "good" if not s.get("keys_unresolved") else "bad"),
+        kpi("mapping files", str(s.get("mapping_files", 0)), "silver + gold docs rendered",
+            None, "good" if s.get("mapping_files") else "bad"),
+    ])
+    dq_rows = "".join(
+        f"<tr><td><b>{esc(k)}</b></td><td>{esc(v) if v else '—'}</td>"
+        f"<td>{'✓ found' if v else '✕ missed'}</td></tr>"
+        for k, v in (dq.get("matches") or {}).items())
+    stage_rows = "".join(
+        f"<tr><td><b>{esc(x['stage'])}</b></td>"
+        f"<td>{'ok' if x.get('success') else esc(x.get('error') or 'failed')}</td>"
+        f"<td class='num'>{x.get('seconds', '?')}s</td>"
+        f"<td class='muted'>{esc(str(x.get('output') or ''))[:220]}</td></tr>"
+        for x in report.get("stages", []))
+    src_map = report.get("source_mapping") or {}
+    unprofiled = report.get("unprofiled_source_systems") or []
+    src_note = (esc(str(src_map)) if src_map
+                else "NO catalogue sources mapped — nothing was profiled")
+    if unprofiled:
+        src_note += f" · never profiled: {esc(str(unprofiled))}"
+    verdict = ('<span class="badge">✓ MAPPINGS RENDERED</span>' if s["ok"]
+               else '<span class="badge">△ INCOMPLETE</span>')
+    hero = (f"<h1>{esc(fixture.title())} modelling scorecard{verdict}</h1>"
+            f"<div class='sub'>modelling · backend {esc(r['run'].get('backend'))} · "
+            f"judgement overlays {'on' if report['run'].get('judgement_overlays') else 'off'} · "
+            f"catalog: {esc(Path(report['run'].get('catalog', '')).name)} · "
+            f"{esc(r['run'].get('started_at'))}</div>")
+    crumbs = ('<div class="crumbs" style="color:rgba(255,255,255,.75)">'
+              f'<a style="color:inherit" href="index.html">runs</a> / {esc(r["id"])}</div>')
+    body = f"""
+  <div class="site-cards">{cards}</div>
+  <h2>Source mapping<span class="note">catalogue source → fixture source system</span></h2>
+  <div class="panel" style="padding:14px 18px">{src_note}</div>
+  <h2>Planted data-quality issues<span class="note">fixture ground truth vs profiler findings</span></h2>
+  <div class="panel"><table><tr><th>planted</th><th>matched finding</th><th></th></tr>{dq_rows}</table></div>
+  <h2>Agent stages</h2>
+  <div class="panel"><table><tr><th>stage</th><th>status</th><th>time</th><th>output</th></tr>{stage_rows}</table></div>"""
+    (WEB / "runs" / f"{r['id']}.html").write_text(
+        shell(title=f"{fixture} · {r['id']}", prefix="../", active="runs",
+              hero=hero, body=body, crumbs=crumbs))
+
+
 def build_runs(site: dict) -> None:
     (WEB / "runs").mkdir(exist_ok=True)
     for r in site["runs"]:
@@ -587,6 +658,10 @@ def build_runs(site: dict) -> None:
         s = r["scores"]
         fixture = r["run"].get("fixture", "run")
         eng = site["engagements"].get(fixture)
+
+        if s.get("stage") == "modelling":
+            _build_modelling_scorecard(r, report, fixture)
+            continue
 
         links = ""
         if eng:
@@ -658,16 +733,32 @@ def build_runs(site: dict) -> None:
             shell(title=f"{fixture} · {r['id']}", prefix="../", active="runs",
                   hero=hero, body=body, crumbs=crumbs))
 
+    def _card_summary(r: dict) -> str:
+        s = r["scores"]
+        if s.get("stage") == "modelling":
+            return (f'{s["pct"]}% planted DQ found · {s.get("keys_verified", 0)} keys '
+                    f'verified · {s.get("mapping_files", 0)} mapping files')
+        return (f'{s["pct"]}% golden match · '
+                f'{s["traps_ok"]}/{s["traps"]} traps dodged')
+
+    def _card_badge(r: dict) -> str:
+        s = r["scores"]
+        if s.get("stage") == "modelling":
+            return ('<span class="badge ok">mappings rendered</span>' if s["ok"]
+                    else '<span class="badge bad">incomplete</span>')
+        return ('<span class="badge ok">golden match</span>' if s["ok"]
+                else '<span class="badge bad">diverges</span>')
+
     cards = "".join(
         f'<a class="scard" href="{r["id"]}.html">'
         f'<div style="display:flex;justify-content:space-between;align-items:center">'
         f'<h3 style="margin:0">{esc(r["run"].get("fixture", r["id"]))}</h3>'
-        f'{"<span class=\"badge ok\">golden match</span>" if r["scores"]["ok"] else "<span class=\"badge bad\">diverges</span>"}</div>'
-        f'<div class="muted" style="margin:6px 0 10px">{esc(r["run"].get("suite", "discovery"))} · '
+        f'{_card_badge(r)}</div>'
+        f'<div class="muted" style="margin:6px 0 10px">'
+        f'{esc(r["scores"].get("stage", r["run"].get("suite", "discovery")))} · '
         f'{esc(r["run"].get("backend"))} · {esc(r["run"].get("started_at", ""))[:10]}</div>'
         f'<div class="bar"><i style="width:{max(3, r["scores"]["pct"])}%"></i></div>'
-        f'<div class="muted" style="margin-top:8px">{r["scores"]["pct"]}% golden match · '
-        f'{r["scores"]["traps_ok"]}/{r["scores"]["traps"]} traps dodged</div></a>'
+        f'<div class="muted" style="margin-top:8px">{_card_summary(r)}</div></a>'
         for r in site["runs"])
     hero = ("<h1>Runs</h1><div class='sub'>every end-to-end agent run, scored against "
             "its engagement's golden reference</div>")

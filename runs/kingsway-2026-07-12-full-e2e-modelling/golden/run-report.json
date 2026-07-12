@@ -1,0 +1,255 @@
+{
+  "run": {
+    "fixture": "kingsway",
+    "stage": "modelling",
+    "catalog": "/Users/maria/Documents/repos/work/fabric-data-platform-agents-live/examples/engagements/kingsway/expected/requirements-catalog.yaml",
+    "backend": "azure_openai",
+    "judgement_overlays": true,
+    "started_at": "2026-07-12T22:33:57",
+    "finished_at": "2026-07-12T22:34:03"
+  },
+  "stages": [
+    {
+      "stage": "profile:pos",
+      "source_id": "S-001",
+      "success": true,
+      "seconds": 2.8,
+      "output": {
+        "source_id": "S-001",
+        "tables_profiled": 3,
+        "total_rows": 1056,
+        "pii_categories": [
+          "address",
+          "email",
+          "name",
+          "phone"
+        ],
+        "quality_findings": [
+          {
+            "superseded_by": null,
+            "id": "DQ-008",
+            "source_id": "S-001",
+            "issue": "In the Vista POS + web checkout (order store) source, 90 of 120 customer records (75%) have no value in customers.loyalty_id based on profiling results.",
+            "severity": "medium",
+            "affects_user_stories": [],
+            "owner": {
+              "name": "James Okonkwo",
+              "role": "Head of Trading Analytics",
+              "email": "james.okonkwo@kingswayretail.co.uk"
+            },
+            "remediation": "Confirm with the business whether customers.loyalty_id is expected to be optional. If the target model requires this field, define how missing values should be handled before Silver conformance, such as backfilling from a trusted source or applying an agreed default.",
+            "status": "open",
+            "source": []
+          },
+          {
+            "superseded_by": null,
+            "id": "DQ-009",
+            "source_id": "S-001",
+            "issue": "In the Vista POS + web checkout (order store) source, 186 of 291 order records (64%) have no value in orders.customer_id based on profiling results.",
+            "severity": "medium",
+            "affects_user_stories": [],
+            "owner": {
+              "name": "James Okonkwo",
+              "role": "Head of Trading Analytics",
+              "email": "james.okonkwo@kingswayretail.co.uk"
+            },
+            "remediation": "Confirm with the business whether orders.customer_id is expected to be optional. If the target model requires this field, define how missing values should be handled before Silver conformance, such as backfilling from a trusted source or applying an agreed default.",
+            "status": "open",
+            "source": []
+          }
+        ]
+      },
+      "error": null
+    },
+    {
+      "stage": "profile:product_master",
+      "source_id": "S-002",
+      "success": true,
+      "seconds": 0.0,
+      "output": {
+        "source_id": "S-002",
+        "tables_profiled": 2,
+        "total_rows": 73,
+        "pii_categories": [
+          "phone"
+        ],
+        "quality_findings": []
+      },
+      "error": null
+    },
+    {
+      "stage": "profile:store_master",
+      "source_id": "S-003",
+      "success": true,
+      "seconds": 0.0,
+      "output": {
+        "source_id": "S-003",
+        "tables_profiled": 1,
+        "total_rows": 11,
+        "pii_categories": [
+          "phone"
+        ],
+        "quality_findings": []
+      },
+      "error": null
+    },
+    {
+      "stage": "profile:inventory",
+      "source_id": "S-004",
+      "success": true,
+      "seconds": 0.0,
+      "output": {
+        "source_id": "S-004",
+        "tables_profiled": 2,
+        "total_rows": 2974,
+        "pii_categories": [
+          "phone"
+        ],
+        "quality_findings": []
+      },
+      "error": null
+    },
+    {
+      "stage": "modeller",
+      "success": true,
+      "seconds": 0.0,
+      "output": {
+        "entities": [
+          "d_store",
+          "d_product",
+          "d_customer",
+          "d_channel",
+          "d_date",
+          "f_sales_line",
+          "f_stock_snapshot"
+        ],
+        "dimensions": [
+          "d_store",
+          "d_product",
+          "d_customer",
+          "d_channel",
+          "d_date"
+        ],
+        "facts": [
+          "f_sales_line",
+          "f_stock_snapshot"
+        ],
+        "relationships": 8
+      },
+      "error": null
+    },
+    {
+      "stage": "mapper",
+      "success": true,
+      "seconds": 3.1,
+      "output": {
+        "mapping_files": [
+          {
+            "path": "design/mapping/silver/vista/pos_order.md",
+            "entity_id": "SE-001"
+          },
+          {
+            "path": "design/mapping/silver/vista/pos_order_line.md",
+            "entity_id": "SE-002"
+          },
+          {
+            "path": "design/mapping/silver/merlin/product.md",
+            "entity_id": "SE-003"
+          },
+          {
+            "path": "design/mapping/silver/property/store.md",
+            "entity_id": "SE-004"
+          },
+          {
+            "path": "design/mapping/silver/vista/customer.md",
+            "entity_id": "SE-005"
+          },
+          {
+            "path": "design/mapping/silver/stockroom/stock_snapshot.md",
+            "entity_id": "SE-006"
+          },
+          {
+            "path": "design/mapping/silver/stockroom/stock_receipt.md",
+            "entity_id": "SE-007"
+          },
+          {
+            "path": "design/mapping/gold/d_store.md",
+            "entity_id": "d_store"
+          },
+          {
+            "path": "design/mapping/gold/d_product.md",
+            "entity_id": "d_product"
+          },
+          {
+            "path": "design/mapping/gold/d_customer.md",
+            "entity_id": "d_customer"
+          },
+          {
+            "path": "design/mapping/gold/d_channel.md",
+            "entity_id": "d_channel"
+          },
+          {
+            "path": "design/mapping/gold/d_date.md",
+            "entity_id": "d_date"
+          },
+          {
+            "path": "design/mapping/gold/f_sales_line.md",
+            "entity_id": "f_sales_line"
+          },
+          {
+            "path": "design/mapping/gold/f_stock_snapshot.md",
+            "entity_id": "f_stock_snapshot"
+          }
+        ],
+        "count": 14,
+        "keys_verified": 8,
+        "keys_unresolved": 0
+      },
+      "error": null
+    }
+  ],
+  "cross_source_ground_truth": [
+    {
+      "ref": "order_lines.sku -> products.sku",
+      "orphan_values": [
+        "KW-0817",
+        "KW-0823",
+        "KW-0844"
+      ]
+    },
+    {
+      "ref": "orders.store_id -> stores.store_id",
+      "orphan_values": [
+        "ST-0011"
+      ]
+    },
+    {
+      "ref": "stock_daily.store_id -> stores.store_id",
+      "orphan_values": [
+        "ST-0011"
+      ]
+    }
+  ],
+  "source_mapping": {
+    "S-001": "pos",
+    "S-002": "product_master",
+    "S-003": "store_master",
+    "S-004": "inventory"
+  },
+  "unprofiled_source_systems": [],
+  "dq_eval": {
+    "planted_total": 7,
+    "found": 2,
+    "matches": {
+      "DQ-001": "DQ-009",
+      "DQ-002": null,
+      "DQ-003": null,
+      "DQ-004": null,
+      "DQ-005a": null,
+      "DQ-005b": null,
+      "DQ-006": "DQ-008"
+    },
+    "findings_produced": 2
+  },
+  "mapping_files_written": 14
+}

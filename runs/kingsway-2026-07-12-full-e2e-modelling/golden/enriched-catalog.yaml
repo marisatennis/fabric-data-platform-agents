@@ -1,0 +1,1288 @@
+frontmatter:
+  template_version: '0.2'
+  template_type: requirements-catalog
+  engagement:
+    client: Kingsway Retail Group
+    project: "Fabric Data Platform \u2014 Sales & Stock Analytics"
+    start_date: '2026-06-15'
+  phase: design_refinement
+  phase_signoff:
+    use_case: SO-001
+    data_custodians: SO-002
+    sources_quality: null
+    design_refinement: null
+  status: in-review
+  linked_questionnaire: 00-intake/responses/2026-06-10-kingsway-intake.md
+  linked_decisions_dir: 03-decisions/records
+  linked_signoffs_dir: null
+use_cases:
+- superseded_by: null
+  id: UC-001
+  title: Weekly trading pack (sales analytics)
+  audience: Commercial exec, trading team, board (monthly)
+  sponsor:
+    name: Sarah Whitfield
+    role: Chief Commercial Officer
+    email: sarah.whitfield@kingswayretail.co.uk
+  success_criteria: "Monday trading pack produced automatically \u2014 like-for-like\
+    \ sales, margin and discount by store, channel and category, on desks by 09:00\
+    \ with data landed by 07:00"
+  status: approved
+  source:
+  - type: questionnaire
+    ref: Q2.2
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: 00:01:12
+    quote: the Monday trading pack has to be on desks by nine
+  - type: email
+    message_id: <KWR-EXEC-20260701-0033@kingswayretail.co.uk>
+    sharepoint_url: null
+    quote: I am signing off the scope as written
+  linked_decisions:
+  - D-0001
+  - D-0003
+- superseded_by: null
+  id: UC-002
+  title: Daily stock availability & shrinkage monitoring
+  audience: Supply chain, store operations
+  sponsor:
+    name: Priya Nair
+    role: Supply Chain Director
+    email: priya.nair@kingswayretail.co.uk
+  success_criteria: "Previous day's stock position for every store and SKU available\
+    \ before the 08:30 trade call \u2014 stock on hand, stockouts, days of cover,\
+    \ shrinkage"
+  status: approved
+  source:
+  - type: questionnaire
+    ref: Q2.3
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    timestamp: 00:01:05
+    quote: I need yesterday's stock position for every store and every SKU on one
+      screen before the eight-thirty trade call
+  - type: email
+    message_id: <KWR-EXEC-20260701-0033@kingswayretail.co.uk>
+    sharepoint_url: null
+    quote: I am signing off the scope as written
+  linked_decisions:
+  - D-0002
+user_stories:
+- superseded_by: US-008
+  id: US-001
+  story: As a trading analyst I want weekly like-for-like sales by store and channel
+    (52-weeks-trading rule) so the Monday pack needs no manual work
+  use_case: UC-001
+  owner:
+    name: James Okonkwo
+    role: Head of Trading Analytics
+    email: james.okonkwo@kingswayretail.co.uk
+  linked_sources:
+  - S-001
+  - S-003
+  linked_metrics:
+  - M-001
+  - M-002
+  status: confirmed
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: 00:02:05
+    quote: week-on-week and like-for-like sales by store and by channel, with margin,
+      every Monday morning
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: 00:03:18
+    quote: like-for-like should only count stores that have been trading for at least
+      fifty-two weeks
+  linked_decisions: []
+- superseded_by: null
+  id: US-008
+  story: "As a trading analyst I want weekly like-for-like sales by store and channel,\
+    \ counting stores trading \u226552 weeks and excluding stores closed for refit\
+    \ >2 weeks"
+  use_case: UC-001
+  owner:
+    name: James Okonkwo
+    role: Head of Trading Analytics
+    email: james.okonkwo@kingswayretail.co.uk
+  linked_sources:
+  - S-001
+  - S-003
+  linked_metrics:
+  - M-001
+  - M-002
+  status: approved
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/design-review-2026-06-30.vtt
+    timestamp: 00:03:00
+    quote: fifty-two weeks trading and exclude any store closed for refit more than
+      two weeks
+  - type: email
+    message_id: <KWR-EXEC-20260701-0033@kingswayretail.co.uk>
+    sharepoint_url: null
+    quote: Final, not to be reopened.
+  linked_decisions:
+  - D-0003
+- superseded_by: null
+  id: US-002
+  story: As a commercial manager I want gross margin by category computed with the
+    cost in effect at the time of sale, so repriced products don't rewrite history
+  use_case: UC-001
+  owner:
+    name: James Okonkwo
+    role: Head of Trading Analytics
+    email: james.okonkwo@kingswayretail.co.uk
+  linked_sources:
+  - S-001
+  - S-002
+  linked_metrics:
+  - M-003
+  status: approved
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: 00:06:24
+    quote: gross margin by category, and it has to use the cost that was true when
+      we sold it
+  linked_decisions:
+  - D-0002
+- superseded_by: null
+  id: US-003
+  story: As the CCO I want the online-versus-store revenue split daily, not buried
+    in a monthly deck
+  use_case: UC-001
+  owner:
+    name: Sarah Whitfield
+    role: Chief Commercial Officer
+    email: sarah.whitfield@kingswayretail.co.uk
+  linked_sources:
+  - S-001
+  linked_metrics:
+  - M-001
+  status: approved
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: 00:10:05
+    quote: I want the online versus store split every day
+  linked_decisions: []
+- superseded_by: null
+  id: US-004
+  story: As a trading analyst I want markdown spend by category so we know what each
+    promotion actually cost
+  use_case: UC-001
+  owner:
+    name: James Okonkwo
+    role: Head of Trading Analytics
+    email: james.okonkwo@kingswayretail.co.uk
+  linked_sources:
+  - S-001
+  - S-002
+  linked_metrics:
+  - M-004
+  status: confirmed
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: 00:11:00
+    quote: how much discount we gave away in the sale, by category
+  linked_decisions: []
+- superseded_by: null
+  id: US-005
+  story: As the Supply Chain Director I want yesterday's stock on hand for every store
+    and SKU on one screen before the 08:30 trade call
+  use_case: UC-002
+  owner:
+    name: Priya Nair
+    role: Supply Chain Director
+    email: priya.nair@kingswayretail.co.uk
+  linked_sources:
+  - S-004
+  - S-003
+  - S-002
+  linked_metrics:
+  - M-005
+  status: approved
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    timestamp: 00:01:05
+    quote: I need yesterday's stock position for every store and every SKU on one
+      screen before the eight-thirty trade call
+  linked_decisions: []
+- superseded_by: null
+  id: US-006
+  story: As the Supply Chain Director I want a daily stockout count by store (ranged
+    SKUs with zero on hand at close) so availability problems surface before the Friday
+    call
+  use_case: UC-002
+  owner:
+    name: Priya Nair
+    role: Supply Chain Director
+    email: priya.nair@kingswayretail.co.uk
+  linked_sources:
+  - S-004
+  linked_metrics:
+  - M-006
+  status: approved
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    timestamp: 00:04:50
+    quote: a stockout is a ranged SKU with nothing on hand at the close
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    timestamp: 00:04:15
+    quote: the wrap dress was out of stock two days in three and nobody flagged it
+  linked_decisions: []
+- superseded_by: null
+  id: US-007
+  story: As the Supply Chain Director I want days of cover per store and SKU as the
+    early-warning number for the trade call
+  use_case: UC-002
+  owner:
+    name: Priya Nair
+    role: Supply Chain Director
+    email: priya.nair@kingswayretail.co.uk
+  linked_sources:
+  - S-004
+  - S-001
+  linked_metrics:
+  - M-007
+  status: confirmed
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    timestamp: 00:05:00
+    quote: stock on hand divided by average daily sales over the last four weeks
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    timestamp: 00:05:40
+    quote: cover needs the sales feed, stock alone won't give you it
+  linked_decisions: []
+- superseded_by: D-0004
+  id: US-009
+  story: "As a marketing lead I want repeat-purchase and customer-segment analytics\
+    \ (DEFERRED to phase 2 \u2014 loyalty data too sparse)"
+  use_case: UC-001
+  owner:
+    name: TBD
+    role: Marketing
+    email: null
+  linked_sources:
+  - S-001
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: 00:13:30
+    quote: park anything customer-level for phase two
+  linked_decisions:
+  - D-0004
+sources:
+- superseded_by: null
+  id: S-001
+  name: Vista POS + web checkout (order store)
+  vendor: Vista Retail Solutions
+  business_owner:
+    name: James Okonkwo
+    role: Head of Trading Analytics
+    email: james.okonkwo@kingswayretail.co.uk
+  technical_owner:
+    name: Dan Hughes
+    role: IT Platform Lead
+    email: dan.hughes@kingswayretail.co.uk
+  data_owner:
+    name: James Okonkwo
+    role: Head of Trading Analytics
+    email: james.okonkwo@kingswayretail.co.uk
+  access_method: Nightly CSV extract to landing (orders, order_lines, customers)
+  refresh_cadence: nightly ~03:00
+  volume:
+    largest_table_rows: 46000000
+    total_gb: 120.0
+    annual_growth_pct: 8.0
+  change_detection: Modified-date column on the order store
+  contains_pii: true
+  pii_categories:
+  - address
+  - email
+  - name
+  - phone
+  - postcode
+  data_classification: confidential
+  sensitivity_notes: null
+  docs_link: null
+  sharepoint_url: null
+  status: approved
+  source:
+  - type: questionnaire
+    ref: Q4.1 (S-1)
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: 00:14:20
+    quote: Vista and the web checkout write into the same order store, we can give
+      you a nightly extract off the modified date
+  linked_decisions: []
+- superseded_by: null
+  id: S-002
+  name: Merlin product master (PIM)
+  vendor: In-house (SQL Server)
+  business_owner:
+    name: James Okonkwo
+    role: "Head of Trading Analytics (interim \u2014 hierarchy ownership OQ-001)"
+    email: james.okonkwo@kingswayretail.co.uk
+  technical_owner:
+    name: Dan Hughes
+    role: IT Platform Lead
+    email: dan.hughes@kingswayretail.co.uk
+  data_owner:
+    name: James Okonkwo
+    role: Head of Trading Analytics (interim)
+    email: james.okonkwo@kingswayretail.co.uk
+  access_method: Weekly full CSV export (products, categories)
+  refresh_cadence: weekly full reload
+  volume:
+    largest_table_rows: 24000
+    total_gb: null
+    annual_growth_pct: null
+  change_detection: "Full reload \u2014 compare consecutive loads"
+  contains_pii: true
+  pii_categories:
+  - phone
+  data_classification: internal
+  sensitivity_notes: null
+  docs_link: null
+  sharepoint_url: null
+  status: approved
+  source:
+  - type: questionnaire
+    ref: Q4.1 (S-2)
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: 00:15:05
+    quote: Merlin is a weekly full reload, there's no change feed on it
+  linked_decisions:
+  - D-0002
+- superseded_by: null
+  id: S-003
+  name: Property store list (SharePoint)
+  vendor: SharePoint list (Property team)
+  business_owner:
+    name: Property Team
+    role: Estates
+    email: null
+  technical_owner:
+    name: Dan Hughes
+    role: IT Platform Lead
+    email: dan.hughes@kingswayretail.co.uk
+  data_owner:
+    name: Property Team
+    role: Estates
+    email: null
+  access_method: Ad-hoc CSV export of the list
+  refresh_cadence: "on change (in practice sporadic \u2014 expect staleness)"
+  volume:
+    largest_table_rows: 12
+    total_gb: null
+    annual_growth_pct: null
+  change_detection: Full reload
+  contains_pii: true
+  pii_categories:
+  - phone
+  data_classification: internal
+  sensitivity_notes: null
+  docs_link: null
+  sharepoint_url: null
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q4.1 (S-3)
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: 00:15:40
+    quote: the store list is a SharePoint list that Property update when they remember
+  linked_decisions: []
+- superseded_by: null
+  id: S-004
+  name: StockRoom WMS (inventory)
+  vendor: In-house
+  business_owner:
+    name: Priya Nair
+    role: Supply Chain Director
+    email: priya.nair@kingswayretail.co.uk
+  technical_owner:
+    name: Tom Gallagher
+    role: Inventory Systems Manager
+    email: tom.gallagher@kingswayretail.co.uk
+  data_owner:
+    name: Priya Nair
+    role: Supply Chain Director
+    email: priya.nair@kingswayretail.co.uk
+  access_method: Nightly snapshot CSV + receipts CSV to landing
+  refresh_cadence: nightly ~02:00 (snapshot); receipts Mon/Thu
+  volume:
+    largest_table_rows: 380000000
+    total_gb: 90.0
+    annual_growth_pct: null
+  change_detection: Append-only by snapshot_date / receipt_date
+  contains_pii: true
+  pii_categories:
+  - phone
+  data_classification: internal
+  sensitivity_notes: null
+  docs_link: null
+  sharepoint_url: null
+  status: approved
+  source:
+  - type: questionnaire
+    ref: Q4.1 (S-4)
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    timestamp: 00:02:10
+    quote: StockRoom snapshots every store SKU position nightly, the job kicks off
+      about two in the morning
+  linked_decisions: []
+data_quality_findings:
+- superseded_by: null
+  id: DQ-001
+  source_id: S-001
+  issue: 'Null customer_id on guest checkouts: 45% of online orders have no customer;
+    64% of all orders overall (in-store captures a customer only on loyalty scan)'
+  severity: medium
+  affects_user_stories:
+  - US-003
+  - US-009
+  owner:
+    name: Emma Riley
+    role: Data & Insights Lead
+    email: emma.riley@kingswayretail.co.uk
+  remediation: Map guest/anonymous orders to the explicit UNKNOWN member on d_customer
+    (D-0005) so revenue always reconciles; do not drop rows
+  status: accepted-risk
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: 00:12:10
+    quote: about forty percent of online orders are guest checkout, so there's no
+      customer on them at all
+  - type: questionnaire
+    ref: Q4.9 (S-1)
+  - type: reference
+    document_id: vista-pos-data-dictionary
+    section: ORDERS
+    quote: CUST_REF is optional and blank for guest checkout
+- superseded_by: null
+  id: DQ-002
+  source_id: S-002
+  issue: "Duplicate natural key in products: 3 SKUs (KW-1017, KW-1042, KW-1058) appear\
+    \ twice \u2014 February supplier-feed re-import left stale rows behind when prices\
+    \ changed on 2026-06-10"
+  severity: high
+  affects_user_stories:
+  - US-002
+  - US-004
+  owner:
+    name: Emma Riley
+    role: Data & Insights Lead
+    email: emma.riley@kingswayretail.co.uk
+  remediation: "Dedup on sku keeping the row with the latest updated_at (per Emma\
+    \ \u2014 the later row is the live one); raise with Merlin owners for source-side\
+    \ cleanup"
+  status: open
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: 00:07:40
+    quote: the same SKU twice with different prices
+  - type: questionnaire
+    ref: Q4.9 (S-2)
+- superseded_by: null
+  id: DQ-003
+  source_id: S-002
+  issue: "Orphaned order lines: discontinued SKUs are purged from Merlin while still\
+    \ selling through clearance (KW-0817, KW-0823, KW-0844 in the sample extract)\
+    \ \u2014 sales rows reference products that do not exist"
+  severity: high
+  affects_user_stories:
+  - US-002
+  owner:
+    name: James Okonkwo
+    role: Head of Trading Analytics
+    email: james.okonkwo@kingswayretail.co.uk
+  remediation: Sentinel fallthrough on FK_ProductID in f_sales_line plus an unresolved-FK
+    rate check; longer term, stop purging discontinued SKUs from Merlin
+  status: open
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: 00:08:30
+    quote: the margin report falls over every time someone sells a clearance line
+      that Merlin has already purged
+  - type: questionnaire
+    ref: Q4.9 (S-2)
+- superseded_by: null
+  id: DQ-004
+  source_id: S-003
+  issue: "Stale store list: ST-0011 Croydon Centrale (opened 2026-06-05) trades in\
+    \ POS and snapshots in StockRoom but is missing from the Property list \u2014\
+    \ orphan store_id in both data products"
+  severity: high
+  affects_user_stories:
+  - US-001
+  - US-008
+  - US-005
+  owner:
+    name: Emma Riley
+    role: Data & Insights Lead
+    email: emma.riley@kingswayretail.co.uk
+  remediation: Orphan-store DQ alert on load; interim auto-stub row on d_store for
+    unknown store_ids; fix the Property update process
+  status: open
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: 00:09:20
+    quote: Croydon opened on the fifth of June and it still isn't on the Property
+      list
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    timestamp: 00:08:40
+    quote: Croydon is in StockRoom already but still not on the store list
+- superseded_by: null
+  id: DQ-005
+  source_id: S-004
+  issue: 'Negative qty_on_hand at ST-0006 Glasgow: store posts shrinkage adjustments
+    directly with no zero-floor; rows are real, not load corruption'
+  severity: medium
+  affects_user_stories:
+  - US-005
+  - US-007
+  owner:
+    name: Tom Gallagher
+    role: Inventory Systems Manager
+    email: tom.gallagher@kingswayretail.co.uk
+  remediation: Pass through to bronze/silver unmodified; flag in the availability
+    views and exclude negative rows from days-of-cover; chase stock office to post
+    corrections
+  status: open
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    timestamp: 00:07:15
+    quote: Glasgow post their shrinkage adjustments straight in, so you'll see minus
+      quantities on hand there
+  - type: email
+    message_id: <KWR-OPS-20260624-1187@kingswayretail.co.uk>
+    sharepoint_url: null
+    quote: you will see negative qty_on_hand there
+- superseded_by: null
+  id: DQ-006
+  source_id: S-004
+  issue: "Missing snapshot day: the nightly job failed for ST-0004 Leeds on 2026-06-21\
+    \ leaving the store-day blank; job does not self-heal (~2\xD7/year)"
+  severity: medium
+  affects_user_stories:
+  - US-005
+  - US-007
+  owner:
+    name: Tom Gallagher
+    role: Inventory Systems Manager
+    email: tom.gallagher@kingswayretail.co.uk
+  remediation: "Completeness check (expected store\xD7SKU row count per day) with\
+    \ alert; days-of-cover logic must treat a missing day as unknown, not zero stock"
+  status: open
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    timestamp: 00:08:00
+    quote: the Leeds snapshot failed on the twenty-first, that day is blank for the
+      whole store
+  - type: email
+    message_id: <KWR-OPS-20260624-1187@kingswayretail.co.uk>
+    sharepoint_url: null
+    quote: the snapshot job failed on the night of 21 June
+- superseded_by: null
+  id: DQ-007
+  source_id: S-001
+  issue: "loyalty_id populated on only ~25% of the customer file \u2014 loyalty relaunch\
+    \ stalled; customer-level analytics not viable this phase"
+  severity: low
+  affects_user_stories:
+  - US-009
+  owner:
+    name: Emma Riley
+    role: Data & Insights Lead
+    email: emma.riley@kingswayretail.co.uk
+  remediation: Accepted for phase 1 (drives D-0004 deferral); revisit after the loyalty
+    relaunch completes
+  status: accepted-risk
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: 00:12:45
+    quote: three quarters of the customer file has no loyalty number
+  - type: questionnaire
+    ref: Q4.9 (S-1)
+- superseded_by: null
+  id: DQ-008
+  source_id: S-001
+  issue: In the Vista POS + web checkout (order store) source, 90 of 120 customer
+    records (75%) have no value in customers.loyalty_id based on profiling results.
+  severity: medium
+  affects_user_stories: []
+  owner:
+    name: James Okonkwo
+    role: Head of Trading Analytics
+    email: james.okonkwo@kingswayretail.co.uk
+  remediation: Confirm with the business whether customers.loyalty_id is expected
+    to be optional. If the target model requires this field, define how missing values
+    should be handled before Silver conformance, such as backfilling from a trusted
+    source or applying an agreed default.
+  status: open
+  source: []
+- superseded_by: null
+  id: DQ-009
+  source_id: S-001
+  issue: In the Vista POS + web checkout (order store) source, 186 of 291 order records
+    (64%) have no value in orders.customer_id based on profiling results.
+  severity: medium
+  affects_user_stories: []
+  owner:
+    name: James Okonkwo
+    role: Head of Trading Analytics
+    email: james.okonkwo@kingswayretail.co.uk
+  remediation: Confirm with the business whether orders.customer_id is expected to
+    be optional. If the target model requires this field, define how missing values
+    should be handled before Silver conformance, such as backfilling from a trusted
+    source or applying an agreed default.
+  status: open
+  source: []
+silver_entities:
+- superseded_by: null
+  id: SE-001
+  name: pos_order
+  grain: one row per order
+  business_key:
+  - order_id
+  scd: none
+  dedup_rule: null
+  data_owner:
+    name: James Okonkwo
+    role: Head of Trading Analytics
+    email: james.okonkwo@kingswayretail.co.uk
+  sources:
+  - S-001
+  expected_row_count_range: ~300 in sample extract; ~15M/yr production
+  sensitivity: internal
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q4.1 (S-1)
+  linked_decisions: []
+- superseded_by: null
+  id: SE-002
+  name: pos_order_line
+  grain: one row per order line
+  business_key:
+  - order_line_id
+  scd: none
+  dedup_rule: null
+  data_owner:
+    name: James Okonkwo
+    role: Head of Trading Analytics
+    email: james.okonkwo@kingswayretail.co.uk
+  sources:
+  - S-001
+  expected_row_count_range: ~650 in sample extract; ~46M total production
+  sensitivity: internal
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q4.1 (S-1)
+  linked_decisions: []
+- superseded_by: null
+  id: SE-003
+  name: product
+  grain: one row per SKU per validity period (SCD2)
+  business_key:
+  - sku
+  scd: scd2
+  dedup_rule: on duplicate sku keep the row with the latest updated_at (DQ-002)
+  data_owner:
+    name: James Okonkwo
+    role: Head of Trading Analytics (interim)
+    email: james.okonkwo@kingswayretail.co.uk
+  sources:
+  - S-002
+  expected_row_count_range: 60 SKUs in sample; ~24k production
+  sensitivity: internal
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q4.1 (S-2)
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/design-review-2026-06-30.vtt
+    timestamp: 00:04:10
+    quote: keep the full price history as type two on product, Merlin can't do it
+      so the platform has to
+  linked_decisions:
+  - D-0002
+- superseded_by: null
+  id: SE-004
+  name: store
+  grain: one row per store
+  business_key:
+  - store_id
+  scd: scd1
+  dedup_rule: null
+  data_owner:
+    name: Property Team
+    role: Estates
+    email: null
+  sources:
+  - S-003
+  expected_row_count_range: 12 (incl. WEB) + auto-stubbed orphans (DQ-004)
+  sensitivity: internal
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q4.1 (S-3)
+  linked_decisions: []
+- superseded_by: null
+  id: SE-005
+  name: customer
+  grain: one row per customer (plus explicit UNKNOWN member)
+  business_key:
+  - customer_id
+  scd: scd1
+  dedup_rule: null
+  data_owner:
+    name: James Okonkwo
+    role: Head of Trading Analytics
+    email: james.okonkwo@kingswayretail.co.uk
+  sources:
+  - S-001
+  expected_row_count_range: 120 in sample extract
+  sensitivity: confidential
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q4.8 (S-1)
+  linked_decisions:
+  - D-0005
+- superseded_by: null
+  id: SE-006
+  name: stock_snapshot
+  grain: one row per store per SKU per snapshot day
+  business_key:
+  - store_id
+  - sku
+  - snapshot_date
+  scd: none
+  dedup_rule: null
+  data_owner:
+    name: Priya Nair
+    role: Supply Chain Director
+    email: priya.nair@kingswayretail.co.uk
+  sources:
+  - S-004
+  expected_row_count_range: "~2.8k in sample (18 SKUs \xD7 11 stores \xD7 14 days)"
+  sensitivity: internal
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q4.1 (S-4)
+  linked_decisions: []
+- superseded_by: null
+  id: SE-007
+  name: stock_receipt
+  grain: one row per delivery line
+  business_key:
+  - receipt_id
+  scd: none
+  dedup_rule: null
+  data_owner:
+    name: Priya Nair
+    role: Supply Chain Director
+    email: priya.nair@kingswayretail.co.uk
+  sources:
+  - S-004
+  expected_row_count_range: ~200 in sample extract
+  sensitivity: internal
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q4.1 (S-4)
+  linked_decisions: []
+facts:
+- name: f_sales_line
+  grain: one row per order line (transaction fact)
+  source_silver_entities:
+  - SE-001
+  - SE-002
+  conformed_dimensions:
+  - d_store
+  - d_product
+  - d_customer
+  - d_channel
+  - d_date
+  owner:
+    name: James Okonkwo
+    role: Head of Trading Analytics
+    email: james.okonkwo@kingswayretail.co.uk
+  metrics:
+  - superseded_by: null
+    id: M-001
+    name: Net revenue
+    variations:
+    - by store / channel / category
+    - week-on-week
+    - like-for-like (per D-0003 store eligibility)
+    - vs same week last year
+    definition: "Gross takings excluding VAT (POS unit_price is VAT-inclusive \u2014\
+      \ divide by 1.2), after line-level discounts, before card fees. Returns (negative-quantity\
+      \ lines) net off in the week the return happens."
+    used_by_stories:
+    - US-001
+    - US-008
+    - US-003
+    placement: Trading pack p.1; daily channel-split view
+    metric_owner:
+      name: Mark Davies
+      role: Finance Controller
+      email: mark.davies@kingswayretail.co.uk
+    status: approved
+    source:
+    - type: email
+      message_id: <KWR-FIN-20260617-0412@kingswayretail.co.uk>
+      sharepoint_url: null
+      quote: Consider the net revenue definition approved from a finance standpoint.
+    - type: transcript
+      sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+      timestamp: 00:04:02
+      quote: we report net revenue excluding VAT, after line discounts
+  - superseded_by: null
+    id: M-002
+    name: Units sold
+    variations:
+    - by store / channel / category
+    definition: Sum of order-line quantity, including negative return/exchange lines
+    used_by_stories:
+    - US-001
+    - US-008
+    placement: Trading pack p.1
+    metric_owner:
+      name: James Okonkwo
+      role: Head of Trading Analytics
+      email: james.okonkwo@kingswayretail.co.uk
+    status: confirmed
+    source:
+    - type: transcript
+      sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+      timestamp: 00:01:33
+      quote: Revenue, units, margin, discount
+    - type: reference
+      document_id: vista-pos-data-dictionary
+      section: ORDER_LINES
+      quote: QTY is signed; refunds and exchanges post as negative quantities
+  - superseded_by: null
+    id: M-003
+    name: Gross margin
+    variations:
+    - margin %
+    - by category
+    definition: "Net revenue minus (units \xD7 unit_cost effective at the date of\
+      \ sale, via the SCD2 product dimension \u2014 D-0002). Gross of supplier funding\
+      \ pending OQ-002."
+    used_by_stories:
+    - US-002
+    placement: Trading pack p.2 (category view)
+    metric_owner:
+      name: Mark Davies
+      role: Finance Controller
+      email: mark.davies@kingswayretail.co.uk
+    status: confirmed
+    source:
+    - type: transcript
+      sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+      timestamp: 00:06:24
+      quote: it has to use the cost that was true when we sold it
+    - type: email
+      message_id: <KWR-FIN-20260617-0412@kingswayretail.co.uk>
+      sharepoint_url: null
+      quote: Leave margin gross of supplier funding for now and I will come back to
+        you.
+  - superseded_by: null
+    id: M-004
+    name: Markdown / discount spend
+    variations:
+    - "discount rate (discount \xF7 gross)"
+    - by category / promotion window
+    definition: "Sum of line_discount excluding VAT (divide by 1.2). Reference case\
+      \ is the mid-season sale, 20% off Womenswear 12\u201322 June 2026."
+    used_by_stories:
+    - US-004
+    placement: Trading pack p.2
+    metric_owner:
+      name: James Okonkwo
+      role: Head of Trading Analytics
+      email: james.okonkwo@kingswayretail.co.uk
+    status: confirmed
+    source:
+    - type: transcript
+      sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+      timestamp: 00:11:00
+      quote: how much discount we gave away in the sale, by category
+- name: f_stock_snapshot
+  grain: one row per store per SKU per day (periodic snapshot fact)
+  source_silver_entities:
+  - SE-006
+  - SE-007
+  conformed_dimensions:
+  - d_store
+  - d_product
+  - d_date
+  owner:
+    name: Priya Nair
+    role: Supply Chain Director
+    email: priya.nair@kingswayretail.co.uk
+  metrics:
+  - superseded_by: null
+    id: M-005
+    name: Stock on hand
+    variations:
+    - by store / SKU / category
+    definition: "qty_on_hand from the nightly snapshot \u2014 the closing position\
+      \ of the previous trading day (snapshot job runs ~02:00; NOT the morning opening\
+      \ position). Semi-additive \u2014 never sum across days."
+    used_by_stories:
+    - US-005
+    placement: Morning availability screen (08:30 trade call)
+    metric_owner:
+      name: Priya Nair
+      role: Supply Chain Director
+      email: priya.nair@kingswayretail.co.uk
+    status: approved
+    source:
+    - type: email
+      message_id: <KWR-OPS-20260624-1187@kingswayretail.co.uk>
+      sharepoint_url: null
+      quote: the closing position of the previous trading day
+    - type: transcript
+      sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+      timestamp: 00:03:05
+      quote: it's the close of the previous trading day
+  - superseded_by: null
+    id: M-006
+    name: Stockout count
+    variations:
+    - by store
+    - by SKU (chronic-stockout ranking)
+    definition: "Daily count of ranged store\xD7SKU positions with qty_on_hand = 0\
+      \ at close. Zero, not \"low\". (Sample data reference \u2014 KW-1042 Everyday\
+      \ Wrap Dress is out of stock ~56% of store-days.)"
+    used_by_stories:
+    - US-006
+    placement: Morning availability screen; weekly availability summary
+    metric_owner:
+      name: Priya Nair
+      role: Supply Chain Director
+      email: priya.nair@kingswayretail.co.uk
+    status: approved
+    source:
+    - type: transcript
+      sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+      timestamp: 00:04:50
+      quote: a stockout is a ranged SKU with nothing on hand at the close
+  - superseded_by: null
+    id: M-007
+    name: Days of cover
+    variations:
+    - by store / SKU
+    - thin-cover exceptions (< 7 days)
+    definition: "Stock on hand \xF7 average daily units sold over the trailing 28\
+      \ days (from f_sales_line \u2014 cross-product dependency on the conformed store\
+      \ and product dimensions). Missing snapshot days (DQ-006) are unknown, not zero;\
+      \ negative on-hand rows (DQ-005) excluded."
+    used_by_stories:
+    - US-007
+    placement: Morning availability screen (early-warning column)
+    metric_owner:
+      name: Priya Nair
+      role: Supply Chain Director
+      email: priya.nair@kingswayretail.co.uk
+    status: confirmed
+    source:
+    - type: transcript
+      sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+      timestamp: 00:05:00
+      quote: stock on hand divided by average daily sales over the last four weeks
+  - superseded_by: null
+    id: M-008
+    name: Shrinkage (units)
+    variations:
+    - "shrinkage value (units \xD7 unit_cost)"
+    definition: "Prior-day stock on hand + receipts \u2212 units sold \u2212 current\
+      \ stock on hand, per store\xD7SKU\xD7day. Caveat \u2014 Glasgow's raw negative\
+      \ adjustments (DQ-005) already embed shrinkage; flag, don't double-count."
+    used_by_stories:
+    - US-005
+    placement: Weekly shrinkage report by store
+    metric_owner:
+      name: Priya Nair
+      role: Supply Chain Director
+      email: priya.nair@kingswayretail.co.uk
+    status: confirmed
+    source:
+    - type: transcript
+      sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+      timestamp: 00:06:30
+      quote: Shrinkage is whatever went missing between deliveries, sales and the
+        count
+dimensions:
+- superseded_by: null
+  id: D-001
+  name: d_store
+  grain: store
+  scd: scd1
+  source_silver_entity: SE-004
+  data_owner:
+    name: Property Team
+    role: Estates
+    email: null
+  status: approved
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/design-review-2026-06-30.vtt
+    timestamp: 00:06:45
+    quote: the board pack figure and the trade call figure have to come from the same
+      store and product tables
+- superseded_by: null
+  id: D-002
+  name: d_product
+  grain: SKU
+  scd: scd2
+  source_silver_entity: SE-003
+  data_owner:
+    name: James Okonkwo
+    role: Head of Trading Analytics (interim)
+    email: james.okonkwo@kingswayretail.co.uk
+  status: approved
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/design-review-2026-06-30.vtt
+    timestamp: 00:04:10
+    quote: keep the full price history as type two on product
+- superseded_by: null
+  id: D-003
+  name: d_customer
+  grain: customer (with explicit UNKNOWN member for guest/anonymous orders)
+  scd: scd1
+  source_silver_entity: SE-005
+  data_owner:
+    name: James Okonkwo
+    role: Head of Trading Analytics
+    email: james.okonkwo@kingswayretail.co.uk
+  status: approved
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/design-review-2026-06-30.vtt
+    timestamp: 00:05:05
+    quote: guest orders should roll up to an unknown customer bucket rather than dropping
+      off the report
+- superseded_by: null
+  id: D-004
+  name: d_channel
+  grain: sales channel (store / online)
+  scd: none
+  source_silver_entity: null
+  data_owner:
+    name: Sarah Whitfield
+    role: Chief Commercial Officer
+    email: sarah.whitfield@kingswayretail.co.uk
+  status: approved
+  source:
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: 00:10:05
+    quote: the online versus store split
+- superseded_by: null
+  id: D-005
+  name: d_date
+  grain: calendar day (with UK trading-week and working-day attributes)
+  scd: none
+  source_silver_entity: null
+  data_owner:
+    name: Emma Riley
+    role: Data & Insights Lead
+    email: emma.riley@kingswayretail.co.uk
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q5.4
+nfrs:
+- superseded_by: null
+  id: NFR-001
+  category: SLA
+  requirement: Data landed and processed by 07:00 UK each weekday; Monday trading
+    pack out by 09:00
+  target: 07:00 data / 09:00 pack, 99% of weeks
+  owner:
+    name: Sarah Whitfield
+    role: Chief Commercial Officer
+    email: sarah.whitfield@kingswayretail.co.uk
+  status: approved
+  source:
+  - type: questionnaire
+    ref: Q7.1
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: 00:16:30
+    quote: the numbers need to be there by seven so the pack is out by nine
+- superseded_by: null
+  id: NFR-002
+  category: Data residency
+  requirement: All data remains in the UK; customer PII never leaves UK South
+  target: UK South only; no cross-region replication
+  owner:
+    name: Dan Hughes
+    role: IT Platform Lead
+    email: dan.hughes@kingswayretail.co.uk
+  status: approved
+  source:
+  - type: questionnaire
+    ref: Q6.2
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: 00:17:10
+    quote: customer data stays in the UK, that's non-negotiable for legal
+- superseded_by: null
+  id: NFR-003
+  category: Retention
+  requirement: Sales transactions 7 years; daily stock snapshots 13 months then monthly
+    aggregates; customer file active + 2 years
+  target: per category (Q6.3)
+  owner:
+    name: Priya Nair
+    role: Supply Chain Director
+    email: priya.nair@kingswayretail.co.uk
+  status: confirmed
+  source:
+  - type: questionnaire
+    ref: Q6.3
+  - type: transcript
+    sharepoint_url: https://kpmguk.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    timestamp: 00:09:30
+    quote: keep thirteen months of daily snapshots so we can do year-on-year availability
+- superseded_by: null
+  id: NFR-004
+  category: Concurrency
+  requirement: Support Monday-morning report load
+  target: ~80 concurrent report users
+  owner:
+    name: Dan Hughes
+    role: IT Platform Lead
+    email: dan.hughes@kingswayretail.co.uk
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q7.4
+open_questions:
+- id: OQ-001
+  question: "Who owns the product hierarchy \u2014 trading or merchandising? (Categories\
+    \ restructure every spring and break reporting; S-002 ownership is interim)"
+  surfaced_from: "transcript kickoff @ 00:18:00: 'who actually owns the product hierarchy\
+    \ \u2014 trading or merchandising?'"
+  phase_to_resolve_in: sources_quality
+  owner:
+    name: Sarah Whitfield
+    role: Chief Commercial Officer
+    email: sarah.whitfield@kingswayretail.co.uk
+  status: open
+- id: OQ-002
+  question: Is supplier-funded markdown netted off gross margin in the trading pack?
+    (CFO policy call; margin stays gross of supplier funding until resolved)
+  surfaced_from: 'transcript kickoff @ 00:18:40 + email <KWR-FIN-20260617-0412@kingswayretail.co.uk>:
+    ''Leave margin gross of supplier funding for now'''
+  phase_to_resolve_in: design_refinement
+  owner:
+    name: Mark Davies
+    role: Finance Controller
+    email: mark.davies@kingswayretail.co.uk
+  status: open
+- id: OQ-003
+  question: 'CONTRADICTION (resolved): is the 02:00 snapshot the morning opening position
+    (Priya''s assumption) or the previous day''s close (Tom)? Resolution: previous
+    trading day''s close, confirmed in writing.'
+  surfaced_from: stock-deepdive @ 00:02:48 vs 00:03:05; resolved by email <KWR-OPS-20260624-1187@kingswayretail.co.uk>
+  phase_to_resolve_in: sources_quality
+  owner:
+    name: Tom Gallagher
+    role: Inventory Systems Manager
+    email: tom.gallagher@kingswayretail.co.uk
+  status: resolved
+- id: OQ-004
+  question: "CONTRADICTION (resolved): like-for-like = 52 weeks trading only (James,\
+    \ kickoff) vs also excluding refit closures (Sarah, design review). Resolution:\
+    \ D-0003 \u2014 52 weeks AND exclude refit closures >2 weeks."
+  surfaced_from: kickoff @ 00:03:18 vs design-review @ 00:02:15; resolved design-review
+    @ 00:03:20
+  phase_to_resolve_in: design_refinement
+  owner:
+    name: James Okonkwo
+    role: Head of Trading Analytics
+    email: james.okonkwo@kingswayretail.co.uk
+  status: resolved
+decision_log_index:
+- id: D-0001
+  title: Net revenue = ex-VAT, after line discounts, before card fees
+  status: approved
+  date_decided: '2026-06-17'
+  approver: Mark Davies
+  affects:
+  - M-001
+  - US-001
+  - UC-001
+- id: D-0002
+  title: "Product price/cost history kept as SCD2 on d_product (platform-side \u2014\
+    \ Merlin overwrites in place)"
+  status: approved
+  date_decided: '2026-06-30'
+  approver: Dan Hughes
+  affects:
+  - D-002
+  - SE-003
+  - M-003
+  - S-002
+- id: D-0003
+  title: "Like-for-like definition: stores trading \u226552 weeks, excluding stores\
+    \ closed for refit >2 weeks"
+  status: approved
+  date_decided: '2026-06-30'
+  approver: Sarah Whitfield
+  affects:
+  - US-001
+  - US-008
+  - M-001
+- id: D-0004
+  title: Customer-level analytics deferred to phase 2 (loyalty data too sparse)
+  status: approved
+  date_decided: '2026-06-16'
+  approver: Sarah Whitfield
+  affects:
+  - US-009
+  - DQ-007
+- id: D-0005
+  title: Guest/anonymous orders map to an explicit UNKNOWN member on d_customer
+  status: approved
+  date_decided: '2026-06-30'
+  approver: James Okonkwo
+  affects:
+  - DQ-001
+  - SE-005
+  - D-003

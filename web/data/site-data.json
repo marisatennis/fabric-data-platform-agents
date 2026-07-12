@@ -4,29 +4,29 @@
       "name": "kingsway",
       "client": "Kingsway Retail Group",
       "project": "Fabric Data Platform \u2014 Sales & Stock Analytics",
-      "live_path": "/Users/maria/Documents/repos/work/fabric-data-platform-agents-e2e/web/data/runs/kingsway-2026-07-10-gpt54/produced-catalog.yaml",
+      "live_path": "/Users/maria/Documents/repos/work/fabric-data-platform-agents-live/web/data/runs/kingsway-2026-07-12-discovery-gpt54/produced-catalog.yaml",
       "live_is_agent_output": true,
-      "live_run_id": "kingsway-2026-07-10-gpt54",
-      "golden_path": "/Users/maria/Documents/repos/work/fabric-data-platform-agents-e2e/examples/engagements/kingsway/expected/requirements-catalog.yaml",
+      "live_run_id": "kingsway-2026-07-12-discovery-gpt54",
+      "golden_path": "/Users/maria/Documents/repos/work/fabric-data-platform-agents-live/examples/engagements/kingsway/expected/requirements-catalog.yaml",
       "has_golden": true,
       "phase": "use_case",
       "health": {
-        "items_total": 82,
+        "items_total": 109,
         "funnel": {
-          "draft": 82,
+          "draft": 109,
           "confirmed": 0,
           "approved": 0
         },
         "citation_coverage_pct": 100,
-        "open_questions_open": 22,
-        "decisions_proposed": 9,
+        "open_questions_open": 12,
+        "decisions_proposed": 20,
         "counts": {
-          "use cases": 25,
-          "stories": 57,
+          "use cases": 31,
+          "stories": 78,
           "sources": 0,
           "DQ": 0,
-          "decisions": 9,
-          "open questions": 22
+          "decisions": 20,
+          "open questions": 12
         }
       },
       "needs_human": [
@@ -34,190 +34,199 @@
           "engagement": "kingsway",
           "kind": "open question",
           "id": "OQ-001",
-          "text": "Who will take long-term ownership of the product master (S-2), as James Okonkwo is currently interim?"
+          "text": "What is the authoritative business definition of like-for-like sales for the trading pack?"
         },
         {
           "engagement": "kingsway",
           "kind": "open question",
           "id": "OQ-002",
-          "text": "What specific reconciliation rules should be applied to align sales and stock numbers?"
+          "text": "What exact revenue, margin, and discount definitions should be used so outputs match management accounts?"
         },
         {
           "engagement": "kingsway",
           "kind": "open question",
           "id": "OQ-003",
-          "text": "What is the expected process for handling GDPR erasure requests on the customer file?"
+          "text": "What source or business rule should be used to repair the current margin-report failure when clearance lines hit discontinued SKUs?"
         },
         {
           "engagement": "kingsway",
           "kind": "open question",
           "id": "OQ-004",
-          "text": "Should the Monday trading pack include week-on-week sales, or only like-for-like sales as specified in the existing catalog requirement US-006?"
+          "text": "Should revenue for the pack include or exclude card fees and supplier funding, per Finance's view?"
         },
         {
           "engagement": "kingsway",
           "kind": "open question",
           "id": "OQ-005",
-          "text": "Should the platform preserve price and cost history in the product master (US-009), or maintain it directly in the platform as stated in REQ-5?"
+          "text": "How should like-for-like treat store closures and refits in addition to the fifty-two-week rule?"
         },
         {
           "engagement": "kingsway",
           "kind": "open question",
           "id": "OQ-006",
-          "text": "Does the inclusion of customer data constraints in REQ-10 conflict with the approved decision to defer customer analytics to phase two?"
+          "text": "Who owns the product hierarchy: trading or merchandising?"
         },
         {
           "engagement": "kingsway",
           "kind": "open question",
           "id": "OQ-007",
-          "text": "Who owns the product hierarchy \u2014 trading or merchandising?"
+          "text": "Should supplier-funded markdown be netted off margin, and what is the exact treatment Finance requires?"
         },
         {
           "engagement": "kingsway",
           "kind": "open question",
           "id": "OQ-008",
-          "text": "What is the final definition of revenue, considering Mark in finance's views on card fees and supplier funding?"
+          "text": "How should the model handle the known orphan store Croydon, which exists in StockRoom but is missing from the store list, across both sales and stock products?"
         },
         {
           "engagement": "kingsway",
           "kind": "open question",
           "id": "OQ-009",
-          "text": "What is the final definition of net revenue for the trading pack, considering the conflict between US-020 and REQ-1?"
+          "text": "What remediation or business handling should apply when a store snapshot day is blank, such as Leeds on the twenty-first, beyond tolerating it in days-of-cover logic?"
         },
         {
           "engagement": "kingsway",
           "kind": "open question",
           "id": "OQ-010",
-          "text": "Should supplier-funded markdowns net off margin in the trading pack?"
+          "text": "Who owns correction of Glasgow shrinkage adjustments that create negative on-hand values, given Stock office are supposed to correct them and mostly do not?"
         },
         {
           "engagement": "kingsway",
           "kind": "open question",
           "id": "OQ-011",
-          "text": "How should the platform reconcile the requirement to provide a trusted daily stock/availability view (US-001) with the new requirement to provide yesterday's stock position for every store and SKU before the 8:30 trade call (REQ-1)?"
+          "text": "What is the required business handling for negative qty_on_hand at Glasgow (ST-0006): preserve as-is in reporting, cap at zero in curated outputs, or expose both raw and adjusted values?"
         },
         {
           "engagement": "kingsway",
           "kind": "open question",
           "id": "OQ-012",
-          "text": "Should the platform prioritize maintaining 13 months of daily snapshots for year-on-year availability analysis (REQ-5) or preserving price and cost history as it changes in the product master (US-009)?"
-        },
-        {
-          "engagement": "kingsway",
-          "kind": "open question",
-          "id": "OQ-013",
-          "text": "How should the platform handle the conflict between the requirement to reconcile sales and stock numbers (US-013) and the implied requirement to integrate the stock product with the sales product for days-of-cover calculations (IMP-1)?"
-        },
-        {
-          "engagement": "kingsway",
-          "kind": "open question",
-          "id": "OQ-014",
-          "text": "What specific format and fields are required for the daily stock position screen?"
-        },
-        {
-          "engagement": "kingsway",
-          "kind": "open question",
-          "id": "OQ-015",
-          "text": "How should the system handle orphan stores like Croydon that are in StockRoom but not on the store list?"
-        },
-        {
-          "engagement": "kingsway",
-          "kind": "open question",
-          "id": "OQ-016",
-          "text": "Should the system handle negative qty_on_hand values for Glasgow (ST-0006) as valid data (IMP-1), or flag them as a known behavior rather than a data error (US-041)?"
-        },
-        {
-          "engagement": "kingsway",
-          "kind": "open question",
-          "id": "OQ-017",
-          "text": "Should the product dimension be implemented as a type-two dimension as per DEC-2, or is there a conflict with REQ-4, which also specifies a type-two implementation but was newly extracted?"
-        },
-        {
-          "engagement": "kingsway",
-          "kind": "open question",
-          "id": "OQ-018",
-          "text": "Should the platform preserve price and cost history in the product master as per US-009, or should it implement the product dimension as a type-two dimension with effective-dated rows and a current flag as per REQ-4?"
-        },
-        {
-          "engagement": "kingsway",
-          "kind": "open question",
-          "id": "OQ-019",
-          "text": "Should the platform support like-for-like sales calculations based on 52 weeks of trading as per US-019, or should it exclude stores closed for refit more than two weeks as per DEC-1?"
-        },
-        {
-          "engagement": "kingsway",
-          "kind": "open question",
-          "id": "OQ-020",
-          "text": "Who will own the product hierarchy and supplier-funded markdown netting decisions?"
-        },
-        {
-          "engagement": "kingsway",
-          "kind": "open question",
-          "id": "OQ-021",
-          "text": "Should the platform support like-for-like sales calculations based on stores trading for at least 52 weeks as per US-019, or should it exclude stores closed for refit for more than two weeks as per IMP-1?"
-        },
-        {
-          "engagement": "kingsway",
-          "kind": "open question",
-          "id": "OQ-022",
-          "text": "Should customer-level analytics be excluded from phase one as per DEC-2, or should the platform support GDPR erasure requests on the customer file as per US-010?"
+          "text": "For missing store-days such as Leeds on 21 June, should downstream datasets surface nulls, backfill after rerun, or apply any imputation/reporting annotation standard?"
         },
         {
           "engagement": "kingsway",
           "kind": "decision to approve",
           "id": "D-0001",
-          "text": "Run Retail DW in parallel for one quarter post go-live"
+          "text": "Run the legacy Retail DW in parallel for one quarter after go-live, then retire it"
         },
         {
           "engagement": "kingsway",
           "kind": "decision to approve",
           "id": "D-0002",
-          "text": "Use existing Fabric capacity (F64, UK South) for the project"
+          "text": "Use the existing Microsoft estate with Fabric capacity in UK South and Power BI"
         },
         {
           "engagement": "kingsway",
           "kind": "decision to approve",
           "id": "D-0003",
-          "text": "Defer customer analytics to phase two"
+          "text": "Deliver Power BI reports and a governed semantic model for self-serve"
         },
         {
           "engagement": "kingsway",
           "kind": "decision to approve",
           "id": "D-0004",
-          "text": "Exclude card fees and delivery income from net revenue"
+          "text": "Target business-hours availability"
         },
         {
           "engagement": "kingsway",
           "kind": "decision to approve",
           "id": "D-0005",
-          "text": "Confirm snapshot timing in writing"
+          "text": "Use the 'Kingsway\u2013KPMG Data Platform' Teams channel for project communication"
         },
         {
           "engagement": "kingsway",
           "kind": "decision to approve",
           "id": "D-0006",
-          "text": "Define like-for-like as 52 weeks trading excluding stores mid-refit"
+          "text": "Adopt a weekly 30-minute progress call and a fortnightly demo cadence"
         },
         {
           "engagement": "kingsway",
           "kind": "decision to approve",
           "id": "D-0007",
-          "text": "Implement product dimension as type-two dimension"
+          "text": "Confirm decisions within 3 working days of issuing a written summary"
         },
         {
           "engagement": "kingsway",
           "kind": "decision to approve",
           "id": "D-0008",
-          "text": "Roll guest orders up to an unknown customer bucket"
+          "text": "Defer customer-level analytics to phase two"
         },
         {
           "engagement": "kingsway",
           "kind": "decision to approve",
           "id": "D-0009",
-          "text": "Approve scope as written in the one-pager"
+          "text": "Use a nightly extract cadence for the Monday pack"
+        },
+        {
+          "engagement": "kingsway",
+          "kind": "decision to approve",
+          "id": "D-0010",
+          "text": "Define net revenue for the trading pack as gross takings excluding VAT after line-level discounts and before card fees"
+        },
+        {
+          "engagement": "kingsway",
+          "kind": "decision to approve",
+          "id": "D-0011",
+          "text": "Use a flat 1.2 divisor to remove VAT from standard-rated sales"
+        },
+        {
+          "engagement": "kingsway",
+          "kind": "decision to approve",
+          "id": "D-0012",
+          "text": "Recognize returns in the week the return occurs"
+        },
+        {
+          "engagement": "kingsway",
+          "kind": "decision to approve",
+          "id": "D-0013",
+          "text": "Keep margin gross of supplier funding until CFO policy is provided"
+        },
+        {
+          "engagement": "kingsway",
+          "kind": "decision to approve",
+          "id": "D-0014",
+          "text": "Flag negative on-hand values at Glasgow as known behaviour"
+        },
+        {
+          "engagement": "kingsway",
+          "kind": "decision to approve",
+          "id": "D-0015",
+          "text": "Confirm snapshot timing in writing by email"
+        },
+        {
+          "engagement": "kingsway",
+          "kind": "decision to approve",
+          "id": "D-0016",
+          "text": "Review the draft model for both products at the design review on the thirtieth"
+        },
+        {
+          "engagement": "kingsway",
+          "kind": "decision to approve",
+          "id": "D-0017",
+          "text": "Keep the receipts feed at one row per delivery line"
+        },
+        {
+          "engagement": "kingsway",
+          "kind": "decision to approve",
+          "id": "D-0018",
+          "text": "Proceed with the signed-off scope one-pager"
+        },
+        {
+          "engagement": "kingsway",
+          "kind": "decision to approve",
+          "id": "D-0019",
+          "text": "Include sales analytics and daily stock snapshot in phase one"
+        },
+        {
+          "engagement": "kingsway",
+          "kind": "decision to approve",
+          "id": "D-0020",
+          "text": "Fix the like-for-like store definition"
         }
       ],
       "runs": [
+        "kingsway-2026-07-12-modelling-from-discovery",
+        "kingsway-2026-07-12-modelling-golden",
+        "kingsway-2026-07-12-discovery-gpt54",
         "kingsway-2026-07-10-gpt54"
       ]
     },
@@ -225,10 +234,10 @@
       "name": "meridian",
       "client": "Meridian Capital",
       "project": "Fabric Data Platform \u2014 Adviser Analytics",
-      "live_path": "/Users/maria/Documents/repos/work/fabric-data-platform-agents-e2e/examples/engagements/meridian/requirements-catalog.yaml",
+      "live_path": "/Users/maria/Documents/repos/work/fabric-data-platform-agents-live/examples/engagements/meridian/requirements-catalog.yaml",
       "live_is_agent_output": false,
       "live_run_id": null,
-      "golden_path": "/Users/maria/Documents/repos/work/fabric-data-platform-agents-e2e/examples/engagements/meridian/requirements-catalog.yaml",
+      "golden_path": "/Users/maria/Documents/repos/work/fabric-data-platform-agents-live/examples/engagements/meridian/requirements-catalog.yaml",
       "has_golden": false,
       "phase": "design_refinement",
       "health": {
@@ -287,8 +296,89 @@
   },
   "runs": [
     {
+      "id": "kingsway-2026-07-12-modelling-from-discovery",
+      "scores": {
+        "stage": "modelling",
+        "pct": 0,
+        "total": 7,
+        "counts": {},
+        "ok": false,
+        "traps_ok": 0,
+        "traps": 0,
+        "arts_ok": 2,
+        "arts": 2,
+        "keys_verified": 0,
+        "keys_unresolved": 0,
+        "mapping_files": 0
+      },
+      "run": {
+        "fixture": "kingsway",
+        "stage": "modelling",
+        "catalog": "runs/kingsway-2026-07-12-full-e2e/engagement/02-requirements/requirements-catalog.yaml",
+        "backend": "azure_openai",
+        "judgement_overlays": true,
+        "started_at": "2026-07-12T22:34:04",
+        "finished_at": "2026-07-12T22:34:04"
+      },
+      "produced": false
+    },
+    {
+      "id": "kingsway-2026-07-12-modelling-golden",
+      "scores": {
+        "stage": "modelling",
+        "pct": 29,
+        "total": 7,
+        "counts": {},
+        "ok": true,
+        "traps_ok": 0,
+        "traps": 0,
+        "arts_ok": 6,
+        "arts": 6,
+        "keys_verified": 8,
+        "keys_unresolved": 0,
+        "mapping_files": 14
+      },
+      "run": {
+        "fixture": "kingsway",
+        "stage": "modelling",
+        "catalog": "/Users/maria/Documents/repos/work/fabric-data-platform-agents-live/examples/engagements/kingsway/expected/requirements-catalog.yaml",
+        "backend": "azure_openai",
+        "judgement_overlays": true,
+        "started_at": "2026-07-12T22:33:57",
+        "finished_at": "2026-07-12T22:34:03"
+      },
+      "produced": false
+    },
+    {
+      "id": "kingsway-2026-07-12-discovery-gpt54",
+      "scores": {
+        "stage": "discovery",
+        "pct": 0,
+        "total": 33,
+        "counts": {
+          "missing": 33,
+          "extra": 0,
+          "changed": 0,
+          "matched": 0
+        },
+        "ok": false,
+        "traps_ok": 6,
+        "traps": 6,
+        "arts_ok": 6,
+        "arts": 7
+      },
+      "run": {
+        "fixture": "kingsway",
+        "backend": "azure_openai",
+        "started_at": "2026-07-12T22:17:37",
+        "finished_at": "2026-07-12T22:32:43"
+      },
+      "produced": true
+    },
+    {
       "id": "kingsway-2026-07-10-gpt54",
       "scores": {
+        "stage": "discovery",
         "pct": 0,
         "total": 33,
         "counts": {
@@ -313,255 +403,261 @@
     }
   ],
   "kpis": {
-    "runs_total": 1,
-    "avg_golden_match_pct": 0,
+    "runs_total": 4,
+    "avg_golden_match_pct": 7,
     "traps_pass_pct": 100,
-    "items_under_management": 106,
+    "items_under_management": 133,
     "citation_coverage_pct": 100,
-    "needs_human_total": 36
+    "needs_human_total": 37
   },
   "agent_health": [
     {
+      "stage": "catalog-maintain",
+      "ok": 13,
+      "failed": 1,
+      "skipped": 0,
+      "success_pct": 93
+    },
+    {
       "stage": "normalize",
-      "ok": 7,
+      "ok": 14,
       "failed": 0,
       "skipped": 0,
       "success_pct": 100
     },
     {
       "stage": "extract",
-      "ok": 7,
+      "ok": 14,
       "failed": 0,
       "skipped": 0,
       "success_pct": 100
     },
     {
       "stage": "contradiction-find",
-      "ok": 7,
-      "failed": 0,
-      "skipped": 0,
-      "success_pct": 100
-    },
-    {
-      "stage": "catalog-maintain",
-      "ok": 7,
+      "ok": 14,
       "failed": 0,
       "skipped": 0,
       "success_pct": 100
     },
     {
       "stage": "decision-track",
-      "ok": 7,
+      "ok": 13,
       "failed": 0,
       "skipped": 0,
       "success_pct": 100
     },
     {
       "stage": "sync-decision-index",
-      "ok": 7,
+      "ok": 13,
       "failed": 0,
       "skipped": 0,
       "success_pct": 100
     },
     {
       "stage": "gap-analyse",
-      "ok": 7,
+      "ok": 13,
       "failed": 0,
       "skipped": 0,
       "success_pct": 100
     }
   ],
   "ingest_speed_s": {
-    "questionnaire": 80.4,
-    "transcript": 68.3,
-    "email": 42.8
+    "questionnaire": 84.7,
+    "transcript": 95.2,
+    "email": 96.5
   },
   "needs_human": [
     {
       "engagement": "kingsway",
       "kind": "open question",
       "id": "OQ-001",
-      "text": "Who will take long-term ownership of the product master (S-2), as James Okonkwo is currently interim?"
+      "text": "What is the authoritative business definition of like-for-like sales for the trading pack?"
     },
     {
       "engagement": "kingsway",
       "kind": "open question",
       "id": "OQ-002",
-      "text": "What specific reconciliation rules should be applied to align sales and stock numbers?"
+      "text": "What exact revenue, margin, and discount definitions should be used so outputs match management accounts?"
     },
     {
       "engagement": "kingsway",
       "kind": "open question",
       "id": "OQ-003",
-      "text": "What is the expected process for handling GDPR erasure requests on the customer file?"
+      "text": "What source or business rule should be used to repair the current margin-report failure when clearance lines hit discontinued SKUs?"
     },
     {
       "engagement": "kingsway",
       "kind": "open question",
       "id": "OQ-004",
-      "text": "Should the Monday trading pack include week-on-week sales, or only like-for-like sales as specified in the existing catalog requirement US-006?"
+      "text": "Should revenue for the pack include or exclude card fees and supplier funding, per Finance's view?"
     },
     {
       "engagement": "kingsway",
       "kind": "open question",
       "id": "OQ-005",
-      "text": "Should the platform preserve price and cost history in the product master (US-009), or maintain it directly in the platform as stated in REQ-5?"
+      "text": "How should like-for-like treat store closures and refits in addition to the fifty-two-week rule?"
     },
     {
       "engagement": "kingsway",
       "kind": "open question",
       "id": "OQ-006",
-      "text": "Does the inclusion of customer data constraints in REQ-10 conflict with the approved decision to defer customer analytics to phase two?"
+      "text": "Who owns the product hierarchy: trading or merchandising?"
     },
     {
       "engagement": "kingsway",
       "kind": "open question",
       "id": "OQ-007",
-      "text": "Who owns the product hierarchy \u2014 trading or merchandising?"
+      "text": "Should supplier-funded markdown be netted off margin, and what is the exact treatment Finance requires?"
     },
     {
       "engagement": "kingsway",
       "kind": "open question",
       "id": "OQ-008",
-      "text": "What is the final definition of revenue, considering Mark in finance's views on card fees and supplier funding?"
+      "text": "How should the model handle the known orphan store Croydon, which exists in StockRoom but is missing from the store list, across both sales and stock products?"
     },
     {
       "engagement": "kingsway",
       "kind": "open question",
       "id": "OQ-009",
-      "text": "What is the final definition of net revenue for the trading pack, considering the conflict between US-020 and REQ-1?"
+      "text": "What remediation or business handling should apply when a store snapshot day is blank, such as Leeds on the twenty-first, beyond tolerating it in days-of-cover logic?"
     },
     {
       "engagement": "kingsway",
       "kind": "open question",
       "id": "OQ-010",
-      "text": "Should supplier-funded markdowns net off margin in the trading pack?"
+      "text": "Who owns correction of Glasgow shrinkage adjustments that create negative on-hand values, given Stock office are supposed to correct them and mostly do not?"
     },
     {
       "engagement": "kingsway",
       "kind": "open question",
       "id": "OQ-011",
-      "text": "How should the platform reconcile the requirement to provide a trusted daily stock/availability view (US-001) with the new requirement to provide yesterday's stock position for every store and SKU before the 8:30 trade call (REQ-1)?"
+      "text": "What is the required business handling for negative qty_on_hand at Glasgow (ST-0006): preserve as-is in reporting, cap at zero in curated outputs, or expose both raw and adjusted values?"
     },
     {
       "engagement": "kingsway",
       "kind": "open question",
       "id": "OQ-012",
-      "text": "Should the platform prioritize maintaining 13 months of daily snapshots for year-on-year availability analysis (REQ-5) or preserving price and cost history as it changes in the product master (US-009)?"
-    },
-    {
-      "engagement": "kingsway",
-      "kind": "open question",
-      "id": "OQ-013",
-      "text": "How should the platform handle the conflict between the requirement to reconcile sales and stock numbers (US-013) and the implied requirement to integrate the stock product with the sales product for days-of-cover calculations (IMP-1)?"
-    },
-    {
-      "engagement": "kingsway",
-      "kind": "open question",
-      "id": "OQ-014",
-      "text": "What specific format and fields are required for the daily stock position screen?"
-    },
-    {
-      "engagement": "kingsway",
-      "kind": "open question",
-      "id": "OQ-015",
-      "text": "How should the system handle orphan stores like Croydon that are in StockRoom but not on the store list?"
-    },
-    {
-      "engagement": "kingsway",
-      "kind": "open question",
-      "id": "OQ-016",
-      "text": "Should the system handle negative qty_on_hand values for Glasgow (ST-0006) as valid data (IMP-1), or flag them as a known behavior rather than a data error (US-041)?"
-    },
-    {
-      "engagement": "kingsway",
-      "kind": "open question",
-      "id": "OQ-017",
-      "text": "Should the product dimension be implemented as a type-two dimension as per DEC-2, or is there a conflict with REQ-4, which also specifies a type-two implementation but was newly extracted?"
-    },
-    {
-      "engagement": "kingsway",
-      "kind": "open question",
-      "id": "OQ-018",
-      "text": "Should the platform preserve price and cost history in the product master as per US-009, or should it implement the product dimension as a type-two dimension with effective-dated rows and a current flag as per REQ-4?"
-    },
-    {
-      "engagement": "kingsway",
-      "kind": "open question",
-      "id": "OQ-019",
-      "text": "Should the platform support like-for-like sales calculations based on 52 weeks of trading as per US-019, or should it exclude stores closed for refit more than two weeks as per DEC-1?"
-    },
-    {
-      "engagement": "kingsway",
-      "kind": "open question",
-      "id": "OQ-020",
-      "text": "Who will own the product hierarchy and supplier-funded markdown netting decisions?"
-    },
-    {
-      "engagement": "kingsway",
-      "kind": "open question",
-      "id": "OQ-021",
-      "text": "Should the platform support like-for-like sales calculations based on stores trading for at least 52 weeks as per US-019, or should it exclude stores closed for refit for more than two weeks as per IMP-1?"
-    },
-    {
-      "engagement": "kingsway",
-      "kind": "open question",
-      "id": "OQ-022",
-      "text": "Should customer-level analytics be excluded from phase one as per DEC-2, or should the platform support GDPR erasure requests on the customer file as per US-010?"
+      "text": "For missing store-days such as Leeds on 21 June, should downstream datasets surface nulls, backfill after rerun, or apply any imputation/reporting annotation standard?"
     },
     {
       "engagement": "kingsway",
       "kind": "decision to approve",
       "id": "D-0001",
-      "text": "Run Retail DW in parallel for one quarter post go-live"
+      "text": "Run the legacy Retail DW in parallel for one quarter after go-live, then retire it"
     },
     {
       "engagement": "kingsway",
       "kind": "decision to approve",
       "id": "D-0002",
-      "text": "Use existing Fabric capacity (F64, UK South) for the project"
+      "text": "Use the existing Microsoft estate with Fabric capacity in UK South and Power BI"
     },
     {
       "engagement": "kingsway",
       "kind": "decision to approve",
       "id": "D-0003",
-      "text": "Defer customer analytics to phase two"
+      "text": "Deliver Power BI reports and a governed semantic model for self-serve"
     },
     {
       "engagement": "kingsway",
       "kind": "decision to approve",
       "id": "D-0004",
-      "text": "Exclude card fees and delivery income from net revenue"
+      "text": "Target business-hours availability"
     },
     {
       "engagement": "kingsway",
       "kind": "decision to approve",
       "id": "D-0005",
-      "text": "Confirm snapshot timing in writing"
+      "text": "Use the 'Kingsway\u2013KPMG Data Platform' Teams channel for project communication"
     },
     {
       "engagement": "kingsway",
       "kind": "decision to approve",
       "id": "D-0006",
-      "text": "Define like-for-like as 52 weeks trading excluding stores mid-refit"
+      "text": "Adopt a weekly 30-minute progress call and a fortnightly demo cadence"
     },
     {
       "engagement": "kingsway",
       "kind": "decision to approve",
       "id": "D-0007",
-      "text": "Implement product dimension as type-two dimension"
+      "text": "Confirm decisions within 3 working days of issuing a written summary"
     },
     {
       "engagement": "kingsway",
       "kind": "decision to approve",
       "id": "D-0008",
-      "text": "Roll guest orders up to an unknown customer bucket"
+      "text": "Defer customer-level analytics to phase two"
     },
     {
       "engagement": "kingsway",
       "kind": "decision to approve",
       "id": "D-0009",
-      "text": "Approve scope as written in the one-pager"
+      "text": "Use a nightly extract cadence for the Monday pack"
+    },
+    {
+      "engagement": "kingsway",
+      "kind": "decision to approve",
+      "id": "D-0010",
+      "text": "Define net revenue for the trading pack as gross takings excluding VAT after line-level discounts and before card fees"
+    },
+    {
+      "engagement": "kingsway",
+      "kind": "decision to approve",
+      "id": "D-0011",
+      "text": "Use a flat 1.2 divisor to remove VAT from standard-rated sales"
+    },
+    {
+      "engagement": "kingsway",
+      "kind": "decision to approve",
+      "id": "D-0012",
+      "text": "Recognize returns in the week the return occurs"
+    },
+    {
+      "engagement": "kingsway",
+      "kind": "decision to approve",
+      "id": "D-0013",
+      "text": "Keep margin gross of supplier funding until CFO policy is provided"
+    },
+    {
+      "engagement": "kingsway",
+      "kind": "decision to approve",
+      "id": "D-0014",
+      "text": "Flag negative on-hand values at Glasgow as known behaviour"
+    },
+    {
+      "engagement": "kingsway",
+      "kind": "decision to approve",
+      "id": "D-0015",
+      "text": "Confirm snapshot timing in writing by email"
+    },
+    {
+      "engagement": "kingsway",
+      "kind": "decision to approve",
+      "id": "D-0016",
+      "text": "Review the draft model for both products at the design review on the thirtieth"
+    },
+    {
+      "engagement": "kingsway",
+      "kind": "decision to approve",
+      "id": "D-0017",
+      "text": "Keep the receipts feed at one row per delivery line"
+    },
+    {
+      "engagement": "kingsway",
+      "kind": "decision to approve",
+      "id": "D-0018",
+      "text": "Proceed with the signed-off scope one-pager"
+    },
+    {
+      "engagement": "kingsway",
+      "kind": "decision to approve",
+      "id": "D-0019",
+      "text": "Include sales analytics and daily stock snapshot in phase one"
+    },
+    {
+      "engagement": "kingsway",
+      "kind": "decision to approve",
+      "id": "D-0020",
+      "text": "Fix the like-for-like store definition"
     },
     {
       "engagement": "meridian",
