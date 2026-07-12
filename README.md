@@ -3,7 +3,11 @@
 A multi-agent platform that automates a Fabric/Medallion data-platform engagement
 end to end — from the **first client conversation** to a **built, tested table with
 a PR**. The work is organised as **three agent suites** over a shared core, mirroring
-the real engagement pipeline:
+the real engagement pipeline.
+
+**▶ Live showcase: [agents.shesmi.com](https://agents.shesmi.com)** — the operational
+console this repo generates: engagement catalogues, agent runs scored against golden
+references, and the platform docs, all rendered from real artefacts.
 
 ```
    DISCOVERY                MODELLING                     BUILD
@@ -26,7 +30,7 @@ build turns the mapping into a Fabric table and opens the PR.
 | Suite | Package | Does | Status |
 |---|---|---|---|
 | **Discovery** | `discovery/` | Ingests transcripts/emails/questionnaire → a citation-backed requirements catalogue + ADR decision log; surfaces contradictions & gaps | ✅ built (6 sub-agents + intake workflow + Foundry coordinator + Teams bot) |
-| **Modelling** | `modelling/` | The missing middle: source profiling → conceptual/logical model → source-to-target mapping files | 🟡 ticketed (#56410–13), skeleton only |
+| **Modelling** | `modelling/` | The missing middle: source profiling → conceptual/logical model → source-to-target mapping files | ✅ built (SourceProfiler → Modeller → SourceToTargetMapper); first scored runs 2026-07-12 |
 | **Build** | `build/` | ADO ticket → built + tested Fabric table → PR (8 agents + the 14-step `EndToEndTableWorkflow`) | ✅ built, shipping PRs |
 
 The shared **`core/`** holds the runtime, base agent, LLM client and guard rails —
@@ -43,7 +47,7 @@ src/data_platform_agents/
 │   ├── workflows/     intake (normalize → extract → … → gap-analyse)
 │   └── foundry/  teams/  normalizers/  schemas/  guards.py  scaffolder.py
 ├── modelling/       # SUITE 2 — missing middle  (modelling/README.md)
-│   └── agents/        source_profiler (#56411), modeller (#56412), mapper (#56413)
+│   └── agents/        source_profiler, modeller, source_to_target_mapper
 ├── build/           # SUITE 3 — ticket → table → PR  (build/README.md)
 │   ├── agents/        MappingParser, ConfigGenerator, PipelineValidator,
 │   │                  DebugEngineer, Executor, Observer, Reconciler, ADOIntegrator, …
@@ -53,7 +57,7 @@ src/data_platform_agents/
 └── cli.py           # dp-agents entry point
 
 examples/engagements/   # shared worked-example fixtures (Meridian)  — examples/README.md
-web/                    # discovery web surfaces: showcase + catalogue explorer — web/README.md
+web/                    # the operational console (live at agents.shesmi.com) — web/README.md
 templates/engagement/   # the per-engagement repo template discovery scaffolds from
 ```
 

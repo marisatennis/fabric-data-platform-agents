@@ -2,51 +2,29 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Modelling — docs</title>
-<link rel="icon" href="../brand/favicon.svg">
-<link rel="stylesheet" href="../brand/theme.css">
-<link rel="stylesheet" href="../shared/site.css">
+<link rel="icon" href="../brand/favicon.svg?v=3">
+<link rel="stylesheet" href="../brand/theme.css?v=3">
+<link rel="stylesheet" href="../shared/site.css?v=3">
 <style>body{margin:0;background:var(--bg);color:var(--ink)}
 a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}</style>
 </head><body>
-<div class="site-topbar"><a href="../index.html"><img src="../brand/logo.svg" alt="home"></a><nav><a href="../index.html">Overview</a><a href="../engagements/index.html">Engagements</a><a href="../runs/index.html">Runs</a><a href="../platform/index.html" class="on">Docs</a></nav></div>
-<div class="site-hero"><div class="wrap"><div class="crumbs" style="color:rgba(255,255,255,.75)"><a style="color:inherit" href="index.html">docs</a> / modelling</div><h1>Modelling</h1><div class='sub'>catalogue + source profiling → dimensional design + source-to-target mapping</div><div style="display:flex;gap:10px;align-items:center;margin:18px 0 0"><a href="../platform/discovery.html" style="text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:700;letter-spacing:.05em;color:var(--slate)">DISCOVERY</a><span style="color:var(--faint)">→</span><a href="../platform/modelling.html" style="text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:700;letter-spacing:.05em;background:var(--accent-soft);color:var(--accent);border-color:var(--accent)">MODELLING</a><span style="color:var(--faint)">→</span><a href="../platform/build.html" style="text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:700;letter-spacing:.05em;color:var(--slate)">BUILD</a></div></div></div>
-<main class="site-main"><div class="scard" style="margin-top:-30px"><h2>Modelling &amp; mapping suite (the missing middle)</h2>
-<p><b>Stage 2 of the pipeline</b> (<code>discovery → modelling → build</code>): turns an approved</p>
-<p><code>requirements-catalog.yaml</code> (the discovery output) into the **source-to-target</p>
-<p>mapping files** the build suite's <code>MappingParser</code> consumes. This is the bridge that</p>
-<p>was previously done by hand between discovery and build.</p>
-<p><b>Status: implemented.</b> Umbrella <b>#56410</b>.</p>
-<h3>Agents (<code>modelling/agents/</code>)</h3>
-<div class="panel" style="margin:14px 0"><table><tr><th>Agent</th><th>Ticket</th><th>Role</th></tr><tr><td><code>SourceProfiler</code></td><td>#56411</td><td>Read + profile the real source schemas (read-only); ground the catalogue's source (§3) and data-quality (§4) sections</td></tr><tr><td><code>Modeller</code></td><td>#56412</td><td>Approved requirements → entities, relationships, conformed dimensions/facts, keys, SCD intent (conceptual + logical model)</td></tr><tr><td><code>SourceToTargetMapper</code></td><td>#56413</td><td>Logical model + source schemas → gold mapping files (→ build)</td></tr></table></div>
-<p>The agents chain <b>SourceProfiler → Modeller → SourceToTargetMapper</b>, passing the</p>
-<p>profile report → logical model → mapping files through <code>AgentResult.artifacts</code></p>
-<p>(see <code>tests/modelling/test_pipeline.py</code>).</p>
-<h3>Design notes</h3>
-<ul>
-<li><b>Read-only source connectivity</b> via the <code>SourceConnector</code> protocol</li>
-<p>  (<code>profiling/connectors.py</code>): <code>SqliteSourceConnector</code> for synthetic sources</p>
-<p>  (tests) and <code>FabricSourceConnector</code> for real Fabric schemas + data (wraps the</p>
-<p>  build suite's <code>LakehouseQuery</code> SQL endpoint). No write path exists.</p>
-<li><b>Profiling is deterministic</b> (<code>profiling/profiler.py</code>) — null rates,</li>
-<p>  cardinality, candidate keys, PII, referential gaps are code, not model output.</p>
-<li><b>The logical model</b> (<code>schemas/logical_model.py</code>) mirrors the <code>logical_model:</code></li>
-<p>  block the real Meridian catalog carries (<code>examples/engagements/meridian/</code>).</p>
-<li><b>Testing needs no live Fabric / <code>az login</code></b> — sources are mocked with</li>
-<p>  synthetic in-memory SQLite shaped like the real Meridian systems. See the repo</p>
-<p>  <code>CLAUDE.md</code> "Modelling suite" section.</p>
+<div class="site-topbar"><a href="../index.html"><img src="../brand/logo.svg?v=3" alt="home"></a><nav><a href="../index.html">Overview</a><a href="../engagements/index.html">Engagements</a><a href="../runs/index.html">Runs</a><a href="../platform/index.html" class="on">Docs</a></nav></div>
+<div class="site-hero"><div class="wrap"><div class="crumbs" style="color:rgba(255,255,255,.75)"><a style="color:inherit" href="index.html">docs</a> / modelling</div><h1>Modelling</h1><div class='sub'>catalogue + source profiling → dimensional design + source-to-target mapping</div><div style="display:flex;gap:10px;align-items:center;margin:18px 0 0"><a href="../platform/discovery.html" style="text-decoration:none;border:1px solid rgba(255,255,255,.45);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:700;letter-spacing:.05em;color:rgba(255,255,255,.92)">DISCOVERY</a><span style="color:rgba(255,255,255,.6)">→</span><a href="../platform/modelling.html" style="text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:700;letter-spacing:.05em;background:#fff;color:var(--accent);border-color:#fff">MODELLING</a><span style="color:rgba(255,255,255,.6)">→</span><a href="../platform/build.html" style="text-decoration:none;border:1px solid rgba(255,255,255,.45);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:700;letter-spacing:.05em;color:rgba(255,255,255,.92)">BUILD</a></div></div></div>
+<main class="site-main"><div class="scard" style="margin-top:-30px"><h2>Modelling &amp; mapping suite</h2>
+<p style="max-width:76ch"><b>Stage 2 of the pipeline — the missing middle.</b> Modelling turns an approved <code>requirements-catalog.yaml</code> (the discovery output) into the source-to-target mapping files the build suite consumes. On a traditional engagement this bridge between requirements and build is done by hand; here three agents chain together — <b>SourceProfiler → Modeller → SourceToTargetMapper</b> — passing the profile report, then the logical model, then the mapping files down the line. The newest of the three suites: its first scored runs landed on 12&nbsp;July (see <a href="../runs/index.html">Runs</a>).</p>
+<h3>The three agents</h3>
+<div class="panel" style="margin:14px 0"><table><tr><th>Agent</th><th>Role</th></tr><tr><td><code>SourceProfiler</code></td><td>reads and profiles the real source schemas (strictly read-only) to ground the catalogue's source and data-quality sections</td></tr><tr><td><code>Modeller</code></td><td>turns approved requirements into entities, relationships, conformed dimensions and facts, keys, and SCD intent — the conceptual and logical model</td></tr><tr><td><code>SourceToTargetMapper</code></td><td>combines the logical model with the profiled source schemas to emit the gold mapping files build consumes</td></tr></table></div>
+<h3>Design principles</h3>
+<ul style="max-width:80ch">
+<li><b>Source access is read-only by construction</b> — a connector protocol with no write path: an in-memory SQLite connector for synthetic sources in tests, and a Fabric connector for real schemas and data.</li>
+<li><b>Profiling is deterministic code, not model output</b> — null rates, cardinality, candidate keys, PII flags and referential gaps are computed, so the model reasons over facts rather than inventing them.</li>
+<li><b>The logical model schema mirrors the real catalogue</b> — the same <code>logical_model</code> block the Meridian worked example carries.</li>
+<li><b>Fully testable offline</b> — sources are mocked with synthetic SQLite shaped like the real systems, so the whole suite runs without a live Fabric connection.</li>
 </ul>
-<h3>Known gaps / follow-ups</h3>
-<ul>
-<li>Profiling-derived data-quality findings embed evidence in the finding text; a</li>
-<p>  typed <code>ProfilingCitation</code> in the <code>SourceCitation</code> union would make it a</p>
-<p>  first-class citation.</p>
-<li>The mapper emits gold dim/fact mappings; bronze-ingest and silver-conform</li>
-<p>  mapping generation from silver entities is a natural extension.</p>
-<li>Source-system slug resolution (silver <code>source_system</code> routing key) is</li>
-<p>  best-effort from the silver-entity name until the catalog carries it explicitly.</p>
-<li><code>FabricSourceConnector</code> is unit-tested with a fake SQL client; live validation</li>
-<p>  against a real workspace needs <code>az login</code>.</p>
-</ul></div></main>
-<footer class="site-footer">Operational console · generated by <code>web/build.py</code>
-· data contract: <code>web/data/site-data.json</code></footer>
+<h3 id="artefacts">Deep dive: what a run produces</h3>
+<p style="max-width:76ch">A modelling run leaves three artefacts in the engagement repo, each consumed by the next step. The <b>profile report</b> is deterministic facts about the real sources — row counts, null rates, candidate keys, referential gaps — that ground everything downstream. The <b>conceptual and logical model</b> maps approved requirements to entities, relationships, conformed dimensions and facts, keys and SCD intent; it uses the same <code>logical_model</code> schema the requirements catalogue carries, so it cross-references catalogue items by ID. The <b>source-to-target mapping files</b> are the handover contract: one per gold table, precise enough that the <a href="build.html">build suite</a> can turn each into a tested Fabric table without human translation.</p>
+<p style="max-width:76ch">Because the catalogue and the logical model are platform-agnostic, this whole stage would survive a change of target platform — only the mappings' consumer (build) is Fabric-specific. The scored runs under <a href="../runs/index.html">Runs</a> show both modes: modelling from the golden catalogue, and modelling from a live discovery output.</p>
+<h3>Current limitations</h3>
+<p style="max-width:76ch" class="muted">The mapper currently emits gold-layer dimension and fact mappings — generating bronze-ingest and silver-conform mappings is the natural next step — and profiling-derived data-quality findings are not yet first-class typed citations. Both are tracked and honest: the run scorecards under <a href="../runs/index.html">Runs</a> show exactly where the suite stands today.</p></div></main>
+<footer class="site-footer">Data Platform Agents · built by Maria Barragan Rovira · <a href="https://github.com/marisatennis/fabric-data-platform-agents">source on GitHub</a></footer>
 </body></html>

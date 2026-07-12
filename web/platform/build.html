@@ -2,44 +2,41 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Build — docs</title>
-<link rel="icon" href="../brand/favicon.svg">
-<link rel="stylesheet" href="../brand/theme.css">
-<link rel="stylesheet" href="../shared/site.css">
+<link rel="icon" href="../brand/favicon.svg?v=3">
+<link rel="stylesheet" href="../brand/theme.css?v=3">
+<link rel="stylesheet" href="../shared/site.css?v=3">
 <style>body{margin:0;background:var(--bg);color:var(--ink)}
 a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}</style>
 </head><body>
-<div class="site-topbar"><a href="../index.html"><img src="../brand/logo.svg" alt="home"></a><nav><a href="../index.html">Overview</a><a href="../engagements/index.html">Engagements</a><a href="../runs/index.html">Runs</a><a href="../platform/index.html" class="on">Docs</a></nav></div>
-<div class="site-hero"><div class="wrap"><div class="crumbs" style="color:rgba(255,255,255,.75)"><a style="color:inherit" href="index.html">docs</a> / build</div><h1>Build</h1><div class='sub'>mapping → built, tested Fabric table → pull request</div><div style="display:flex;gap:10px;align-items:center;margin:18px 0 0"><a href="../platform/discovery.html" style="text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:700;letter-spacing:.05em;color:var(--slate)">DISCOVERY</a><span style="color:var(--faint)">→</span><a href="../platform/modelling.html" style="text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:700;letter-spacing:.05em;color:var(--slate)">MODELLING</a><span style="color:var(--faint)">→</span><a href="../platform/build.html" style="text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:700;letter-spacing:.05em;background:var(--accent-soft);color:var(--accent);border-color:var(--accent)">BUILD</a></div></div></div>
+<div class="site-topbar"><a href="../index.html"><img src="../brand/logo.svg?v=3" alt="home"></a><nav><a href="../index.html">Overview</a><a href="../engagements/index.html">Engagements</a><a href="../runs/index.html">Runs</a><a href="../platform/index.html" class="on">Docs</a></nav></div>
+<div class="site-hero"><div class="wrap"><div class="crumbs" style="color:rgba(255,255,255,.75)"><a style="color:inherit" href="index.html">docs</a> / build</div><h1>Build</h1><div class='sub'>mapping → built, tested Fabric table → pull request</div><div style="display:flex;gap:10px;align-items:center;margin:18px 0 0"><a href="../platform/discovery.html" style="text-decoration:none;border:1px solid rgba(255,255,255,.45);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:700;letter-spacing:.05em;color:rgba(255,255,255,.92)">DISCOVERY</a><span style="color:rgba(255,255,255,.6)">→</span><a href="../platform/modelling.html" style="text-decoration:none;border:1px solid rgba(255,255,255,.45);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:700;letter-spacing:.05em;color:rgba(255,255,255,.92)">MODELLING</a><span style="color:rgba(255,255,255,.6)">→</span><a href="../platform/build.html" style="text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:700;letter-spacing:.05em;background:#fff;color:var(--accent);border-color:#fff">BUILD</a></div></div></div>
 <main class="site-main"><div class="scard" style="margin-top:-30px"><h2>Build suite</h2>
-<p><b>Stage 3 of the pipeline</b> (<code>discovery → modelling → build</code>): turns an approved</p>
-<p>mapping/spec into a <b>built, tested Fabric table with a PR</b>, driven from an ADO</p>
-<p>ticket. This is the original, production suite — it ships PRs today to the</p>
-<p>sector-demo repos.</p>
-<h3>Agents</h3>
-<div class="panel" style="margin:14px 0"><table><tr><th>Agent (<code>build/agents/</code>)</th><th>Role</th></tr><tr><td><code>MappingParser</code></td><td>mapping doc (MD) → structured spec</td></tr><tr><td><code>ConfigGenerator</code></td><td>spec → delta-gen YAML</td></tr><tr><td><code>PipelineValidator</code></td><td>validates the YAML / schema</td></tr><tr><td><code>DebugEngineer</code></td><td>diagnoses failures, drives the self-correction loops</td></tr><tr><td><code>Executor</code></td><td>runs the template notebook in Fabric</td></tr><tr><td><code>Observer</code></td><td>reads build/DQ outcomes</td></tr><tr><td><code>Reconciler</code></td><td>gold reconciliation against a spec</td></tr><tr><td><code>ADOIntegrator</code></td><td>commit, tests, PR</td></tr><tr><td><code>Architect</code>, <code>DeltaGenDeveloper</code>, <code>PluginDeveloper</code>, <code>Coordinator</code></td><td>design review, engine/plugin dev, orchestration</td></tr></table></div>
-<p>Plus deterministic helpers: <code>WorkspacePoolManager</code>, <code>FabricUploader</code>.</p>
-<h3>Layout</h3>
-<pre style="background:#0f172a;color:#e2e8f0;border-radius:12px;padding:16px 18px;overflow-x:auto;font-size:12.5px;line-height:1.5"><code>
-build/
-├── agents/      # the agents above
-├── workflows/   # end_to_end_table (the 14-step), new_table, bug_fix, plugin_development
-├── foundry/     # Foundry coordinator + webhook (managed-runtime surface)
-└── tools/       # fabric_tools, silver_routing, yaml_tests, ado_tools, expr_lint,
-                 #   lakehouse_query, reconciliation, file_tools
-</code></pre>
-<h3>Entry points</h3>
-<pre style="background:#0f172a;color:#e2e8f0;border-radius:12px;padding:16px 18px;overflow-x:auto;font-size:12.5px;line-height:1.5"><code>
-# build / rebuild a table (verification mode skips the LLM YAML pipeline + PR)
-dp-agents process-ticket &lt;ticket-id&gt; --table &lt;name&gt; --layer &lt;silver|gold&gt; \
-    --from-yaml &lt;spec.yaml&gt; --skip-pr --repo-path &lt;data-platform-repo&gt;
-</code></pre>
-<pre style="background:#0f172a;color:#e2e8f0;border-radius:12px;padding:16px 18px;overflow-x:auto;font-size:12.5px;line-height:1.5"><code>
-from data_platform_agents.build.workflows import NewTableWorkflow, BugFixWorkflow
-</code></pre>
-<p>The 14-step <code>EndToEndTableWorkflow</code>, its two self-correction loops, the</p>
-<p><code>--from-yaml</code>/<code>--skip-pr</code> verification mode, silver routing, the YAML-derived DQ</p>
-<p>test compiler, auth, and the real-Fabric verification requirement are all</p>
-<p>documented in the repo-root <code><code>CLAUDE.md</code></code>.</p></div></main>
-<footer class="site-footer">Operational console · generated by <code>web/build.py</code>
-· data contract: <code>web/data/site-data.json</code></footer>
+<p style="max-width:76ch"><b>Stage 3 of the pipeline.</b> Build turns an approved mapping into a built, tested Fabric table with a pull request, driven from a work-item ticket. It is the original, production-hardened suite: a 14-step end-to-end workflow with two self-correction loops, where a debug engineer agent diagnoses failures and drives retries until the table builds, its data-quality tests pass, and the PR is opened.</p>
+<h3>The agents</h3>
+<div class="panel" style="margin:14px 0"><table><tr><th>Agent</th><th>Role</th></tr><tr><td><code>MappingParser</code></td><td>mapping doc (MD) → structured spec</td></tr><tr><td><code>ConfigGenerator</code></td><td>spec → delta-gen YAML</td></tr><tr><td><code>PipelineValidator</code></td><td>validates the YAML / schema</td></tr><tr><td><code>DebugEngineer</code></td><td>diagnoses failures, drives the self-correction loops</td></tr><tr><td><code>Executor</code></td><td>runs the template notebook in Fabric</td></tr><tr><td><code>Observer</code></td><td>reads build/DQ outcomes</td></tr><tr><td><code>Reconciler</code></td><td>gold reconciliation against a spec</td></tr><tr><td><code>ADOIntegrator</code></td><td>commit, tests, PR</td></tr><tr><td><code>Architect</code>, <code>DeltaGenDeveloper</code>, <code>PluginDeveloper</code>, <code>Coordinator</code></td><td>design review, engine/plugin dev, orchestration</td></tr></table></div>
+<p style="max-width:76ch">Deterministic helpers handle the plumbing around them — workspace pooling, artefact upload, lakehouse SQL, reconciliation — so the agents only make the judgement calls.</p>
+<h3>How a table ships</h3>
+<p style="max-width:76ch">A ticket names the table and layer. The mapping is parsed into a structured spec, the spec becomes declarative <a href="https://github.com/marisatennis/delta-gen">Delta-Gen</a> YAML, the YAML is validated and executed as a notebook run in Fabric, data-quality tests compiled from the same YAML are run against the built table, and the result is committed, tested and raised as a pull request. Failures at any step route through the debug engineer's self-correction loop rather than aborting the run. Alternative workflows reuse the same agents for smaller jobs: a new-table fast path, bug fixes, and plugin development for the engine itself.</p>
+<h3 id="workflow">Deep dive: the 14-step workflow</h3>
+<p style="max-width:76ch">This is the exact state machine (<code>EndToEndTableWorkflow</code>). Note the shape: <b>LLM agents only where reasoning is needed</b> (steps 1–3 and the debug loops), deterministic gates and infrastructure everywhere else — no tokens, no hallucination surface.</p>
+<div class="panel" style="margin:14px 0"><table>
+<tr><th style="width:34px">#</th><th>Step</th><th>Who</th><th style="width:110px">Kind</th></tr>
+<tr><td class="num">1</td><td><code>parse_mapping</code> — mapping doc → structured spec</td><td>MappingParser</td><td><span class="chip chg">LLM</span></td></tr>
+<tr><td class="num">2</td><td><code>generate_yaml</code> — spec → Delta-Gen YAML</td><td>ConfigGenerator</td><td><span class="chip chg">LLM</span></td></tr>
+<tr><td class="num">3</td><td><code>validate_schema</code> — YAML validated against the schema</td><td>PipelineValidator</td><td><span class="chip chg">LLM</span></td></tr>
+<tr><td class="num">4</td><td><code>lint_expressions</code> — expression lint over the YAML</td><td>ExprLint</td><td><span class="chip">gate</span></td></tr>
+<tr><td class="num">5</td><td><code>resolve_dependencies</code> — upstream tables present?</td><td>FabricClient</td><td><span class="chip">gate</span></td></tr>
+<tr><td class="num">6</td><td><code>lease_pool</code> — lease an isolated workspace</td><td>WorkspacePoolManager</td><td><span class="chip extra">infra</span></td></tr>
+<tr><td class="num">7</td><td><code>route_yaml</code> — YAML routed to its layer/source path</td><td>SilverRouter</td><td><span class="chip">gate</span></td></tr>
+<tr><td class="num">8</td><td><code>upload_yaml</code> — configs shipped to the lakehouse</td><td>FabricUploader</td><td><span class="chip extra">infra</span></td></tr>
+<tr><td class="num">9</td><td><code>run_layer</code> — template notebook executed in Fabric, polled</td><td>Executor</td><td><span class="chip extra">infra</span></td></tr>
+<tr><td class="num">10</td><td><code>observe_layer</code> — build + data-quality outcomes read back</td><td>Observer</td><td><span class="chip">gate</span></td></tr>
+<tr><td class="num">11</td><td><code>verify_table_built</code> — the table really exists, with rows</td><td>FabricClient</td><td><span class="chip">gate</span></td></tr>
+<tr><td class="num">12</td><td><code>reconcile</code> — gold output reconciled against the spec</td><td>Reconciler</td><td><span class="chip">gate</span></td></tr>
+<tr><td class="num">13</td><td><code>open_pr</code> — commit, tests, pull request</td><td>ADOIntegrator</td><td><span class="chip extra">infra</span></td></tr>
+<tr><td class="num">14</td><td><code>release_pool</code> — workspace returned (always, in <code>finally</code>)</td><td>WorkspacePoolManager</td><td><span class="chip extra">infra</span></td></tr>
+</table></div>
+<p style="max-width:76ch">Two <b>bounded self-correction loops</b> (at most 3 debug iterations each) wrap the fragile regions: <b>Loop A</b> around steps 2–4 — a validation or lint failure goes to the DebugEngineer, which diagnoses and regenerates the YAML; <b>Loop B</b> around steps 9–10 — a build failure or a failing data-quality verdict triggers diagnose-and-retry. Bounded loops mean a bad run ends with a clear failure report, never an infinite burn.</p>
+<p style="max-width:76ch" class="muted">A verification mode (<code>--from-yaml --skip-pr</code>) skips the LLM steps entirely and re-runs a known-good YAML through the build — used to verify infrastructure changes against real Fabric without spending tokens. Where this sits in the wider estate: see <a href="architecture.html">Architecture &amp; background</a>.</p></div></main>
+<footer class="site-footer">Data Platform Agents · built by Maria Barragan Rovira · <a href="https://github.com/marisatennis/fabric-data-platform-agents">source on GitHub</a></footer>
 </body></html>

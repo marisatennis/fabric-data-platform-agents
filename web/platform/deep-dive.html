@@ -4,26 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Discovery deep-dive — Data Platform Agents</title>
-<link rel="icon" href="../brand/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../brand/theme.css">
+<link rel="icon" href="../brand/favicon.svg?v=3" type="image/svg+xml">
+<link rel="stylesheet" href="../brand/theme.css?v=3">
+<link rel="stylesheet" href="../shared/site.css?v=3">
 <style>
   /* Brand tokens (colours / fonts / logo) live in brand/theme.css — edit there to re-theme. */
   *{box-sizing:border-box}
   body{margin:0;font-family:var(--sans);color:var(--ink);background:var(--bg);line-height:1.5}
   a{color:var(--navy2)}
-  header{background:linear-gradient(125deg,var(--navy2),var(--navy) 55%,var(--ink));color:#fff;padding:30px 24px 26px}
+  header{background:var(--grad-accent);color:#fff;padding:30px 24px 26px}
   header .wrap{max-width:1080px;margin:0 auto}
   header h1{margin:0 0 6px;font-size:30px;letter-spacing:-.02em}
   header p{margin:0;opacity:.92;max-width:760px}
   .pill{display:inline-block;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);
     padding:3px 10px;border-radius:999px;font-size:12px;margin:10px 6px 0 0}
-  nav{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line);
+  nav.ddnav{position:sticky;top:45px;z-index:20;background:#fff;border-bottom:1px solid var(--line);
     box-shadow:0 1px 0 rgba(13,30,80,.04)}
-  nav .wrap{max-width:1080px;margin:0 auto;display:flex;gap:4px;overflow-x:auto;padding:0 16px}
-  nav button{appearance:none;border:0;background:none;font:inherit;color:var(--slate);
+  nav.ddnav .wrap{max-width:1080px;margin:0 auto;display:flex;gap:4px;overflow-x:auto;padding:0 16px}
+  nav.ddnav button{appearance:none;border:0;background:none;font:inherit;color:var(--slate);
     padding:14px 14px;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;font-weight:600}
-  nav button:hover{color:var(--navy)}
-  nav button.active{color:var(--navy);border-bottom-color:var(--navy)}
+  nav.ddnav button:hover{color:var(--navy)}
+  nav.ddnav button.active{color:var(--navy);border-bottom-color:var(--navy)}
   main{max-width:1080px;margin:0 auto;padding:26px 16px 80px}
   section{display:block;margin-bottom:8px}
   
@@ -142,14 +143,11 @@ svg.erd .elab.broken{fill:#b91c1c;font-weight:700;cursor:pointer}
 </style>
 </head>
 <body>
-<div class="site-topbar"><a href="../index.html"><img src="../brand/logo.svg" alt="home"></a>
-  <nav><a href="../index.html">Home</a><a href="index.html" class="on">Docs</a>
-  <a href="../engagements/index.html">Engagements</a><a href="../runs/index.html">Runs</a></nav></div>
-<link rel="stylesheet" href="../shared/site.css">
+<div class="site-topbar"><a href="../index.html"><img src="../brand/logo.svg?v=3" alt="home"></a><nav class="stnav"><a href="../index.html">Overview</a><a href="../engagements/index.html">Engagements</a><a href="../runs/index.html">Runs</a><a href="../platform/index.html" class="on">Docs</a></nav></div>
 <header>
   <div class="wrap">
     <div class="brandbar">
-      <img src="../brand/logo-light.svg" alt="Data Platform Agents" class="logo">
+      <img src="../brand/logo-light.svg?v=3" alt="Data Platform Agents" class="logo">
       <span class="eyebrow">Microsoft Fabric · Data Platform</span>
     </div>
     <div style="font-size:13px;opacity:.75;margin-bottom:6px"><a href="index.html" style="color:inherit">docs</a> / discovery deep-dive</div><h1>Discovery Agent — deep dive</h1>
@@ -166,7 +164,7 @@ svg.erd .elab.broken{fill:#b91c1c;font-weight:700;cursor:pointer}
   </div>
 </header>
 
-<nav><div class="wrap" id="tabs" style="display:flex;gap:6px;flex-wrap:wrap;padding:10px 0">
+<nav class="ddnav"><div class="wrap" id="tabs" style="display:flex;gap:6px;flex-wrap:wrap;padding:10px 0">
   <a href="#overview" style="text-decoration:none"><button>What it does</button></a>
   <a href="#pipeline" style="text-decoration:none"><button>Pipeline</button></a>
   <a href="#inout" style="text-decoration:none"><button>Inputs &amp; outputs</button></a>
@@ -259,7 +257,7 @@ svg.erd .elab.broken{fill:#b91c1c;font-weight:700;cursor:pointer}
 <!-- STATUS -->
 
 
-<p class="foot">Generated from real end-to-end runs of the discovery agent on gpt-5.4 (Azure AI Foundry, ai-colleagues, uksouth). Open this file in any browser — no internet required.</p>
+<p class="foot">Generated from real end-to-end runs of the discovery agent on gpt-5.4 (Azure AI Foundry, uksouth).</p>
 </main>
 
 <script>

@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Requirements Catalogue — Meridian Capital</title>
-<link rel="icon" href="../../brand/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../brand/theme.css">
+<link rel="icon" href="../../brand/favicon.svg?v=3" type="image/svg+xml">
+<link rel="stylesheet" href="../../brand/theme.css?v=3">
+<link rel="stylesheet" href="../../shared/site.css?v=3">
 <style>
 
   /* Brand tokens (colours / fonts / logo) live in brand/theme.css — edit there to re-theme. */
@@ -17,7 +18,7 @@
   small{font-size:85%}
   .small{font-size:12px}
   .muted{color:var(--slate)} .mono{font-family:var(--mono);font-size:12.5px}
-  .top{position:sticky;top:0;z-index:40;background:var(--grad-accent,linear-gradient(125deg,var(--navy2),var(--navy)));color:#fff;
+  .top{position:sticky;top:45px;z-index:39;background:var(--grad-accent,linear-gradient(125deg,var(--navy2),var(--navy)));color:#fff;
     padding:14px 20px;display:flex;align-items:center;gap:16px;box-shadow:0 2px 10px rgba(12,35,60,.18)}
   .top .brandbar{display:flex;align-items:center;gap:12px}
   .top .logo{height:26px;width:auto;display:block}
@@ -27,11 +28,11 @@
   .top .spacer{flex:1}
   .top .back{color:#fff;text-decoration:none;font-size:13px;font-weight:600;opacity:.92;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:6px 12px;white-space:nowrap}
   .top .back:hover{background:rgba(255,255,255,.12)}
-  .subbar{background:#fff;border-bottom:1px solid var(--line);padding:10px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;position:sticky;top:54px;z-index:30}
+  .subbar{background:#fff;border-bottom:1px solid var(--line);padding:10px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;position:sticky;top:99px;z-index:30}
   .subbar .pill{font-size:11px}
   .subbar .stat{font-weight:700;color:var(--navy)}
   .layout{display:grid;grid-template-columns:264px 1fr;gap:0;align-items:start;max-width:1240px;margin:0 auto}
-  aside{position:sticky;top:104px;align-self:start;height:calc(100vh - 104px);overflow-y:auto;padding:18px 12px 40px;border-right:1px solid var(--line)}
+  aside{position:sticky;top:149px;align-self:start;height:calc(100vh - 149px);overflow-y:auto;padding:18px 12px 40px;border-right:1px solid var(--line)}
   .search{position:relative;margin-bottom:14px}
   .search input{width:100%;padding:9px 12px 9px 32px;border:1px solid var(--line);border-radius:9px;font:inherit;font-size:13px;background:#fff}
   .search input:focus{outline:none;border-color:var(--sky);box-shadow:0 0 0 3px rgba(0,184,245,.15)}
@@ -77,7 +78,7 @@
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
   .detail{padding:18px}
   .legend{font-size:12px;color:var(--slate);margin-top:6px}
-  .catbody h3{font-size:16px;color:var(--navy);margin:30px 0 8px;scroll-margin-top:120px;border-top:1px solid var(--line);padding-top:16px}
+  .catbody h3{font-size:16px;color:var(--navy);margin:30px 0 8px;scroll-margin-top:165px;border-top:1px solid var(--line);padding-top:16px}
   .catbody h3:first-of-type{border-top:0;margin-top:6px}
   table.cat{width:100%;border-collapse:collapse;font-size:12.5px}
   table.cat th{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--slate);text-align:left;border-bottom:2px solid var(--line);padding:6px 7px;white-space:nowrap}
@@ -95,15 +96,15 @@
   .cites{margin-top:4px;display:flex;gap:4px;flex-wrap:wrap}
   .retired td{opacity:.5}.retired .id{text-decoration:line-through}.sup{font-size:11px;color:#9d174d;margin-top:3px}
   .tg{font-size:12px;color:var(--slate);font-weight:400;margin-left:10px}
-  .srccard,.factcard{border:1px solid var(--line);border-radius:11px;padding:12px;margin-bottom:11px;background:#fcfdff;scroll-margin-top:120px}
+  .srccard,.factcard{border:1px solid var(--line);border-radius:11px;padding:12px;margin-bottom:11px;background:#fcfdff;scroll-margin-top:165px}
   .srchead{font-size:14px;display:flex;gap:7px;align-items:center;flex-wrap:wrap}
   .owners{display:flex;gap:20px;flex-wrap:wrap;margin:9px 0;font-size:12.5px}
   .owners .lab{display:block;font-size:10px;text-transform:uppercase;color:var(--slate)}
   .srcmeta{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--slate)}
-  .oq{border:1px solid var(--line);border-left:4px solid #f59e0b;border-radius:10px;padding:10px 12px;margin-bottom:9px;background:#fffdf6;scroll-margin-top:120px}
+  .oq{border:1px solid var(--line);border-left:4px solid #f59e0b;border-radius:10px;padding:10px 12px;margin-bottom:9px;background:#fffdf6;scroll-margin-top:165px}
   .oq.contra{border-left-color:#b91c1c;background:#fff6f6}
   .oqtop{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-bottom:3px}.qtext{font-weight:600}
-  tr[id]{scroll-margin-top:120px}
+  tr[id]{scroll-margin-top:165px}
   .flash{animation:fl 1.6s ease}@keyframes fl{0%,40%{background:#fff3bf!important}100%{background:transparent}}
   .raw{background:var(--ink);color:#dbe7ff;padding:14px;border-radius:10px;overflow:auto;font-family:var(--mono);font-size:11.5px;max-height:60vh;white-space:pre}
   svg.concept{width:100%;max-width:600px;height:auto;display:block;margin:0 auto}
@@ -127,7 +128,7 @@
   svg.erd .erel.broken{stroke:#b91c1c;stroke-dasharray:5 4}
   svg.erd .elab{font:10px var(--mono,monospace);fill:#475569}
   svg.erd .elab.broken{fill:#b91c1c;font-weight:700;cursor:pointer}
-  .lment{border:1px solid var(--line);border-radius:11px;padding:12px;margin-bottom:11px;background:#fcfdff;scroll-margin-top:120px}
+  .lment{border:1px solid var(--line);border-radius:11px;padding:12px;margin-bottom:11px;background:#fcfdff;scroll-margin-top:165px}
   .lment .mono{font-family:var(--mono);font-size:12px}
   .kbadge{font-family:var(--mono);font-size:10px;font-weight:700;border-radius:5px;padding:1px 6px;white-space:nowrap}
   .kbadge.pk{background:var(--accent);color:#fff}.kbadge.nk{background:#e7f0ff;color:var(--accent)}
@@ -150,7 +151,7 @@
 </style>
 </head>
 <body>
-<div class="site-topbar"><a href="../../index.html"><img src="../../brand/logo.svg" alt="home"></a><nav><a href="../../index.html">Overview</a><a href="../../engagements/index.html" class="on">Engagements</a><a href="../../runs/index.html">Runs</a><a href="../../platform/index.html">Docs</a></nav></div>
+<div class="site-topbar"><a href="../../index.html"><img src="../../brand/logo.svg?v=3" alt="home"></a><nav><a href="../../index.html">Overview</a><a href="../../engagements/index.html" class="on">Engagements</a><a href="../../runs/index.html">Runs</a><a href="../../platform/index.html">Docs</a></nav></div>
 <div class="top">
   <span class="eyebrow" style="border:none;padding:0">Requirements Catalogue</span>
   <span class="ttl">Meridian Capital</span>
@@ -167,6 +168,8 @@
   <span class="muted">·</span>
   <span class="muted small">rendered from the engagement <span class="mono">requirements-catalog.yaml</span> — click any <span class="reflink">ID</span> to follow a cross-reference</span>
 </div>
+
+<div style="margin:0;padding:12px 20px;font-size:13.5px;font-family:var(--sans);background:var(--accent-soft);color:var(--ink);border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><b style="color:var(--accent)">Reference catalogue</b><span>the Meridian Capital worked example that ships with the platform, at the <i>design_refinement</i> phase.</span><a href="index.html" style="font-weight:700">engagement hub →</a></div>
 
 <div class="layout">
   <aside>
