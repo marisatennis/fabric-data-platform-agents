@@ -175,3 +175,32 @@ scorecard next once tonight's run report lands.
 
 *Filing note:* I can create these in ADO (tagged, under an "Agent platform
 hardening" epic) on request — they deliberately were NOT auto-filed.
+
+### D4. Config drift: agent-framework defaults vocabulary vs engine defaults — MEDIUM
+**Type:** Contract. **Suites:** build (ConfigGenerator) + engine.
+The agents repo `config/settings.yaml` `yaml_defaults.columns` teaches
+`default_integer` / `default_timestamp` / `default_boolean`; the engine's
+`silver_defaults.yaml` defines only `default_string/int/decimal/date`. A YAML
+using the framework's vocabulary dies at macro expansion
+("Could not resolve '${defaults.columns.default_timestamp}'"). Found live on
+Kingsway silver; patched in the engagement defaults copy.
+*Accept:* one shared defaults contract (engine file is source of truth;
+framework vocabulary generated from it or validated against it in CI).
+
+### D5. silver/gold templates assume pre-created target schemas — LOW
+**Type:** Bug/docs. **Suite:** engine/platform.
+`saveAsTable("pos.pos_order")` fails with SCHEMA_NOT_FOUND on a fresh
+lakehouse — bronze-ingestion creates its schemas, silver/gold templates
+don't. Meridian worked because schemas pre-existed. Either template does
+`CREATE SCHEMA IF NOT EXISTS` on the target schema, or the deployment
+runbook gains an explicit schema-creation step (scripted in the eval via
+one-off `_setup-schemas-*` notebooks).
+
+### D1 addendum — environment binding
+The Executor fix needs BOTH bindings: `defaultLakehouse` (with `name`) AND
+`environment` — an unbound session runs the bare default env and the engine
+dies on `ModuleNotFoundError: pydantic`. Fixed in the same branch
+(`fix(build): Executor also binds the layer's published environment`).
+Diagnosis method worth keeping: `scripts/diag_kingsway_silver.py` replays the
+template phase-by-phase and writes the first traceback to
+`Files/diag/last-error.txt`.

@@ -1,0 +1,45 @@
+{
+  "workspaces": {
+    "bronze": "0607bfea-82e4-485d-9a89-33c89cacee9a",
+    "silver": "888955aa-3f9b-4929-a7a3-2201d8ec3f65",
+    "gold": "852f15e7-7e6e-462c-aae2-354422bfb5e1",
+    "log": "4ab21ca7-eb36-410d-80d1-e25449afe26b"
+  },
+  "items": {
+    "bronze": {
+      "lakehouse": "8abd0690-8565-4c9f-bb7d-a10a9944919e",
+      "sqlendpoint": "3e0d25ab-46e0-48e8-ad8c-f127ece9103d",
+      "notebooks": {
+        "bronze-ingestion": "fe424700-6b87-40b0-91ea-aa4b0ccee656",
+        "bronze-orchestrator": "5f090e94-46f1-420f-b99d-7c739c8a293e"
+      },
+      "environment": "a0b52113-015d-499b-9ba4-46a49a2c7e5a"
+    },
+    "silver": {
+      "lakehouse": "bba061aa-8087-4926-b67e-374413b02ec8",
+      "sqlendpoint": "f943cbb0-90d7-49bc-884e-c908fa11431c",
+      "notebooks": {
+        "silver-orchestrator": "35171c1c-e0b8-40f4-b73b-5212f1a330d1",
+        "silver-template": "83b80323-01f2-4f69-b635-16862013358d"
+      },
+      "environment": "c08f6a68-f740-4eff-bfc7-cf2230bef198"
+    },
+    "gold": {
+      "lakehouse": "ad38207d-e46c-4fae-afdb-31cea3e98ee9",
+      "sqlendpoint": "d3766246-da9a-4659-ad10-e57597758352",
+      "notebooks": {
+        "gold-template": "efd42718-9a55-4640-b7b6-92691df56bed",
+        "gold-orchestrator": "580adff1-b348-4569-a600-d67e24cd76dd"
+      },
+      "environment": "6c8ccb0c-06d7-471e-8eea-9c3cefdb7746"
+    },
+    "log": {
+      "lakehouse": "9d974ed3-44a1-445c-a4bc-a36dce7514c6",
+      "sqlendpoint": "0cf52050-480a-4f44-8ce7-7b099279ff84",
+      "notebooks": {
+        "log-orchestrator": "5068ae63-166c-453b-9664-e35fb6c0c962"
+      },
+      "environment": null
+    }
+  }
+}
