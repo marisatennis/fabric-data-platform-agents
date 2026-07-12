@@ -240,7 +240,8 @@ async def run_notebook_with_config(
     if environment_id:
         config["environment"] = {"id": environment_id, "workspaceId": ws_id}
     payload = {"executionData": {"configuration": config}} if config else {"executionData": {}}
-    url = f"{FABRIC_API_BASE}/workspaces/{ws_id}/items/{notebook_id}/jobs/instances"
+    url = (f"{FABRIC_API_BASE}/workspaces/{ws_id}/items/{notebook_id}"
+           f"/jobs/instances?jobType=RunNotebook")
     async with httpx.AsyncClient(timeout=120.0) as http:
         r = await _post(http, url, headers, payload)
         # poll the job instance
