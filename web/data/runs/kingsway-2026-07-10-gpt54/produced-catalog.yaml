@@ -1,0 +1,1520 @@
+frontmatter:
+  template_version: '0.2'
+  template_type: requirements-catalog
+  engagement:
+    client: Kingsway Retail Group
+    project: Fabric Data Platform — Sales & Stock Analytics
+    start_date: '2026-06-15'
+  phase: use_case
+  phase_signoff: {}
+  status: draft
+use_cases:
+- id: UC-001
+  title: Daily Stock and Availability View
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q1.2
+  linked_decisions: []
+- id: UC-002
+  title: Trading Pack Automation
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q1.2
+  linked_decisions: []
+- id: UC-003
+  title: Revenue and Margin Alignment
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q1.2
+  linked_decisions: []
+- id: UC-004
+  title: Trading Pack Delivery Timeline
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q1.3
+  linked_decisions: []
+- id: UC-005
+  title: Escalation Process
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q1.7
+  linked_decisions: []
+- id: UC-006
+  title: Enhanced Trading Pack Automation
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q2.2
+  linked_decisions: []
+- id: UC-007
+  title: Key Business Questions
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q2.3
+  linked_decisions: []
+- id: UC-008
+  title: Governed Semantic Model
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q5.2
+  linked_decisions: []
+- id: UC-009
+  title: Price and Cost History Preservation
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q5.4
+  linked_decisions: []
+- id: UC-010
+  title: GDPR Compliance
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q6.4
+  linked_decisions: []
+- id: UC-011
+  title: Data Residency Compliance
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q6.2
+  linked_decisions: []
+- id: UC-012
+  title: Data Availability and Trading Pack Timeliness
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q7.1
+  linked_decisions: []
+- id: UC-013
+  title: Sales and Stock Reconciliation
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q3.2
+  linked_decisions: []
+- id: UC-014
+  title: Error Handling for Data Ingestion
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q4.9 (S-4)
+  linked_decisions: []
+- id: UC-015
+  title: SKU and Historical Data Management
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q4.9 (S-2)
+  linked_decisions: []
+- id: UC-016
+  title: Timely Store Updates
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q4.9 (S-3)
+  linked_decisions: []
+- id: UC-017
+  title: System Capacity for Concurrent Users
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q7.4
+  linked_decisions: []
+- id: UC-018
+  title: Data Integration
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: '00:14:20.000'
+    quote: Vista and the web checkout write into the same order store, we can give
+      you a nightly extract off the modified date.
+  linked_decisions: []
+- id: UC-019
+  title: Sources and Data Quality
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: email
+    message_id: <KWR-FIN-20260617-0412@kingswayretail.co.uk>
+    quote: The POS extract carries till prices, which are VAT-inclusive. Divide by
+      1.2 for the standard-rated lines (everything we sell is standard-rated, so a
+      flat 1.2 is fine - do not overthink it).
+  linked_decisions: []
+- id: UC-020
+  title: Unified Data Model
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/design-review-2026-06-30.vtt
+    timestamp: '00:01:20.000'
+    quote: 'The shape we''re proposing: one sales fact at order-line grain, and a
+      daily stock snapshot fact, sharing the store and product dimensions.'
+  linked_decisions: []
+- id: UC-021
+  title: Sales Metrics Definition
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/design-review-2026-06-30.vtt
+    timestamp: '00:01:32.900'
+    quote: 'Sales metrics: net revenue, units, gross margin, discount.'
+  linked_decisions: []
+- id: UC-022
+  title: Stock Metrics Definition
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/design-review-2026-06-30.vtt
+    timestamp: '00:01:32.900'
+    quote: 'Stock metrics: on-hand, stockouts, days of cover, shrinkage.'
+  linked_decisions: []
+- id: UC-023
+  title: Revenue Reconciliation
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/design-review-2026-06-30.vtt
+    timestamp: '00:05:16.300'
+    quote: Agreed — an explicit unknown member on the customer dimension, revenue
+      never drops.
+  linked_decisions: []
+- id: UC-024
+  title: Scalability and Performance
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/design-review-2026-06-30.vtt
+    timestamp: '00:07:30.000'
+    quote: Volumes for sizing while everyone's here — order lines are about forty-six
+      million rows, three years back. Product master twenty-four thousand live SKUs.
+  linked_decisions: []
+- id: UC-025
+  title: Customer Analytics Exclusion
+  audience: TBD
+  sponsor:
+    name: TBD
+    role: sponsor
+  success_criteria: TBD
+  status: draft
+  source:
+  - type: email
+    message_id: <KWR-EXEC-20260701-0033@kingswayretail.co.uk>
+    quote: The loyalty data does not support it yet and I will not have the programme
+      dragged sideways.
+  linked_decisions: []
+user_stories:
+- superseded_by: US-035
+  id: US-001
+  story: Provide a trusted daily stock/availability view for the Supply Chain Director.
+  use_case: UC-001
+  owner:
+    name: TBD
+    role: Supply Chain Director
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q1.2
+  linked_decisions: []
+- id: US-002
+  story: Automate the Monday trading pack.
+  use_case: UC-002
+  owner:
+    name: TBD
+    role: Head of Trading Analytics
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q1.2
+  linked_decisions: []
+- superseded_by: US-020
+  id: US-003
+  story: Ensure revenue and margin definitions match the management accounts.
+  use_case: UC-003
+  owner:
+    name: TBD
+    role: Finance Controller
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q1.2
+  linked_decisions: []
+- id: US-004
+  story: Deliver the trading pack live for the August bank-holiday trading week, with
+    a hard stop before the Christmas trading freeze (mid-November).
+  use_case: UC-004
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q1.3
+  linked_decisions: []
+- id: US-005
+  story: Escalate to the exec sponsor group via Emma Riley if Sarah Whitfield or Dan
+    Hughes are unavailable for more than 5 working days.
+  use_case: UC-005
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q1.7
+  linked_decisions: []
+- superseded_by: US-018
+  id: US-006
+  story: Automate the Monday trading pack to include like-for-like sales, margin,
+    and discount by store, channel, and category, available by 09:00.
+  use_case: UC-006
+  owner:
+    name: TBD
+    role: Head of Trading Analytics
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q2.2
+  linked_decisions: []
+- id: US-007
+  story: 'Provide answers to key business questions: a) like-for-like sales by store
+    and channel, b) stock availability by SKU and store, c) margin impact of sales/markdowns.'
+  use_case: UC-007
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q2.3
+  linked_decisions: []
+- id: US-008
+  story: Provide a governed semantic model for self-serve Power BI reporting.
+  use_case: UC-008
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q5.2
+  linked_decisions: []
+- superseded_by: US-049
+  id: US-009
+  story: Preserve price and cost history as it changes in the product master.
+  use_case: UC-009
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q5.4
+  linked_decisions: []
+- superseded_by: US-055
+  id: US-010
+  story: Support GDPR erasure requests on the customer file.
+  use_case: UC-010
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q6.4
+  linked_decisions: []
+- superseded_by: US-026
+  id: US-011
+  story: Ensure all data remains in the UK (UK South) with no cross-region replication.
+  use_case: UC-011
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q6.2
+  linked_decisions: []
+- id: US-012
+  story: Ensure data availability by 07:00 UK each weekday, with the trading pack
+    out by 09:00 Monday.
+  use_case: UC-012
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q7.1
+  linked_decisions: []
+- id: US-013
+  story: Implement a mechanism to reconcile sales and stock numbers, as they currently
+    come from different spreadsheets and do not align.
+  use_case: UC-013
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q3.2
+  linked_decisions: []
+- id: US-014
+  story: Provide a robust error-handling mechanism for data ingestion to address issues
+    like missing store-night snapshots in StockRoom.
+  use_case: UC-014
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q4.9 (S-4)
+  linked_decisions: []
+- superseded_by: US-022
+  id: US-015
+  story: Implement a process to handle duplicate SKU rows and preserve historical
+    price/cost data in the product master.
+  use_case: UC-015
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q4.9 (S-2)
+  linked_decisions: []
+- superseded_by: US-028
+  id: US-016
+  story: Develop a process to ensure new stores appear promptly in the property store
+    list.
+  use_case: UC-016
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q4.9 (S-3)
+  linked_decisions: []
+- id: US-017
+  story: Ensure the system can handle ~80 concurrent report users on Monday mornings.
+  use_case: UC-017
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: questionnaire
+    ref: Q7.4
+  linked_decisions: []
+- id: US-018
+  story: Automate the Monday trading pack to be ready by 9 AM, including week-on-week
+    and like-for-like sales by store and channel, with margin.
+  use_case: UC-006
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: '00:02:05.000'
+    quote: What I actually need is week-on-week and like-for-like sales by store and
+      by channel, with margin, every Monday morning. That's the pack in one sentence.
+  linked_decisions: []
+- superseded_by: US-056
+  id: US-019
+  story: Ensure the platform supports like-for-like sales calculations, counting only
+    stores that have been trading for at least 52 weeks.
+  use_case: UC-007
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: '00:03:18.000'
+    quote: Our rule is simple — like-for-like should only count stores that have been
+      trading for at least fifty-two weeks.
+  linked_decisions: []
+- superseded_by: US-029
+  id: US-020
+  story: Define revenue in the trading pack as net revenue excluding VAT, after line
+    discounts, and confirm this definition with finance.
+  use_case: UC-003
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: '00:04:02.000'
+    quote: For the pack we report net revenue excluding VAT, after line discounts.
+      That's what commercial bonuses are paid on, so it matters that it's right.
+  linked_decisions: []
+- id: US-021
+  story: Ensure the platform supports gross margin calculations by category, using
+    the cost at the time of sale rather than the current cost.
+  use_case: UC-003
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: '00:06:24.000'
+    quote: The other one that keeps going wrong is margin. I want gross margin by
+      category, and it has to use the cost that was true when we sold it, not today's
+      cost.
+  linked_decisions: []
+- id: US-022
+  story: Handle duplicate rows in the product file by using the row with the later
+    updated date as the live one.
+  use_case: UC-015
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: '00:07:59.300'
+    quote: The row with the later updated date is the live one. The February row is
+      the stale one.
+  linked_decisions: []
+- id: US-023
+  story: Ensure the platform can handle SKUs in the sales feed that do not exist in
+    the product master, such as discontinued stock.
+  use_case: UC-015
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: '00:08:30.000'
+    quote: The margin report falls over every time someone sells a clearance line
+      that Merlin has already purged. Discontinued stock still goes through the tills
+      for months.
+  linked_decisions: []
+- id: US-024
+  story: Provide an online versus store sales split daily, not just in a monthly report.
+  use_case: UC-001
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: '00:10:05.000'
+    quote: On channels — I want the online versus store split every day, not buried
+      in a monthly deck.
+  linked_decisions: []
+- id: US-025
+  story: Include markdown spend in the trading pack, showing how much discount was
+    given away in sales, by category.
+  use_case: UC-006
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: '00:11:00.000'
+    quote: Add markdown spend — how much discount we gave away in the sale, by category.
+  linked_decisions: []
+- id: US-026
+  story: Ensure customer data remains within the UK region and is not replicated outside
+    the UK.
+  use_case: UC-011
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: '00:17:10.000'
+    quote: One hard constraint from my side — customer data stays in the UK, that's
+      non-negotiable for legal.
+  linked_decisions: []
+- id: US-027
+  story: The platform must integrate with multiple data sources, including Vista,
+    web checkout, Merlin, and the store list in SharePoint.
+  use_case: UC-018
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: '00:14:20.000'
+    quote: Vista and the web checkout write into the same order store, we can give
+      you a nightly extract off the modified date.
+  linked_decisions: []
+- id: US-028
+  story: The platform should support effective-dated dimensions for stores to handle
+    late updates to the store list.
+  use_case: UC-016
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    timestamp: '00:09:20.000'
+    quote: Croydon opened on the fifth of June and it still isn't on the Property
+      list. Anything joining sales to the store file drops Croydon on the floor.
+  linked_decisions: []
+- id: US-029
+  story: Net revenue for the trading pack is defined as gross takings excluding VAT,
+    after line-level discounts, before card fees.
+  use_case: UC-003
+  owner:
+    name: TBD
+    role: finance
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: email
+    message_id: <KWR-FIN-20260617-0412@kingswayretail.co.uk>
+    quote: 'Net revenue for the trading pack is: gross takings excluding VAT, after
+      line-level discounts, before card fees.'
+  linked_decisions: []
+- id: US-030
+  story: Do not net card fees or delivery income into net revenue as they sit in a
+    different line in the management accounts.
+  use_case: UC-003
+  owner:
+    name: TBD
+    role: finance
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: email
+    message_id: <KWR-FIN-20260617-0412@kingswayretail.co.uk>
+    quote: Do not net card fees or delivery income into it - those sit in a different
+      line in the management accounts and mixing them is how the old Retail DW lost
+      everyone's trust.
+  linked_decisions: []
+- id: US-031
+  story: Divide POS extract till prices by 1.2 to calculate VAT-exclusive revenue
+    for standard-rated lines.
+  use_case: UC-019
+  owner:
+    name: TBD
+    role: data_engineer
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: email
+    message_id: <KWR-FIN-20260617-0412@kingswayretail.co.uk>
+    quote: The POS extract carries till prices, which are VAT-inclusive. Divide by
+      1.2 for the standard-rated lines (everything we sell is standard-rated, so a
+      flat 1.2 is fine - do not overthink it).
+  linked_decisions: []
+- id: US-032
+  story: Returns must net off revenue in the week the return happens, not the week
+    of the original sale.
+  use_case: UC-003
+  owner:
+    name: TBD
+    role: finance
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: email
+    message_id: <KWR-FIN-20260617-0412@kingswayretail.co.uk>
+    quote: Returns come through as negative quantity lines. They must net off revenue
+      in the week the return happens, not the week of the original sale.
+  linked_decisions: []
+- id: US-033
+  story: The system must support handling VAT calculations for standard-rated items
+    using a flat rate of 1.2.
+  use_case: UC-019
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: email
+    message_id: <KWR-FIN-20260617-0412@kingswayretail.co.uk>
+    quote: Divide by 1.2 for the standard-rated lines (everything we sell is standard-rated,
+      so a flat 1.2 is fine - do not overthink it).
+  linked_decisions: []
+- id: US-034
+  story: The system must be able to process negative quantity lines as returns and
+    adjust revenue accordingly.
+  use_case: UC-003
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: email
+    message_id: <KWR-FIN-20260617-0412@kingswayretail.co.uk>
+    quote: Returns come through as negative quantity lines. They must net off revenue
+      in the week the return happens, not the week of the original sale.
+  linked_decisions: []
+- id: US-035
+  story: Provide yesterday's stock position for every store and every SKU on one screen
+    before the 8:30 trade call. Include stock on hand, out-of-stock items, and where
+    cover is thin.
+  use_case: UC-001
+  owner:
+    name: TBD
+    role: Supply Chain Director
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    timestamp: '00:01:05.000'
+    quote: Concretely — I need yesterday's stock position for every store and every
+      SKU on one screen before the eight-thirty trade call. Stock on hand, what's
+      out of stock, and where cover is thin.
+  linked_decisions: []
+- id: US-036
+  story: Calculate and provide days of cover as stock on hand divided by average daily
+    sales over the last four weeks. Use this as an early-warning metric.
+  use_case: UC-001
+  owner:
+    name: TBD
+    role: Supply Chain Director
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    timestamp: '00:05:00.000'
+    quote: Then days of cover — stock on hand divided by average daily sales over
+      the last four weeks. That's the early-warning number, the trade call runs on
+      it.
+  linked_decisions: []
+- id: US-037
+  story: Track shrinkage as the difference between opening stock, receipts, sales,
+    and closing stock. Highlight discrepancies.
+  use_case: UC-001
+  owner:
+    name: TBD
+    role: Supply Chain Director
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    timestamp: '00:06:30.000'
+    quote: Last metric — shrinkage. Shrinkage is whatever went missing between deliveries,
+      sales and the count. Opening stock plus receipts, minus sales, minus closing
+      stock. If that's not zero, something walked.
+  linked_decisions: []
+- id: US-038
+  story: Maintain 13 months of daily snapshots for year-on-year availability analysis.
+    Beyond 13 months, keep monthly snapshots.
+  use_case: UC-019
+  owner:
+    name: TBD
+    role: Supply Chain Director
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    timestamp: '00:09:30.000'
+    quote: On history — keep thirteen months of daily snapshots so we can do year-on-year
+      availability. Beyond that, monthly is fine, I never look at a Tuesday from two
+      years ago.
+  linked_decisions: []
+- id: US-039
+  story: Ensure the stock product integrates with the sales product to calculate days
+    of cover accurately.
+  use_case: UC-001
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    timestamp: '00:05:40.000'
+    quote: Just flagging the obvious — cover needs the sales feed, stock alone won't
+      give you it. So the stock product depends on the sales product being right.
+  linked_decisions: []
+- superseded_by: US-043
+  id: US-040
+  story: Implement logic to handle missing snapshot days in the days-of-cover calculation.
+  use_case: UC-001
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    timestamp: '00:08:09.900'
+    quote: Good — so days-of-cover logic needs to tolerate a missing day rather than
+      treating it as zero stock.
+  linked_decisions: []
+- superseded_by: US-042
+  id: US-041
+  story: Flag negative on-hand quantities for Glasgow as a known behavior rather than
+    a data error.
+  use_case: UC-001
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    timestamp: '00:07:27.300'
+    quote: So negative on-hand at Glasgow is a known behaviour, not a load error.
+      We'll flag it, not fix it silently.
+  linked_decisions: []
+- id: US-042
+  story: The system must handle negative qty_on_hand values for the Glasgow store
+    (ST-0006) as valid data.
+  use_case: UC-001
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: email
+    message_id: <KWR-OPS-20260624-1187@kingswayretail.co.uk>
+    quote: 'Glasgow (ST-0006): the store posts shrinkage adjustments directly, so
+      you will see negative qty_on_hand there. These are real rows, not load corruption.'
+  linked_decisions: []
+- id: US-043
+  story: The system must account for occasional missing snapshot data for specific
+    store-days, such as the Leeds store (ST-0004) on 21 June.
+  use_case: UC-001
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: email
+    message_id: <KWR-OPS-20260624-1187@kingswayretail.co.uk>
+    quote: 'Leeds (ST-0004): the snapshot job failed on the night of 21 June, so that
+      store-day is blank in the feed. The job does not self-heal; a rerun needs raising
+      with ops. Expect this roughly twice a year.'
+  linked_decisions: []
+- id: US-044
+  story: The system must support the interpretation of qty_on_hand values as the closing
+    position of the previous trading day, not as live or opening positions.
+  use_case: UC-001
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: email
+    message_id: <KWR-OPS-20260624-1187@kingswayretail.co.uk>
+    quote: The StockRoom nightly snapshot job runs at approximately 02:00. The qty_on_hand
+      it writes is the closing position of the previous trading day. It is not a live
+      2am position and it is not the morning opening position.
+  linked_decisions: []
+- id: US-045
+  story: The system must handle receipts feed data with one row per delivery line,
+    with deliveries occurring on Mondays and Thursdays.
+  use_case: UC-019
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: email
+    message_id: <KWR-OPS-20260624-1187@kingswayretail.co.uk>
+    quote: 'Receipts feed is unchanged: one row per delivery line, deliveries land
+      Mondays and Thursdays.'
+  linked_decisions: []
+- id: US-046
+  story: The data model should include one sales fact at order-line grain and a daily
+    stock snapshot fact, sharing the store and product dimensions.
+  use_case: UC-020
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/design-review-2026-06-30.vtt
+    timestamp: '00:01:20.000'
+    quote: 'The shape we''re proposing: one sales fact at order-line grain, and a
+      daily stock snapshot fact, sharing the store and product dimensions.'
+  linked_decisions: []
+- id: US-047
+  story: 'The sales fact should include metrics: net revenue, units, gross margin,
+    and discount.'
+  use_case: UC-021
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/design-review-2026-06-30.vtt
+    timestamp: '00:01:32.900'
+    quote: 'Sales metrics: net revenue, units, gross margin, discount.'
+  linked_decisions: []
+- id: US-048
+  story: 'The stock fact should include metrics: on-hand, stockouts, days of cover,
+    and shrinkage.'
+  use_case: UC-022
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/design-review-2026-06-30.vtt
+    timestamp: '00:01:32.900'
+    quote: 'Stock metrics: on-hand, stockouts, days of cover, shrinkage.'
+  linked_decisions: []
+- id: US-049
+  story: The product dimension should be implemented as a type-two dimension with
+    effective-dated rows and a current flag.
+  use_case: UC-015
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/design-review-2026-06-30.vtt
+    timestamp: '00:04:10.000'
+    quote: keep the full price history as type two on product, Merlin can't do it
+      so the platform has to. Effective-dated rows, current flag, the standard pattern.
+  linked_decisions: []
+- id: US-050
+  story: The customer dimension should include an explicit unknown member to ensure
+    total revenue reconciles even for guest orders.
+  use_case: UC-023
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/design-review-2026-06-30.vtt
+    timestamp: '00:05:16.300'
+    quote: Agreed — an explicit unknown member on the customer dimension, revenue
+      never drops.
+  linked_decisions: []
+- superseded_by: US-054
+  id: US-051
+  story: The store and product tables should be conformed dimensions used by both
+    sales and stock facts to ensure consistency in reporting.
+  use_case: UC-020
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/design-review-2026-06-30.vtt
+    timestamp: '00:06:56.800'
+    quote: That's the conformed-dimension contract, and it's exactly what we're building.
+      Same d_store, same d_product, both facts.
+  linked_decisions: []
+- id: US-052
+  story: The platform should support handling large data volumes, including approximately
+    46 million order lines over three years and 24,000 live SKUs.
+  use_case: UC-024
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: transcript
+    sharepoint_url: https://contoso.sharepoint.com/sites/kingsway/transcripts/design-review-2026-06-30.vtt
+    timestamp: '00:07:30.000'
+    quote: Volumes for sizing while everyone's here — order lines are about forty-six
+      million rows, three years back. Product master twenty-four thousand live SKUs.
+  linked_decisions: []
+- id: US-053
+  story: 'Deliver two data products for phase one: sales analytics at order-line grain
+    and the daily stock snapshot.'
+  use_case: UC-020
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: email
+    message_id: <KWR-EXEC-20260701-0033@kingswayretail.co.uk>
+    quote: 'The two data products for phase one: sales analytics at order-line grain,
+      and the daily stock snapshot.'
+  linked_decisions: []
+- id: US-054
+  story: Ensure same store and product dimensions are used under both data products.
+  use_case: UC-020
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: email
+    message_id: <KWR-EXEC-20260701-0033@kingswayretail.co.uk>
+    quote: Same store and product dimensions under both - that point is not negotiable
+      and it is why we hired you.
+  linked_decisions: []
+- id: US-055
+  story: Exclude customer-level analytics from phase one.
+  use_case: UC-010
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: email
+    message_id: <KWR-EXEC-20260701-0033@kingswayretail.co.uk>
+    quote: Customer-level analytics stays out of phase one, as I said at kickoff.
+  linked_decisions: []
+- id: US-056
+  story: Implement the like-for-like definition for stores trading fifty-two weeks
+    or more, excluding any store closed for refit for more than two weeks.
+  use_case: UC-007
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: email
+    message_id: <KWR-EXEC-20260701-0033@kingswayretail.co.uk>
+    quote: 'The like-for-like definition agreed at Tuesday''s review: stores trading
+      fifty-two weeks or more, excluding any store closed for refit for more than
+      two weeks. Final, not to be reopened.'
+  linked_decisions: []
+- id: US-057
+  story: Ensure the loyalty data is not used in phase one analytics.
+  use_case: UC-025
+  owner:
+    name: TBD
+    role: stakeholder
+  linked_sources: []
+  linked_metrics: []
+  status: draft
+  source:
+  - type: email
+    message_id: <KWR-EXEC-20260701-0033@kingswayretail.co.uk>
+    quote: The loyalty data does not support it yet and I will not have the programme
+      dragged sideways.
+  linked_decisions: []
+sources: []
+data_quality_findings: []
+silver_entities: []
+facts: []
+dimensions: []
+nfrs: []
+open_questions:
+- id: OQ-001
+  question: Who will take long-term ownership of the product master (S-2), as James
+    Okonkwo is currently interim?
+  surfaced_from: questionnaire Q4.2 (S-2)
+  phase_to_resolve_in: data_custodians
+  status: open
+- id: OQ-002
+  question: What specific reconciliation rules should be applied to align sales and
+    stock numbers?
+  surfaced_from: questionnaire Q3.2
+  phase_to_resolve_in: design_refinement
+  status: open
+- id: OQ-003
+  question: What is the expected process for handling GDPR erasure requests on the
+    customer file?
+  surfaced_from: questionnaire Q6.4
+  phase_to_resolve_in: design_refinement
+  status: open
+- id: OQ-004
+  question: Should the Monday trading pack include week-on-week sales, or only like-for-like
+    sales as specified in the existing catalog requirement US-006?
+  surfaced_from: 'CONTRADICTION (requirement-vs-requirement, severity=medium): A)
+    Automate the Monday trading pack to include like-for-like sales, margin, and discount
+    by store, channel, and category, available by 09:00. [US-006]  ⟷  B) Automate
+    the Monday trading pack to be ready by 9 AM, including week-on-week and like-for-like
+    sales by store and channel, with margin. [transcript https://contoso.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    @ 00:02:05.000: "What I actually need is week-on-week and like-for-like sales
+    by store and by channel, with margin, every Monday morning. That''s the pack in
+    one sentence."]'
+  phase_to_resolve_in: use_case
+  status: open
+- id: OQ-005
+  question: Should the platform preserve price and cost history in the product master
+    (US-009), or maintain it directly in the platform as stated in REQ-5?
+  surfaced_from: 'CONTRADICTION (requirement-vs-requirement, severity=high): A) Preserve
+    price and cost history as it changes in the product master. [US-009]  ⟷  B) Maintain
+    price and cost history in the platform, effective-dated, to support accurate margin
+    calculations. [transcript https://contoso.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    @ 00:07:11.800: "So the platform has to keep price and cost history itself, effective-dated,
+    even though the source doesn''t."]'
+  phase_to_resolve_in: use_case
+  status: open
+- id: OQ-006
+  question: Does the inclusion of customer data constraints in REQ-10 conflict with
+    the approved decision to defer customer analytics to phase two?
+  surfaced_from: 'CONTRADICTION (requirement-vs-approved-decision, severity=high):
+    A) Ensure customer data remains within the UK region and is not replicated outside
+    the UK. [transcript https://contoso.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    @ 00:17:10.000: "One hard constraint from my side — customer data stays in the
+    UK, that''s non-negotiable for legal."]  ⟷  B) Customer analytics is deferred
+    to phase two, focusing on sales and stock first. [DEC-1]'
+  phase_to_resolve_in: use_case
+  status: open
+- id: OQ-007
+  question: Who owns the product hierarchy — trading or merchandising?
+  surfaced_from: 'transcript https://contoso.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    @ 00:18:00.000: ''Before we close — who actually owns the product hierarchy —
+    trading or merchandising?'''
+  phase_to_resolve_in: use_case
+  status: open
+- id: OQ-008
+  question: What is the final definition of revenue, considering Mark in finance's
+    views on card fees and supplier funding?
+  surfaced_from: 'transcript https://contoso.sharepoint.com/sites/kingsway/transcripts/kickoff-2026-06-16.vtt
+    @ 00:04:30.000: ''Before we carve that in stone — run it past Mark in finance
+    before we lock it in. He has views about card fees and supplier funding.'''
+  phase_to_resolve_in: use_case
+  status: open
+- id: OQ-009
+  question: What is the final definition of net revenue for the trading pack, considering
+    the conflict between US-020 and REQ-1?
+  surfaced_from: 'CONTRADICTION (requirement-vs-requirement, severity=high): A) Define
+    revenue in the trading pack as net revenue excluding VAT, after line discounts,
+    and confirm this definition with finance. [US-020]  ⟷  B) Net revenue for the
+    trading pack is defined as gross takings excluding VAT, after line-level discounts,
+    before card fees. [email <KWR-FIN-20260617-0412@kingswayretail.co.uk>: ''Net revenue
+    for the trading pack is: gross takings excluding VAT, after line-level discounts,
+    before card fees.'']'
+  phase_to_resolve_in: use_case
+  status: open
+- id: OQ-010
+  question: Should supplier-funded markdowns net off margin in the trading pack?
+  surfaced_from: 'email <KWR-FIN-20260617-0412@kingswayretail.co.uk>: "On James''s
+    supplier-funded markdown question: not settled. Some of the mid-season markdown
+    is recharged to suppliers and whether that nets off margin in the pack is a policy
+    question for the CFO, not me."'
+  phase_to_resolve_in: use_case
+  status: open
+- id: OQ-011
+  question: How should the platform reconcile the requirement to provide a trusted
+    daily stock/availability view (US-001) with the new requirement to provide yesterday's
+    stock position for every store and SKU before the 8:30 trade call (REQ-1)?
+  surfaced_from: 'CONTRADICTION (requirement-vs-requirement, severity=medium): A)
+    Provide a trusted daily stock/availability view for the Supply Chain Director.
+    [US-001]  ⟷  B) Provide yesterday''s stock position for every store and every
+    SKU on one screen before the 8:30 trade call. Include stock on hand, out-of-stock
+    items, and where cover is thin. [transcript https://contoso.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    @ 00:01:05.000: "Concretely — I need yesterday''s stock position for every store
+    and every SKU on one screen before the eight-thirty trade call. Stock on hand,
+    what''s out of stock, and where cover is thin."]'
+  phase_to_resolve_in: use_case
+  status: open
+- id: OQ-012
+  question: Should the platform prioritize maintaining 13 months of daily snapshots
+    for year-on-year availability analysis (REQ-5) or preserving price and cost history
+    as it changes in the product master (US-009)?
+  surfaced_from: 'CONTRADICTION (requirement-vs-requirement, severity=medium): A)
+    Preserve price and cost history as it changes in the product master. [US-009]  ⟷  B)
+    Maintain 13 months of daily snapshots for year-on-year availability analysis.
+    Beyond 13 months, keep monthly snapshots. [transcript https://contoso.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    @ 00:09:30.000: ''On history — keep thirteen months of daily snapshots so we can
+    do year-on-year availability. Beyond that, monthly is fine, I never look at a
+    Tuesday from two years ago.'']'
+  phase_to_resolve_in: sources_quality
+  status: open
+- id: OQ-013
+  question: How should the platform handle the conflict between the requirement to
+    reconcile sales and stock numbers (US-013) and the implied requirement to integrate
+    the stock product with the sales product for days-of-cover calculations (IMP-1)?
+  surfaced_from: 'CONTRADICTION (requirement-vs-requirement, severity=medium): A)
+    Implement a mechanism to reconcile sales and stock numbers, as they currently
+    come from different spreadsheets and do not align. [US-013]  ⟷  B) Ensure the
+    stock product integrates with the sales product to calculate days of cover accurately.
+    [transcript https://contoso.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    @ 00:05:40.000: "Just flagging the obvious — cover needs the sales feed, stock
+    alone won''t give you it. So the stock product depends on the sales product being
+    right."]'
+  phase_to_resolve_in: use_case
+  status: open
+- id: OQ-014
+  question: What specific format and fields are required for the daily stock position
+    screen?
+  surfaced_from: 'transcript https://contoso.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    @ 00:01:05.000: "Concretely — I need yesterday''s stock position for every store
+    and every SKU on one screen before the eight-thirty trade call. Stock on hand,
+    what''s out of stock, and where cover is thin."'
+  phase_to_resolve_in: design_refinement
+  status: open
+- id: OQ-015
+  question: How should the system handle orphan stores like Croydon that are in StockRoom
+    but not on the store list?
+  surfaced_from: 'transcript https://contoso.sharepoint.com/sites/kingsway/transcripts/stock-deepdive-2026-06-23.vtt
+    @ 00:08:40.000: ''And for continuity from last week — Croydon is in StockRoom
+    already but still not on the store list. So the orphan store hits both products,
+    sales and stock.'''
+  phase_to_resolve_in: sources_quality
+  status: open
+- id: OQ-016
+  question: Should the system handle negative qty_on_hand values for Glasgow (ST-0006)
+    as valid data (IMP-1), or flag them as a known behavior rather than a data error
+    (US-041)?
+  surfaced_from: 'CONTRADICTION (requirement-vs-requirement, severity=high): A) The
+    system must handle negative qty_on_hand values for the Glasgow store (ST-0006)
+    as valid data. [email <KWR-OPS-20260624-1187@kingswayretail.co.uk>: ''Glasgow
+    (ST-0006): the store posts shrinkage adjustments directly, so you will see negative
+    qty_on_hand there. These are real rows, not load corruption.'']  ⟷  B) Flag negative
+    on-hand quantities for Glasgow as a known behavior rather than a data error. [US-041]'
+  phase_to_resolve_in: use_case
+  status: open
+- id: OQ-017
+  question: Should the product dimension be implemented as a type-two dimension as
+    per DEC-2, or is there a conflict with REQ-4, which also specifies a type-two
+    implementation but was newly extracted?
+  surfaced_from: 'CONTRADICTION (requirement-vs-approved-decision, severity=high):
+    A) The product dimension will be implemented as a type-two dimension with effective-dated
+    rows and a current flag. [DEC-2]  ⟷  B) The product dimension should be implemented
+    as a type-two dimension with effective-dated rows and a current flag. [transcript
+    https://contoso.sharepoint.com/sites/kingsway/transcripts/design-review-2026-06-30.vtt
+    @ 00:04:10.000: "keep the full price history as type two on product, Merlin can''t
+    do it so the platform has to. Effective-dated rows, current flag, the standard
+    pattern."]'
+  phase_to_resolve_in: use_case
+  status: open
+- id: OQ-018
+  question: Should the platform preserve price and cost history in the product master
+    as per US-009, or should it implement the product dimension as a type-two dimension
+    with effective-dated rows and a current flag as per REQ-4?
+  surfaced_from: 'CONTRADICTION (requirement-vs-requirement, severity=high): A) Preserve
+    price and cost history as it changes in the product master. [US-009]  ⟷  B) The
+    product dimension should be implemented as a type-two dimension with effective-dated
+    rows and a current flag. [transcript https://contoso.sharepoint.com/sites/kingsway/transcripts/design-review-2026-06-30.vtt
+    @ 00:04:10.000: "keep the full price history as type two on product, Merlin can''t
+    do it so the platform has to. Effective-dated rows, current flag, the standard
+    pattern."]'
+  phase_to_resolve_in: use_case
+  status: open
+- id: OQ-019
+  question: Should the platform support like-for-like sales calculations based on
+    52 weeks of trading as per US-019, or should it exclude stores closed for refit
+    more than two weeks as per DEC-1?
+  surfaced_from: 'CONTRADICTION (requirement-vs-requirement, severity=high): A) Ensure
+    the platform supports like-for-like sales calculations, counting only stores that
+    have been trading for at least 52 weeks. [US-019]  ⟷  B) The like-for-like definition
+    will be 52 weeks of trading, excluding any store closed for refit more than two
+    weeks. [transcript https://contoso.sharepoint.com/sites/kingsway/transcripts/design-review-2026-06-30.vtt
+    @ 00:03:00.000: "Fine — fifty-two weeks trading and exclude any store closed for
+    refit more than two weeks. That covers Sarah''s case and keeps the rule mechanical.
+    I can live with that."]'
+  phase_to_resolve_in: use_case
+  status: open
+- id: OQ-020
+  question: Who will own the product hierarchy and supplier-funded markdown netting
+    decisions?
+  surfaced_from: 'transcript https://contoso.sharepoint.com/sites/kingsway/transcripts/design-review-2026-06-30.vtt
+    @ 00:08:15.000: "Open items we''re NOT closing today: product hierarchy ownership,
+    and supplier-funded markdown netting — still with Mark in finance."'
+  phase_to_resolve_in: data_custodians
+  status: open
+- id: OQ-021
+  question: Should the platform support like-for-like sales calculations based on
+    stores trading for at least 52 weeks as per US-019, or should it exclude stores
+    closed for refit for more than two weeks as per IMP-1?
+  surfaced_from: 'CONTRADICTION (requirement-vs-requirement, severity=high): A) Ensure
+    the platform supports like-for-like sales calculations, counting only stores that
+    have been trading for at least 52 weeks. [US-019]  ⟷  B) Implement the like-for-like
+    definition for stores trading fifty-two weeks or more, excluding any store closed
+    for refit for more than two weeks. [email <KWR-EXEC-20260701-0033@kingswayretail.co.uk>:
+    "The like-for-like definition agreed at Tuesday''s review: stores trading fifty-two
+    weeks or more, excluding any store closed for refit for more than two weeks. Final,
+    not to be reopened."]'
+  phase_to_resolve_in: use_case
+  status: open
+- id: OQ-022
+  question: Should customer-level analytics be excluded from phase one as per DEC-2,
+    or should the platform support GDPR erasure requests on the customer file as per
+    US-010?
+  surfaced_from: 'CONTRADICTION (requirement-vs-approved-decision, severity=high):
+    A) Support GDPR erasure requests on the customer file. [US-010]  ⟷  B) Customer-level
+    analytics will not be included in phase one. [email <KWR-EXEC-20260701-0033@kingswayretail.co.uk>:
+    ''Customer-level analytics stays out of phase one, as I said at kickoff.'']'
+  phase_to_resolve_in: use_case
+  status: open
+decision_log_index:
+- id: D-0001
+  title: Run Retail DW in parallel for one quarter post go-live
+  status: proposed
+  affects: []
+- id: D-0002
+  title: Use existing Fabric capacity (F64, UK South) for the project
+  status: proposed
+  affects: []
+- id: D-0003
+  title: Defer customer analytics to phase two
+  status: proposed
+  affects: []
+- id: D-0004
+  title: Exclude card fees and delivery income from net revenue
+  status: proposed
+  affects: []
+- id: D-0005
+  title: Confirm snapshot timing in writing
+  status: proposed
+  affects: []
+- id: D-0006
+  title: Define like-for-like as 52 weeks trading excluding stores mid-refit
+  status: proposed
+  affects: []
+- id: D-0007
+  title: Implement product dimension as type-two dimension
+  status: proposed
+  affects: []
+- id: D-0008
+  title: Roll guest orders up to an unknown customer bucket
+  status: proposed
+  affects: []
+- id: D-0009
+  title: Approve scope as written in the one-pager
+  status: proposed
+  affects: []

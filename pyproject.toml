@@ -1,0 +1,85 @@
+[project]
+name = "data-platform-agents"
+version = "0.1.0"
+description = "Multi-agent system for Fabric/Medallion data platform automation - generic framework usable across projects"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+dependencies = [
+    # Anthropic Claude SDK
+    "anthropic>=0.52.0",
+
+    # Azure DevOps integration (optional - for ticket management)
+    "azure-devops>=7.1.0b4",
+    "msrest>=0.7.1",
+    "azure-identity>=1.15.0",
+
+    # Microsoft Fabric integration
+    "semantic-link>=0.7.0",          # Fabric Python SDK
+    "azure-storage-file-datalake>=12.14.0",
+    "pyodbc>=5.0.0",                 # SQL endpoint (T-SQL via ODBC Driver 18 + AAD)
+
+    # Core utilities
+    "pydantic>=2.5.0",
+    "pyyaml>=6.0.1",
+    "httpx>=0.26.0",
+    "tenacity>=8.2.3",               # Retry logic
+    "structlog>=24.1.0",             # Structured logging
+
+    # Markdown/document parsing
+    "mistune>=3.0.0",                # Markdown parser
+    "tabulate>=0.9.0",
+
+    # Reference-document readers (discovery agent — #55781)
+    "python-docx>=1.1.0",            # .docx parser
+    "openpyxl>=3.1.0",               # .xlsx parser
+    "pypdf>=4.0.0",                  # .pdf text extraction (no OCR)
+
+    # Testing
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+    "pytest-mock>=3.12.0",
+    "respx>=0.20.0",                 # HTTP mocking
+]
+
+[project.optional-dependencies]
+dev = [
+    "ruff>=0.2.0",
+    "mypy>=1.8.0",
+    "pre-commit>=3.6.0",
+]
+
+# For Azure deployment
+azure = [
+    "azure-functions>=1.17.0",       # Azure Functions runtime
+    "azure-mgmt-containerinstance>=10.0.0",
+]
+
+# For the Foundry coordinator + ADO webhook entry-point
+foundry = [
+    "azure-ai-projects>=1.0.0",      # Foundry agent SDK
+    "fastapi>=0.110.0",              # webhook receiver
+    "uvicorn[standard]>=0.27.0",     # ASGI server
+]
+
+[project.scripts]
+dp-agents = "data_platform_agents.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/data_platform_agents"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true

@@ -1,0 +1,140 @@
+# Data Platform Agents Configuration
+# This file defines agent settings, paths, and defaults
+
+# Anthropic Claude settings
+anthropic:
+  # Default model for all agents (override per agent below)
+  default_model: claude-sonnet-4-20250514
+
+# Azure DevOps integration (optional - for ticket management)
+azure:
+  devops:
+    organization: ${AZURE_DEVOPS_ORG}
+    project: ${AZURE_DEVOPS_PROJECT}
+    pat: ${AZURE_DEVOPS_PAT}
+
+  # Microsoft Fabric
+  fabric:
+    workspace_id: ${FABRIC_WORKSPACE_ID}
+    lakehouse_id: ${FABRIC_LAKEHOUSE_ID}
+
+# Silver-layer routing — allowed source_system values for this engagement.
+# The routing helper (build/tools/silver_routing.py) writes silver YAMLs to
+# datalake/inputs/silver/{source_system}/{name}.yaml and rejects values not
+# in this set.
+#
+# Framework default = BM Fabric Data Platform (the architectural reference).
+# Engagements with different source_systems (e.g. Meridian: crm, custodian,
+# market, reference, targets) MUST override this — preferred via the
+# SILVER_ALLOWED_SOURCE_SYSTEMS env var (see .env.<layer> files) or by
+# editing this list in the engagement's own copy of settings.yaml. Do not
+# accumulate engagement values in the framework default.
+silver:
+  allowed_source_systems:
+    - salesforce
+    - sharepoint
+    - adls
+    - mapping
+    - transform
+
+# Data Platform paths (relative to REPO_PATH or absolute)
+paths:
+  # Where mapping files live
+  mapping_files: design/mapping
+  # Where YAML configs go
+  yaml_configs: datalake/inputs
+  # Where plugins are
+  plugins: datalake/libs/deltagen_helpers/plugins
+  # Control attributes
+  control_attributes: datalake/inputs/config/file_ingestion_control_attributes.csv
+
+# Agent-specific settings
+agents:
+  # Mapping Parser - precise extraction, low temperature
+  mappingparser:
+    model: claude-sonnet-4-20250514
+    temperature: 0.1
+    max_tokens: 4096
+
+  # Config Generator - creative but structured
+  configgenerator:
+    model: claude-sonnet-4-20250514
+    temperature: 0.2
+    max_tokens: 8192
+
+  # Architect - deeper reasoning for design review
+  architect:
+    model: claude-sonnet-4-20250514
+    temperature: 0.3
+    max_tokens: 4096
+
+  # Pipeline Validator - precise checking
+  pipelinevalidator:
+    model: claude-sonnet-4-20250514
+    temperature: 0.1
+    max_tokens: 4096
+
+  # Debug Engineer - analytical
+  debugengineer:
+    model: claude-sonnet-4-20250514
+    temperature: 0.2
+    max_tokens: 4096
+
+  # Plugin Developer - code generation
+  plugindeveloper:
+    model: claude-sonnet-4-20250514
+    temperature: 0.2
+    max_tokens: 8192
+
+  # Delta-Gen Developer - framework development
+  deltagendeveloper:
+    model: claude-sonnet-4-20250514
+    temperature: 0.2
+    max_tokens: 8192
+
+  # ADO Integrator - simple structured tasks
+  adointegrator:
+    model: claude-haiku-4-5-20251001
+    temperature: 0.1
+    max_tokens: 2048
+
+  # Coordinator - orchestration and routing
+  coordinator:
+    model: claude-sonnet-4-20250514
+    temperature: 0.2
+    max_tokens: 4096
+
+# Workflow settings
+workflows:
+  # Maximum validation/fix iterations
+  max_iterations: 5
+
+  # Default validation level
+  default_validation_level: schema  # syntax_only, schema, full
+
+# Defaults for YAML generation
+yaml_defaults:
+  # Default policy settings
+  policies:
+    optimisation:
+      load_mode: merge
+      merge_strategy: update_changed
+    creation:
+      notebook_name: gold-template
+    orchestration:
+      batch: 1
+      active: true
+
+  # DQ defaults
+  dq:
+    rejected_table: "log.dq_rejected"
+    duplicates_table: "log.dq_duplicates"
+    log_sample_size: 100
+
+  # Column defaults
+  columns:
+    default_string: "Unknown"
+    default_date: "1900-01-01"
+    default_timestamp: "1900-01-01T00:00:00"
+    default_integer: -1
+    default_boolean: false

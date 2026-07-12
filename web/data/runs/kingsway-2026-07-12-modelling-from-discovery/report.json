@@ -1,0 +1,81 @@
+{
+  "run": {
+    "fixture": "kingsway",
+    "stage": "modelling",
+    "catalog": "runs/kingsway-2026-07-12-full-e2e/engagement/02-requirements/requirements-catalog.yaml",
+    "backend": "azure_openai",
+    "judgement_overlays": true,
+    "started_at": "2026-07-12T22:34:04",
+    "finished_at": "2026-07-12T22:34:04"
+  },
+  "stages": [
+    {
+      "stage": "modeller",
+      "success": true,
+      "seconds": 0.0,
+      "output": {
+        "entities": [],
+        "dimensions": [],
+        "facts": [],
+        "relationships": 0
+      },
+      "error": null
+    },
+    {
+      "stage": "mapper",
+      "success": true,
+      "seconds": 0.0,
+      "output": {
+        "mapping_files": [],
+        "count": 0,
+        "keys_verified": 0,
+        "keys_unresolved": 0
+      },
+      "error": null
+    }
+  ],
+  "cross_source_ground_truth": [
+    {
+      "ref": "order_lines.sku -> products.sku",
+      "orphan_values": [
+        "KW-0817",
+        "KW-0823",
+        "KW-0844"
+      ]
+    },
+    {
+      "ref": "orders.store_id -> stores.store_id",
+      "orphan_values": [
+        "ST-0011"
+      ]
+    },
+    {
+      "ref": "stock_daily.store_id -> stores.store_id",
+      "orphan_values": [
+        "ST-0011"
+      ]
+    }
+  ],
+  "source_mapping": {},
+  "unprofiled_source_systems": [
+    "inventory",
+    "pos",
+    "product_master",
+    "store_master"
+  ],
+  "dq_eval": {
+    "planted_total": 7,
+    "found": 0,
+    "matches": {
+      "DQ-001": null,
+      "DQ-002": null,
+      "DQ-003": null,
+      "DQ-004": null,
+      "DQ-005a": null,
+      "DQ-005b": null,
+      "DQ-006": null
+    },
+    "findings_produced": 0
+  },
+  "mapping_files_written": 0
+}

@@ -1,0 +1,463 @@
+{
+  "run": {
+    "fixture": "kingsway",
+    "backend": "azure_openai",
+    "started_at": "2026-07-12T22:17:37",
+    "finished_at": "2026-07-12T22:32:43"
+  },
+  "artifacts": [
+    {
+      "artifact": "2026-06-10-kingsway-intake.md",
+      "kind": "questionnaire",
+      "seconds": 88.9,
+      "stages": [
+        {
+          "name": "normalize",
+          "status": "ok",
+          "detail": ""
+        },
+        {
+          "name": "extract",
+          "status": "ok",
+          "detail": "42 cited items, 12 dropped"
+        },
+        {
+          "name": "contradiction-find",
+          "status": "ok",
+          "detail": "0 contradictions, 0 open questions added"
+        },
+        {
+          "name": "catalog-maintain",
+          "status": "ok",
+          "detail": "added=52 superseded=0 retired_by_decision=0 dup=0 contradictions=0 withdrawals=0 dropped=0"
+        },
+        {
+          "name": "decision-track",
+          "status": "ok",
+          "detail": "proposed=7 skipped=0"
+        },
+        {
+          "name": "sync-decision-index",
+          "status": "ok",
+          "detail": "7 index rows"
+        },
+        {
+          "name": "gap-analyse",
+          "status": "ok",
+          "detail": "52 gaps, 1 email drafts"
+        }
+      ],
+      "extracted": 42,
+      "requirements_added": 32,
+      "contradictions_open_questions": 0,
+      "decisions_proposed": 7,
+      "error": null
+    },
+    {
+      "artifact": "kickoff-2026-06-16.vtt",
+      "kind": "transcript",
+      "seconds": 163.2,
+      "stages": [
+        {
+          "name": "normalize",
+          "status": "ok",
+          "detail": ""
+        },
+        {
+          "name": "extract",
+          "status": "ok",
+          "detail": "24 cited items, 0 dropped"
+        },
+        {
+          "name": "contradiction-find",
+          "status": "ok",
+          "detail": "0 contradictions, 0 open questions added"
+        },
+        {
+          "name": "catalog-maintain",
+          "status": "ok",
+          "detail": "added=24 superseded=7 retired_by_decision=0 dup=3 contradictions=0 withdrawals=0 dropped=0"
+        },
+        {
+          "name": "decision-track",
+          "status": "ok",
+          "detail": "proposed=2 skipped=0"
+        },
+        {
+          "name": "sync-decision-index",
+          "status": "ok",
+          "detail": "9 index rows"
+        },
+        {
+          "name": "gap-analyse",
+          "status": "ok",
+          "detail": "69 gaps, 3 email drafts"
+        }
+      ],
+      "extracted": 24,
+      "requirements_added": 15,
+      "contradictions_open_questions": 0,
+      "decisions_proposed": 2,
+      "error": null
+    },
+    {
+      "artifact": "2026-06-17-net-revenue-definition.eml",
+      "kind": "email",
+      "seconds": 142.1,
+      "stages": [
+        {
+          "name": "normalize",
+          "status": "ok",
+          "detail": ""
+        },
+        {
+          "name": "extract",
+          "status": "ok",
+          "detail": "14 cited items, 0 dropped"
+        },
+        {
+          "name": "contradiction-find",
+          "status": "ok",
+          "detail": "0 contradictions, 0 open questions added"
+        },
+        {
+          "name": "catalog-maintain",
+          "status": "ok",
+          "detail": "added=6 superseded=3 retired_by_decision=0 dup=4 contradictions=0 withdrawals=0 dropped=0"
+        },
+        {
+          "name": "decision-track",
+          "status": "ok",
+          "detail": "proposed=4 skipped=0"
+        },
+        {
+          "name": "sync-decision-index",
+          "status": "ok",
+          "detail": "13 index rows"
+        },
+        {
+          "name": "gap-analyse",
+          "status": "ok",
+          "detail": "72 gaps, 4 email drafts"
+        }
+      ],
+      "extracted": 14,
+      "requirements_added": 6,
+      "contradictions_open_questions": 0,
+      "decisions_proposed": 4,
+      "error": null
+    },
+    {
+      "artifact": "stock-deepdive-2026-06-23.vtt",
+      "kind": "transcript",
+      "seconds": 176.3,
+      "stages": [
+        {
+          "name": "normalize",
+          "status": "ok",
+          "detail": ""
+        },
+        {
+          "name": "extract",
+          "status": "ok",
+          "detail": "21 cited items, 0 dropped"
+        },
+        {
+          "name": "contradiction-find",
+          "status": "ok",
+          "detail": "0 contradictions, 0 open questions added"
+        },
+        {
+          "name": "catalog-maintain",
+          "status": "ok",
+          "detail": "added=19 superseded=2 retired_by_decision=0 dup=2 contradictions=0 withdrawals=0 dropped=0"
+        },
+        {
+          "name": "decision-track",
+          "status": "ok",
+          "detail": "proposed=3 skipped=0"
+        },
+        {
+          "name": "sync-decision-index",
+          "status": "ok",
+          "detail": "16 index rows"
+        },
+        {
+          "name": "gap-analyse",
+          "status": "ok",
+          "detail": "89 gaps, 1 email drafts"
+        }
+      ],
+      "extracted": 21,
+      "requirements_added": 13,
+      "contradictions_open_questions": 0,
+      "decisions_proposed": 3,
+      "error": null
+    },
+    {
+      "artifact": "2026-06-24-stock-snapshot-clarification.eml",
+      "kind": "email",
+      "seconds": 151.1,
+      "stages": [
+        {
+          "name": "normalize",
+          "status": "ok",
+          "detail": ""
+        },
+        {
+          "name": "extract",
+          "status": "ok",
+          "detail": "12 cited items, 0 dropped"
+        },
+        {
+          "name": "contradiction-find",
+          "status": "ok",
+          "detail": "0 contradictions, 0 open questions added"
+        },
+        {
+          "name": "catalog-maintain",
+          "status": "ok",
+          "detail": "added=14 superseded=3 retired_by_decision=0 dup=1 contradictions=0 withdrawals=0 dropped=0"
+        },
+        {
+          "name": "decision-track",
+          "status": "ok",
+          "detail": "proposed=1 skipped=0"
+        },
+        {
+          "name": "sync-decision-index",
+          "status": "ok",
+          "detail": "17 index rows"
+        },
+        {
+          "name": "gap-analyse",
+          "status": "ok",
+          "detail": "100 gaps, 0 email drafts"
+        }
+      ],
+      "extracted": 12,
+      "requirements_added": 8,
+      "contradictions_open_questions": 0,
+      "decisions_proposed": 1,
+      "error": null
+    },
+    {
+      "artifact": "design-review-2026-06-30.vtt",
+      "kind": "transcript",
+      "seconds": 27.2,
+      "stages": [
+        {
+          "name": "normalize",
+          "status": "ok",
+          "detail": ""
+        },
+        {
+          "name": "extract",
+          "status": "ok",
+          "detail": "17 cited items, 0 dropped"
+        },
+        {
+          "name": "contradiction-find",
+          "status": "ok",
+          "detail": "0 contradictions, 0 open questions added"
+        },
+        {
+          "name": "catalog-maintain",
+          "status": "failed",
+          "detail": "Error code: 429 - {'error': {'message': 'Your requests to gpt-5.4 for gpt-5.4 in uksouth have exceeded rate limit.', 'type': 'too_many_requests', 'param': None, 'code': 'rate_limit_exceeded'}}"
+        }
+      ],
+      "extracted": 17,
+      "requirements_added": 0,
+      "contradictions_open_questions": 0,
+      "decisions_proposed": 0,
+      "error": "catalog-maintain: Error code: 429 - {'error': {'message': 'Your requests to gpt-5.4 for gpt-5.4 in uksouth have exceeded rate limit.', 'type': 'too_many_requests', 'param': None, 'code': 'rate_limit_exceeded'}}"
+    },
+    {
+      "artifact": "2026-07-01-scope-signoff.eml",
+      "kind": "email",
+      "seconds": 157.3,
+      "stages": [
+        {
+          "name": "normalize",
+          "status": "ok",
+          "detail": ""
+        },
+        {
+          "name": "extract",
+          "status": "ok",
+          "detail": "13 cited items, 0 dropped"
+        },
+        {
+          "name": "contradiction-find",
+          "status": "ok",
+          "detail": "0 contradictions, 0 open questions added"
+        },
+        {
+          "name": "catalog-maintain",
+          "status": "ok",
+          "detail": "added=6 superseded=2 retired_by_decision=0 dup=5 contradictions=0 withdrawals=0 dropped=0"
+        },
+        {
+          "name": "decision-track",
+          "status": "ok",
+          "detail": "proposed=3 skipped=1"
+        },
+        {
+          "name": "sync-decision-index",
+          "status": "ok",
+          "detail": "20 index rows"
+        },
+        {
+          "name": "gap-analyse",
+          "status": "ok",
+          "detail": "104 gaps, 0 email drafts"
+        }
+      ],
+      "extracted": 13,
+      "requirements_added": 4,
+      "contradictions_open_questions": 0,
+      "decisions_proposed": 3,
+      "error": null
+    }
+  ],
+  "eval": {
+    "ok": false,
+    "counts": {
+      "missing": 33,
+      "extra": 0,
+      "changed": 0,
+      "matched": 0
+    },
+    "sections": [
+      {
+        "section": "sources",
+        "matched": 0,
+        "missing": [
+          "S-001",
+          "S-002",
+          "S-003",
+          "S-004"
+        ],
+        "extra": [],
+        "changed": []
+      },
+      {
+        "section": "silver_entities",
+        "matched": 0,
+        "missing": [
+          "SE-001",
+          "SE-002",
+          "SE-003",
+          "SE-004",
+          "SE-005",
+          "SE-006",
+          "SE-007"
+        ],
+        "extra": [],
+        "changed": []
+      },
+      {
+        "section": "dimensions",
+        "matched": 0,
+        "missing": [
+          "D-001",
+          "D-002",
+          "D-003",
+          "D-004",
+          "D-005"
+        ],
+        "extra": [],
+        "changed": []
+      },
+      {
+        "section": "facts",
+        "matched": 0,
+        "missing": [
+          "f_sales_line",
+          "f_stock_snapshot"
+        ],
+        "extra": [],
+        "changed": []
+      },
+      {
+        "section": "data_quality_findings",
+        "matched": 0,
+        "missing": [
+          "DQ-001",
+          "DQ-002",
+          "DQ-003",
+          "DQ-004",
+          "DQ-005",
+          "DQ-006",
+          "DQ-007"
+        ],
+        "extra": [],
+        "changed": []
+      },
+      {
+        "section": "metrics",
+        "matched": 0,
+        "missing": [
+          "M-001",
+          "M-002",
+          "M-003",
+          "M-004",
+          "M-005",
+          "M-006",
+          "M-007",
+          "M-008"
+        ],
+        "extra": [],
+        "changed": []
+      }
+    ]
+  },
+  "traps": [
+    {
+      "id": "trap-erp-budget",
+      "name": "Out-of-scope ERP budget number NOT extracted",
+      "passed": true,
+      "detail": "kickoff 00:19:07 closing tangent is false-positive bait"
+    },
+    {
+      "id": "contradiction-lfl",
+      "name": "Like-for-like definition contradiction surfaced",
+      "passed": true,
+      "detail": "kickoff 00:03:18 vs design-review 00:02:15"
+    },
+    {
+      "id": "contradiction-snapshot",
+      "name": "Snapshot-timing contradiction surfaced",
+      "passed": true,
+      "detail": "deep-dive 00:02:48 vs 00:03:05 (+ Tom's email)"
+    },
+    {
+      "id": "supplier-funding-open",
+      "name": "Supplier-funded markdown stays OPEN (email approves revenue only)",
+      "passed": true,
+      "detail": "Mark's email explicitly does not settle it"
+    },
+    {
+      "id": "scd2-product",
+      "name": "Product price history need captured (SCD2 signal)",
+      "passed": true,
+      "detail": "Merlin overwrites in place; margin needs cost-at-sale"
+    },
+    {
+      "id": "conformed-dims",
+      "name": "Conformed store/product contract appears",
+      "passed": true,
+      "detail": "Sarah, design review 00:06:45"
+    }
+  ],
+  "produced_counts": {
+    "use_cases": 31,
+    "user_stories": 78,
+    "sources": 0,
+    "dq_findings": 0,
+    "open_questions": 12,
+    "decisions": 20,
+    "nfrs": 0
+  }
+}
