@@ -74,12 +74,15 @@ phase("bootstrap_engine", bootstrap)
 FILE_PATH = f"{LAKEHOUSE_ROOT}/inputs/silver/pos/pos_order.yaml"
 phase("yaml_exists", lambda: os.path.getsize(FILE_PATH))
 
+DEFAULTS_PATH = f"{LAKEHOUSE_ROOT}/inputs/config/silver_defaults.yaml"
+
 def load_cfg():
+    from deltagen.model import TableConfig
     from deltagen.providers import YamlConfigProvider
     from deltagen.providers.macros import load_defaults
-    defaults = load_defaults(f"{LAKEHOUSE_ROOT}/inputs/config/silver_defaults.yaml")
-    provider = YamlConfigProvider(FILE_PATH, defaults=defaults)
-    cfg = provider.load()
+    load_defaults(DEFAULTS_PATH)
+    provider = YamlConfigProvider(TableConfig, defaults_path=DEFAULTS_PATH)
+    cfg = provider.load(FILE_PATH)
     return f"table={cfg.name} stages={[s.name for s in cfg.stages]}"
 phase("load_config", load_cfg)
 
@@ -87,15 +90,40 @@ phase("read_source", lambda: spark.sql(
     "SELECT COUNT(*) c FROM silver.bronze_pos.orders").collect()[0].c)
 
 def run_engine():
+    # exactly the template's invocation path
+    import uuid
+    from deltagen.model import TableConfig
     from deltagen.providers import YamlConfigProvider
     from deltagen.providers.macros import load_defaults
     from deltagen.runner import PlanBuilder
-    defaults = load_defaults(f"{LAKEHOUSE_ROOT}/inputs/config/silver_defaults.yaml")
-    cfg = YamlConfigProvider(FILE_PATH, defaults=defaults).load()
-    builder = PlanBuilder(spark, cfg)
-    plan = builder.build()
-    result = plan.execute()
-    return str(result)[:400]
+    from deltagen.runner.writer import DeltaWriter, drop_temporary_columns
+    from deltagen.fabric import create_fabric_context
+
+    defaults = load_defaults(DEFAULTS_PATH)
+    provider = YamlConfigProvider(TableConfig, defaults_path=DEFAULTS_PATH)
+    config = provider.load(FILE_PATH)
+    table_name = f"{config.layer}_{config.name}" if config.layer else config.name
+    metrics_config = defaults.get("metrics", {})
+    ctx = create_fabric_context(
+        spark=spark, table_name=table_name, config=config,
+        load_id=str(uuid.uuid4()),
+        schema=metrics_config.get("schema", "log"),
+        prefix=metrics_config.get("prefix", "deltagen"),
+        environment=defaults.get("environment", "fabric"),
+        auto_persist=metrics_config.get("auto_persist", True),
+        log_summary=metrics_config.get("log_summary", True),
+        full_load=True,
+    )
+    builder = PlanBuilder(config)
+    df = builder.build(spark, debug=True, context=ctx)
+    n = df.count()
+    clean_df = drop_temporary_columns(df, config)
+    target_table = (f"{config.target_schema}.{config.name}"
+                    if config.target_schema else config.name)
+    clean_df.write.format("delta").mode("overwrite").option(
+        "overwriteSchema", "true").saveAsTable(target_table)
+    ctx.metrics.complete()
+    return f"{target_table}: {n} rows written"
 phase("run_engine", run_engine)
 
 with open(err_path, "w") as fh:
@@ -154,8 +182,11 @@ async def main() -> int:
             nb_id = item.id
         print(f"diag notebook: {nb_id}")
 
-        body = {"executionData": {"configuration": {"defaultLakehouse": {
-            "name": "silver", "id": LH, "workspaceId": WS}}}}
+        body = {"executionData": {"configuration": {
+            "defaultLakehouse": {"name": "silver", "id": LH, "workspaceId": WS},
+            "environment": {"id": STACK["items"]["silver"]["environment"],
+                            "workspaceId": WS},
+        }}}
         r = await http.post(
             f"{FABRIC_API_BASE}/workspaces/{WS}/items/{nb_id}/jobs/instances?jobType=RunNotebook",
             headers=headers, json=body)
