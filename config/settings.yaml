@@ -124,6 +124,23 @@ agents:
     max_tokens: 4096
 
 # Workflow settings
+  # Discovery agents — pin to the Foundry gpt-5.4 deployment for the Kingsway
+  # full-pipeline eval (their _DEFAULT_MODEL is gpt-4o, which silently
+  # overrides AZURE_OPENAI_DEPLOYMENT because the azure backend honors any
+  # agent-passed gpt-* name).
+  discoveryextractor:
+    model: gpt-5.4
+  discoverycatalogmaintainer:
+    model: gpt-5.4
+  discoverydecisiontracker:
+    model: gpt-5.4
+  discoverycontradictionfinder:
+    model: gpt-5.4
+  discoverygapanalyst:
+    model: gpt-5.4
+  discoveryapprovalcapture:
+    model: gpt-5.4
+
 workflows:
   # Maximum validation/fix iterations
   max_iterations: 5
