@@ -157,8 +157,13 @@ def map_sources_to_slugs(catalog: RequirementsCatalog) -> dict[str, str]:
     return mapping
 
 
-def score_findings(catalog: RequirementsCatalog) -> dict:
-    """Match produced DQ findings against the planted ground truth."""
+def score_findings(profiler_findings: list) -> dict:
+    """Match profiler-emitted DQ findings against the planted ground truth.
+
+    Scores what the profiler actually derived this run — NOT the catalogue's
+    data_quality_findings section, which on a golden-catalog run already
+    contains the planted answers.
+    """
     findings = [
         {
             "id": f.id,
@@ -168,7 +173,7 @@ def score_findings(catalog: RequirementsCatalog) -> dict:
                 for attr in ("issue", "impact", "remediation", "description")
             ).lower(),
         }
-        for f in catalog.data_quality_findings
+        for f in profiler_findings
     ]
     results = {}
     for planted_id, (table, column) in PLANTED.items():
@@ -261,6 +266,7 @@ async def main() -> int:
     # ---- 1. profile every mapped source -----------------------------------
     profiler = SourceProfiler(runtime)
     profiles = []
+    all_findings: list = []
     profiled_slugs: set[str] = set()
     for source_id, slug in slug_by_source.items():
         t0 = time.time()
@@ -291,13 +297,14 @@ async def main() -> int:
         if result.success:
             catalog = result.artifacts["catalog"]
             profiles.append(result.artifacts["profile_report"])
+            all_findings.extend(result.artifacts["quality_findings"])
             profiled_slugs.add(slug)
 
     unmapped = sorted(set(SOURCE_TABLES) - profiled_slugs)
     if unmapped:
         print(f"  ⚠ source systems never profiled: {unmapped}", flush=True)
     report["unprofiled_source_systems"] = unmapped
-    report["dq_eval"] = score_findings(catalog)
+    report["dq_eval"] = score_findings(all_findings)
 
     # ---- 2. model ----------------------------------------------------------
     modeller = Modeller(runtime)
