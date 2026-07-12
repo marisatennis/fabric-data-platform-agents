@@ -227,16 +227,15 @@ async def publish_envs(client: FabricClient, ws_ids: dict, items: dict) -> None:
 async def run_notebook_with_config(
     client: FabricClient, ws_id: str, notebook_id: str,
     default_lakehouse: str | None, lakehouse_ws: str | None,
+    lakehouse_name: str | None = None,
     environment_id: str | None = None, timeout: int = 2400,
 ) -> str:
     """Run a notebook job with executionData.configuration (lakehouse/env binding)."""
     headers = _headers(client)
     config: dict = {}
     if default_lakehouse:
-        config["defaultLakehouse"] = {"name": None, "id": default_lakehouse,
+        config["defaultLakehouse"] = {"name": lakehouse_name, "id": default_lakehouse,
                                       "workspaceId": lakehouse_ws}
-        config["defaultLakehouse"] = {k: v for k, v in config["defaultLakehouse"].items()
-                                      if v is not None}
     if environment_id:
         config["environment"] = {"id": environment_id, "workspaceId": ws_id}
     payload = {"executionData": {"configuration": config}} if config else {"executionData": {}}
@@ -319,6 +318,7 @@ async def main() -> int:
         status = await run_notebook_with_config(
             client, ws_ids["bronze"], nb,
             items["bronze"]["lakehouse"], ws_ids["bronze"],
+            lakehouse_name=LAKEHOUSE_NAME["bronze"],
         )
         print(f"  bronze-ingestion: {status}")
 
