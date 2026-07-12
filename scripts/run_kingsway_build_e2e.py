@@ -49,11 +49,16 @@ ALLOWED = ("salesforce,sharepoint,adls,mapping,transform,"
            "pos,product_master,store_master,inventory")
 
 # (table, layer, ticket, source_system-for-verify-schema)
+# Silver runs use --from-yaml (hand-authored, gap #12: modelling's silver
+# docs carry no field-mapping table, so the LLM parse path has no input
+# contract yet — mirrors how Meridian's silver YAMLs are authored today).
+SILVER_YAML_DIR = RETAIL_REPO / "design" / "yaml-authored"
 SILVER_TABLES = [
     ("pos_order",       "silver", "58252", "pos"),
     ("pos_order_line",  "silver", "58252", "pos"),
     ("customer",        "silver", "58252", "pos"),
     ("product",         "silver", "58255", "product_master"),
+    ("category",        "silver", "58255", "product_master"),
     ("store",           "silver", "58254", "store_master"),
     ("stock_snapshot",  "silver", "58274", "inventory"),
     ("stock_receipt",   "silver", "58274", "inventory"),
@@ -141,11 +146,14 @@ async def create_gold_shortcuts(client: FabricClient, stack: dict) -> None:
                 print(f"  ⚠ shortcut silver_{schema}: {r.status_code} {r.text[:200]}")
 
 
-def run_table(table: str, layer: str, ticket: str, env: dict, skip_pr: bool) -> dict:
+def run_table(table: str, layer: str, ticket: str, env: dict, skip_pr: bool,
+              from_yaml: Path | None = None) -> dict:
     cmd = [
         str(REPO_ROOT / ".venv" / "bin" / "dp-agents"), "process-ticket", ticket,
         "--table", table, "--layer", layer, "--repo-path", str(RETAIL_REPO),
     ]
+    if from_yaml:
+        cmd += ["--from-yaml", str(from_yaml)]
     if skip_pr:
         cmd.append("--skip-pr")
     t0 = time.time()
@@ -196,7 +204,8 @@ async def main() -> int:
     if args.only != "gold":
         env = layer_env(stack, endpoints, "silver")
         for table, layer, ticket, schema in SILVER_TABLES:
-            entry = run_table(table, layer, ticket, env, skip_pr=True)
+            entry = run_table(table, layer, ticket, env, skip_pr=True,
+                              from_yaml=SILVER_YAML_DIR / f"{table}.yaml")
             server, database = endpoints["silver"]
             entry["row_count"] = verify_count(server, database, schema, table)
             print(f"  verify {schema}.{table}: {entry['row_count']} rows", flush=True)
