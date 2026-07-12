@@ -184,6 +184,7 @@ class FabricClient:
         timeout_seconds: int = 600,
         poll_interval_seconds: int = 10,
         default_lakehouse: dict[str, Any] | None = None,
+        environment: dict[str, Any] | None = None,
     ) -> NotebookRunResult:
         """Execute a notebook and wait for completion.
 
@@ -194,8 +195,12 @@ class FabricClient:
             poll_interval_seconds: Interval between status checks
             default_lakehouse: optional ``{"name", "id", "workspaceId"}``
                 binding sent as ``executionData.configuration.defaultLakehouse``.
-                Required for git-synced notebooks, whose committed metadata
-                carries placeholder lakehouse/workspace ids.
+            environment: optional ``{"id", "workspaceId"}`` binding sent as
+                ``executionData.configuration.environment``.
+                Both bindings are required for git-synced notebooks, whose
+                committed metadata carries the ORIGIN workspace's ids
+                (placeholder workspace + stale lakehouse/environment) — without
+                them the session runs unbound (no custom env → missing libs).
 
         Returns:
             NotebookRunResult with status and output
@@ -204,7 +209,7 @@ class FabricClient:
 
         # Start the notebook run
         run_id = await self._start_notebook_run(notebook_id, parameters,
-                                                default_lakehouse)
+                                                default_lakehouse, environment)
         self.log.info("notebook_run_started", run_id=run_id)
 
         # Poll for completion
@@ -241,6 +246,7 @@ class FabricClient:
         notebook_id: str,
         parameters: dict[str, Any] | None = None,
         default_lakehouse: dict[str, Any] | None = None,
+        environment: dict[str, Any] | None = None,
     ) -> str:
         """Start a notebook run.
 
@@ -250,6 +256,7 @@ class FabricClient:
             notebook_id: Notebook item ID
             parameters: Notebook parameters
             default_lakehouse: optional defaultLakehouse configuration binding
+            environment: optional environment configuration binding
 
         Returns:
             Run ID
@@ -272,10 +279,13 @@ class FabricClient:
             payload["executionData"]["parameters"] = {
                 k: _to_fabric_param(v) for k, v in parameters.items()
             }
+        configuration: dict[str, Any] = {}
         if default_lakehouse:
-            payload["executionData"]["configuration"] = {
-                "defaultLakehouse": default_lakehouse
-            }
+            configuration["defaultLakehouse"] = default_lakehouse
+        if environment:
+            configuration["environment"] = environment
+        if configuration:
+            payload["executionData"]["configuration"] = configuration
 
         async with httpx.AsyncClient() as client:
             response = await client.post(

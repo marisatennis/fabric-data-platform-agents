@@ -92,6 +92,16 @@ class Executor(BaseAgent):
             if lakehouses
             else None
         )
+        # Bind the layer's published environment for the same reason — the
+        # committed metadata's environmentId belongs to the origin workspace,
+        # so without this the session runs on the bare default env and the
+        # DeltaGen engine's dependencies (pydantic, pyyaml) are missing.
+        envs = await client.list_items(workspace_id=ws_id, item_type="Environment")
+        env_item = next((e for e in envs if e.name == f"{layer}-env"),
+                        envs[0] if envs else None)
+        environment = (
+            {"id": env_item.id, "workspaceId": ws_id} if env_item else None
+        )
 
         # Derive the schema (dimension/fact) for the FILE_PATH from the YAML.
         yaml_config = context.artifacts.get("yaml_config", "") or ""
@@ -121,6 +131,7 @@ class Executor(BaseAgent):
             parameters=parameters,
             timeout_seconds=timeout,
             default_lakehouse=default_lakehouse,
+            environment=environment,
         )
 
         success = result.status == NotebookRunStatus.COMPLETED
