@@ -1,0 +1,177 @@
+# Kingsway e2e eval — findings as ticket-ready backlog items
+
+Source: live full-pipeline trial 2026-07-12 (see EVALUATION.md for narrative).
+Each entry is written to paste straight into ADO. Suggested epic grouping:
+**A. Pipeline integrity**, **B. Modelling depth**, **C. Operational hardening**,
+**D. Platform/infra**. Evidence paths are relative to the
+`fabric-data-platform-agents` repo, branch `test/kingsway-full-e2e`.
+
+---
+
+## Epic A — Pipeline integrity (the discovery→modelling→build chain)
+
+### A1. CatalogMaintainer drops all structural catalogue sections — CRITICAL
+**Type:** Bug. **Suite:** discovery.
+The extractor emits sources / silver_entities / dimensions / facts /
+data_quality_findings / metrics / NFRs, but `apply_proposals` never writes
+them: produced catalogues score 0/33 structural items vs golden on BOTH
+gpt-4o and gpt-5.4 (model-independent).
+*Evidence:* `web/data/runs/kingsway-2026-07-12-discovery-gpt54/report.json`
+(eval.sections all `matched: 0`); produced catalogue alongside it.
+*Accept:* discovery e2e scores >0 matched in every structural section;
+golden-diff regression in CI via `dp-eval catalog`.
+
+### A2. No cross-artifact consolidation in discovery — CRITICAL
+**Type:** Bug/feature. **Suite:** discovery.
+31 UCs / 78 stories produced vs golden 2 / 9 (gpt-5.4; 25/57 on gpt-4o — a
+stronger model fragments MORE). Every artifact's mentions become new items;
+nothing merges or links repeat mentions of the same requirement.
+*Accept:* re-running the 7-artifact Kingsway intake converges to ≤5 UCs with
+citations accumulated onto the same items.
+
+### A3. Stage starvation gates (fail loudly on empty input) — HIGH
+**Type:** Feature. **Suite:** all.
+Modelling fed the (defective) discovery catalogue produced an empty logical
+model, 0 mapping files, every stage `success=True`. No stage validates its
+input is non-trivial.
+*Evidence:* `web/data/runs/kingsway-2026-07-12-modelling-from-discovery/report.json`.
+*Accept:* Modeller/Mapper/Planner FAIL (not succeed-empty) when catalogue has
+0 sources / 0 facts; discovery workflow warns when a stage emits 0 items.
+
+### A4. Modelling→build mapping contract broken (silver docs unparseable) — CRITICAL
+**Type:** Bug/contract. **Suites:** modelling + build.
+SourceToTargetMapper's silver outputs are *design docs* with no Field Mapping
+table; build's MappingParser rejects them ("Empty mapping spec... no
+field-level specifications"). The two suites disagree on the artifact they
+share. Gold docs parse; silver docs cannot drive a build — silver YAMLs are
+hand-authored today (as on Meridian).
+*Evidence:* first run of `scripts/run_kingsway_build_e2e.py` (build log,
+parse_mapping_failed on pos_order); hand-authored fallback in
+`fabric-data-platform-demos` branch `test/kingsway-retail-e2e`,
+`retail/design/yaml-authored/`.
+*Accept:* Mapper emits silver docs with the field-mapping table MappingParser
+requires; round-trip test: mapper output → MappingParser → ConfigGenerator
+produces valid YAML for all 7 Kingsway silver entities.
+
+### A5. Physical-name grounding in mapper lineage — HIGH
+**Type:** Bug. **Suite:** modelling.
+Mapping docs cite `bronze.merlin.product`; the physical table is
+`bronze_product_master.products`. The mapper names lineage from catalogue
+slugs even though profiles carry real table names. Gold docs also disagree
+with silver routing dirs (`silver.pos.*` vs `silver/vista/`). A manual
+correction pass was required before build could run.
+*Evidence:* diff `retail/design/mapping-as-produced/` vs
+`retail/design/mapping/` on the demos branch.
+*Accept:* lineage refs in emitted docs resolve against profiled schemas
+(source_system slug + physical table), verified in the modelling e2e.
+
+### A6. Engagement-level orchestrator (catalog → model → mappings → tickets) — HIGH
+**Type:** Feature. **Suite:** new.
+Nothing chains the suites; the eval's runner scripts played human glue.
+*Accept:* one workflow/CLI (`dp-agents engagement run`?) drives
+discovery-approved catalogue → modelling → planning proposal, with A3 gates
+between stages and artifacts persisted per stage.
+
+### A7. Source-binding step (catalogue source → connector) — MEDIUM
+**Type:** Feature. **Suite:** modelling.
+No mechanism binds S-00x catalogue sources to actual connectors/tables/FK
+hints; eval did it by keyword matching. Natural home: load-manifest-style
+config or Fabric metadata discovery feeding SourceProfiler.
+
+---
+
+## Epic B — Modelling depth
+
+### B1. Cross-source referential profiling — HIGH
+**Type:** Feature. **Suite:** modelling/profiling.
+Referential checks only see tables inside one connector, so cross-source
+orphan FKs are structurally undetectable — which includes the fixture's two
+most business-critical planted defects (phantom SKUs DQ-003, missing store
+DQ-004: `order_lines.sku ∖ products.sku = {KW-0817,0823,0844}`,
+`orders.store_id ∖ stores.store_id = {ST-0011}`).
+*Accept:* profiler accepts multi-connector hint sets and reports orphans
+across sources; Kingsway modelling e2e finds DQ-003 + DQ-004.
+
+### B2. Profiler detection classes: duplicate NKs, domain violations, low-rate nulls — MEDIUM
+**Type:** Feature. **Suite:** modelling/profiling.
+Planted-DQ score is 2/7: only high-null-rate findings fire. Missing
+detectors: duplicate natural keys (DQ-002, 3 dup SKUs), negative/domain
+violations (DQ-005a, 38 negative qty rows), clustered low-rate nulls
+(DQ-005b, one store-day). Candidate-key stats already exist — the findings
+just aren't derived.
+*Accept:* Kingsway modelling e2e planted-DQ ≥ 6/7 without prompt changes
+(deterministic detectors + narration overlay).
+
+### B3. Design emits stages the engine doesn't implement (SCD2) — MEDIUM
+**Type:** Contract. **Suites:** modelling + engine.
+Silver design docs specify `scd_history`; DeltaGen registers only
+`dedupe_latest` / `log_duplicates` / `log_nulls` / `check_duplicates`. Either
+implement an SCD2 stage plugin or make the designer capability-aware.
+*Accept:* every stage kind the Mapper can emit maps to a registered plugin
+(validated in tests), or is flagged `unsupported` in the doc.
+
+### B4. Planner dedupes conformed dimensions across epics — LOW
+**Type:** Bug. **Suite:** planning.
+d_store / d_product / d_date get Build + DQ tasks under BOTH epics → live
+duplicates in ADO now (58254/58255/58258 vs 58276-58278).
+*Accept:* conformed dims get one Build task, referenced by both epics.
+
+---
+
+## Epic C — Operational hardening
+
+### C1. Model routing: hardcoded gpt-4o defaults silently override deployment — HIGH
+**Type:** Bug. **Suite:** core/backends + discovery.
+Every discovery agent sets `_DEFAULT_MODEL="gpt-4o"` and
+`AzureOpenAIBackend` honours any agent-passed `gpt-*` over
+`AZURE_OPENAI_DEPLOYMENT` — the 2026-07-10 "gpt54" run actually ran gpt-4o.
+Worked around via `config/settings.yaml` agent pins on the eval branch.
+*Accept:* deployment env wins unless agent model is explicitly configured;
+run reports include the RESOLVED model per agent (not backend name only).
+
+### C2. 429/rate-limit retry with backoff in AzureOpenAIBackend — MEDIUM
+One design-review ingestion lost catalog-maintain to a 429; workflow carried
+on silently (surfaced only in the artifact log).
+*Accept:* bounded exponential backoff on 429/5xx; run report marks degraded
+artifacts prominently.
+
+### C3. ADOIntegrator hardcodes work-item state names — LOW
+Escalation tried `State='In Progress'`, invalid in this project's process
+template (`AzureDevOpsServiceError`). Discover valid states per work-item
+type or make states configurable.
+
+### C4. foundry_claude backend unwired on merged branches — LOW
+`get_backend("foundry_claude")` raises NotImplementedError on the eval
+branch even though `feature/foundry-claude-backend` exists; and
+`ai-colleagues` still has no Claude deployment (OpenAI models only). Merge
+the backend + deploy a Claude model to live-validate.
+
+---
+
+## Epic D — Platform/infra
+
+### D1. Executor lakehouse binding (FIXED on eval branch, needs PR + test) — HIGH
+Git-synced notebooks carry placeholder ids in committed metadata; Executor
+ran templates without `executionData.configuration.defaultLakehouse` →
+"LakehouseWorkspaceId is not a valid GUID: 00000000-...". DebugEngineer
+correctly couldn't fix an infra failure (Loop B did 3 futile LLM iterations
+≈70s — consider classifying non-YAML failures as non-retryable).
+*Fix:* commit `14bda58` on `test/kingsway-full-e2e`. Needs unit test +
+PR to main; consider the Loop B fast-fail as a sub-ticket.
+
+### D2. Runbook automation (provisioning driver) — MEDIUM
+`scripts/provision_kingsway_stack.py` scripts the DEPLOYMENT_RUNBOOK end to
+end (workspaces, git connect, uploads, env publish, bronze run, shortcuts).
+Two Fabric API quirks worth folding back into the runbook: job POST needs
+`?jobType=RunNotebook`; `defaultLakehouse` binding requires `name` (id alone
+→ "DefaultLakehouse: missing name").
+
+### D3. Eval dashboard: stage-aware scorecards (DONE on eval branch) — merge
+`web/build.py` now renders modelling-stage scorecards (planted-DQ table, key
+verification, per-agent stages) alongside discovery runs; build-stage
+scorecard next once tonight's run report lands.
+
+---
+
+*Filing note:* I can create these in ADO (tagged, under an "Agent platform
+hardening" epic) on request — they deliberately were NOT auto-filed.
