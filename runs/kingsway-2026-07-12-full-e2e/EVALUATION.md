@@ -100,3 +100,29 @@ starvation gates, and the discovery→modelling→planning chain becomes real.
 The profiler needs a cross-source referential pass before it can claim the
 DQ story. Build-stage validation on the Kingsway stack is fully scripted and
 one approval away.
+
+## Addendum (raised by Maria mid-run): agent vs harness boundary
+
+The stage cores are all agent code; the *connections between stages* are not.
+Named explicitly:
+
+9. **Ungrounded physical lineage** (formalising the earlier correction-pass
+   note): mapping docs cite `bronze.merlin.product` where the physical table
+   is `bronze_product_master.products` — the mapper names lineage from
+   catalogue entity slugs even though the profiler holds the real table
+   names. Gold docs are also internally inconsistent with silver routing
+   (`silver.pos.*` vs `silver/vista/`). A review-corrected copy was needed
+   before the build agents could run (both versions committed on
+   `test/kingsway-retail-e2e`).
+10. **No cross-stage orchestrator**: discovery → modelling → planning →
+   build have compatible artifacts but nothing chains them; the eval's
+   runner scripts played the human glue. An engagement-level workflow that
+   passes catalog → logical_model → mapping_files → tickets is missing.
+11. **No source-binding step**: nothing maps catalogue sources (S-00x) to
+   actual connectors/tables/FK hints — the eval did it by keyword matching.
+   On a real engagement this is manual today; it's the natural next
+   SourceProfiler capability (bind via load-manifest / Fabric metadata).
+
+Provisioning itself (workspaces, git sync, env publish, bronze ingestion,
+shortcuts) stays **deliberately** out of agent scope per the runbook +
+WorkspacePoolManager design — scripted, not an agent gap.
