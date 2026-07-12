@@ -82,6 +82,17 @@ class Executor(BaseAgent):
                 error=f"Notebook '{notebook_name}' not found in workspace {ws_id}",
             )
 
+        # Bind the layer's lakehouse explicitly. Git-synced notebooks carry
+        # placeholder lakehouse/workspace ids in their committed metadata, so
+        # without this binding the run fails with "LakehouseWorkspaceId is not
+        # a valid GUID: 00000000-...".
+        lakehouses = await client.list_items(workspace_id=ws_id, item_type="Lakehouse")
+        default_lakehouse = (
+            {"name": lakehouses[0].name, "id": lakehouses[0].id, "workspaceId": ws_id}
+            if lakehouses
+            else None
+        )
+
         # Derive the schema (dimension/fact) for the FILE_PATH from the YAML.
         yaml_config = context.artifacts.get("yaml_config", "") or ""
         schema = "dimension"
@@ -109,6 +120,7 @@ class Executor(BaseAgent):
             notebook_id=notebook.id,
             parameters=parameters,
             timeout_seconds=timeout,
+            default_lakehouse=default_lakehouse,
         )
 
         success = result.status == NotebookRunStatus.COMPLETED

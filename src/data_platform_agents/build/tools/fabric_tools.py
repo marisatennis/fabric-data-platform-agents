@@ -183,6 +183,7 @@ class FabricClient:
         parameters: dict[str, Any] | None = None,
         timeout_seconds: int = 600,
         poll_interval_seconds: int = 10,
+        default_lakehouse: dict[str, Any] | None = None,
     ) -> NotebookRunResult:
         """Execute a notebook and wait for completion.
 
@@ -191,6 +192,10 @@ class FabricClient:
             parameters: Parameters to pass to the notebook
             timeout_seconds: Maximum time to wait for completion
             poll_interval_seconds: Interval between status checks
+            default_lakehouse: optional ``{"name", "id", "workspaceId"}``
+                binding sent as ``executionData.configuration.defaultLakehouse``.
+                Required for git-synced notebooks, whose committed metadata
+                carries placeholder lakehouse/workspace ids.
 
         Returns:
             NotebookRunResult with status and output
@@ -198,7 +203,8 @@ class FabricClient:
         self.log.info("executing_notebook", notebook_id=notebook_id)
 
         # Start the notebook run
-        run_id = await self._start_notebook_run(notebook_id, parameters)
+        run_id = await self._start_notebook_run(notebook_id, parameters,
+                                                default_lakehouse)
         self.log.info("notebook_run_started", run_id=run_id)
 
         # Poll for completion
@@ -234,6 +240,7 @@ class FabricClient:
         self,
         notebook_id: str,
         parameters: dict[str, Any] | None = None,
+        default_lakehouse: dict[str, Any] | None = None,
     ) -> str:
         """Start a notebook run.
 
@@ -242,6 +249,7 @@ class FabricClient:
         Args:
             notebook_id: Notebook item ID
             parameters: Notebook parameters
+            default_lakehouse: optional defaultLakehouse configuration binding
 
         Returns:
             Run ID
@@ -263,6 +271,10 @@ class FabricClient:
         if parameters:
             payload["executionData"]["parameters"] = {
                 k: _to_fabric_param(v) for k, v in parameters.items()
+            }
+        if default_lakehouse:
+            payload["executionData"]["configuration"] = {
+                "defaultLakehouse": default_lakehouse
             }
 
         async with httpx.AsyncClient() as client:
