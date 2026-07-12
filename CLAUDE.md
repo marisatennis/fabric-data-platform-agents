@@ -18,6 +18,28 @@ backend (Anthropic / Azure OpenAI).
 - `src/data_platform_agents/modelling/` — the missing middle #56410–13 (skeleton)
 - `src/data_platform_agents/build/` — **this CLAUDE.md's focus**: ticket → table → PR. The build agents/workflows/foundry/tools live under `build/` (moved here from the top level in the 3-suite reorg). See the top-level `README.md` and each suite's `README.md`.
 
+## Modelling suite (#56410–13) — how to test it
+
+The modelling suite (SourceProfiler #56411, Modeller #56412, SourceToTargetMapper
+#56413) is the bridge `approved requirements-catalog.yaml → mapping .md files`
+the build suite consumes. It operates on **catalog files + source tables**, not
+Fabric tables — so **it needs no live Fabric and no `az login` to build or test**.
+
+- **Source systems are mocked, not live.** Profiling (#56411) and mapping
+  (#56413) query source *schemas/tables*; tests mock these with synthetic
+  in-memory SQLite sources via `SqliteSourceConnector` +
+  `tests/modelling/conftest.py` fixtures (a CRM shaped like the real thing, with
+  planted nulls + an orphaned FK). When a new source shape is needed, **create a
+  synthetic table** for it — don't reach for live Fabric.
+- **Profiling is deterministic** (`modelling/profiling/`) — null rates,
+  cardinality, candidate keys, PII, referential gaps are code, not model output
+  (code-enforced invariants, not prompt-only). The LLM is mocked in unit tests
+  (the `mock_runtime` fixture).
+- **`az login` / live Fabric is only for:** (a) a real end-to-end run through the
+  *build* suite (proving the emitted mapping builds a real table), and (b)
+  live-validating the `foundry_claude` backend (Claude-on-Azure-Foundry). Neither
+  is required to complete or unit-test the modelling agents.
+
 ## The 14-step workflow (current main)
 
 `src/data_platform_agents/build/workflows/end_to_end_table.py::execute()`.

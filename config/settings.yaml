@@ -50,6 +50,25 @@ paths:
 
 # Agent-specific settings
 agents:
+  # --- Modelling suite (#56410–13) ---
+  # Source Profiler - deterministic profiling; LLM only narrates findings
+  sourceprofiler:
+    model: claude-sonnet-4-20250514
+    temperature: 0.2
+    max_tokens: 4096
+
+  # Modeller - conceptual/logical modelling, more exploratory
+  modeller:
+    model: claude-sonnet-4-20250514
+    temperature: 0.3
+    max_tokens: 8192
+
+  # Source-to-Target Mapper - precise, structured mapping-file emission
+  sourcetotargetmapper:
+    model: claude-sonnet-4-20250514
+    temperature: 0.2
+    max_tokens: 8192
+
   # Mapping Parser - precise extraction, low temperature
   mappingparser:
     model: claude-sonnet-4-20250514
