@@ -154,6 +154,7 @@ class TestAssertTableBuilt:
         ):
             mock_client = MagicMock()
             mock_client.validate_table_exists = AsyncMock(return_value=True)
+            mock_client.refresh_sql_endpoint_metadata = AsyncMock(return_value=True)
             mock_cls.return_value = mock_client
             ok, detail = await workflow._assert_table_built("empty", schema="crm")
         assert ok is False
@@ -171,6 +172,7 @@ class TestAssertTableBuilt:
         ):
             mock_client = MagicMock()
             mock_client.validate_table_exists = AsyncMock(return_value=True)
+            mock_client.refresh_sql_endpoint_metadata = AsyncMock(return_value=True)
             mock_cls.return_value = mock_client
             ok, detail = await workflow._assert_table_built("full", schema="crm")
         assert ok is True
@@ -192,6 +194,7 @@ class TestAssertTableBuilt:
         ):
             mock_client = MagicMock()
             mock_client.validate_table_exists = AsyncMock(return_value=True)
+            mock_client.refresh_sql_endpoint_metadata = AsyncMock(return_value=True)
             mock_cls.return_value = mock_client
             ok, detail = await workflow._assert_table_built("lagging", schema="crm")
 
@@ -223,6 +226,7 @@ class TestAssertTableBuilt:
         ):
             mock_client = MagicMock()
             mock_client.validate_table_exists = AsyncMock(return_value=True)
+            mock_client.refresh_sql_endpoint_metadata = AsyncMock(return_value=True)
             mock_cls.return_value = mock_client
             ok, detail = await workflow._assert_table_built("flaky", schema="crm")
 
