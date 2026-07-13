@@ -1,0 +1,138 @@
+{
+  "run": {
+    "fixture": "kingsway",
+    "stage": "build",
+    "started_at": "2026-07-13T13:06:55",
+    "finished_at": "2026-07-13T15:27:16",
+    "backend": "azure_openai",
+    "workspaces": "Kingsway-Retail-*"
+  },
+  "summary": {
+    "tables_expected": 15,
+    "tables_built_verified": 15,
+    "pr": "fabric-data-platform-demos PR 26679",
+    "attempts_logged": 4
+  },
+  "tables": [
+    {
+      "layer": "silver",
+      "table": "pos_order",
+      "rows": 291,
+      "expected": 291,
+      "match": true,
+      "path": "from-yaml"
+    },
+    {
+      "layer": "silver",
+      "table": "pos_order_line",
+      "rows": 645,
+      "expected": 645,
+      "match": true,
+      "path": "from-yaml"
+    },
+    {
+      "layer": "silver",
+      "table": "customer",
+      "rows": 120,
+      "expected": 120,
+      "match": true,
+      "path": "from-yaml"
+    },
+    {
+      "layer": "silver",
+      "table": "product",
+      "rows": 60,
+      "expected": 60,
+      "match": true,
+      "path": "from-yaml"
+    },
+    {
+      "layer": "silver",
+      "table": "category",
+      "rows": 10,
+      "expected": 10,
+      "match": true,
+      "path": "from-yaml"
+    },
+    {
+      "layer": "silver",
+      "table": "store",
+      "rows": 11,
+      "expected": 11,
+      "match": true,
+      "path": "from-yaml"
+    },
+    {
+      "layer": "silver",
+      "table": "stock_snapshot",
+      "rows": 2772,
+      "expected": 2772,
+      "match": true,
+      "path": "from-yaml"
+    },
+    {
+      "layer": "silver",
+      "table": "stock_receipt",
+      "rows": 202,
+      "expected": 202,
+      "match": true,
+      "path": "from-yaml"
+    },
+    {
+      "layer": "gold",
+      "table": "d_store",
+      "rows": 11,
+      "expected": 11,
+      "match": true,
+      "path": "llm"
+    },
+    {
+      "layer": "gold",
+      "table": "d_product",
+      "rows": 60,
+      "expected": 60,
+      "match": true,
+      "path": "from-yaml"
+    },
+    {
+      "layer": "gold",
+      "table": "d_customer",
+      "rows": 120,
+      "expected": 120,
+      "match": true,
+      "path": "llm"
+    },
+    {
+      "layer": "gold",
+      "table": "d_channel",
+      "rows": 2,
+      "expected": 2,
+      "match": true,
+      "path": "llm"
+    },
+    {
+      "layer": "gold",
+      "table": "d_date",
+      "rows": 1096,
+      "expected": 1096,
+      "match": true,
+      "path": "from-yaml"
+    },
+    {
+      "layer": "gold",
+      "table": "f_sales_line",
+      "rows": 645,
+      "expected": 645,
+      "match": true,
+      "path": "from-yaml"
+    },
+    {
+      "layer": "gold",
+      "table": "f_stock_snapshot",
+      "rows": 2772,
+      "expected": 2772,
+      "match": true,
+      "path": "from-yaml"
+    }
+  ]
+}

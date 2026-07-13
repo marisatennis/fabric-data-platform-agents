@@ -224,6 +224,7 @@
         }
       ],
       "runs": [
+        "kingsway-2026-07-13-build",
         "kingsway-2026-07-12-modelling-from-discovery",
         "kingsway-2026-07-12-modelling-golden",
         "kingsway-2026-07-12-discovery-gpt54",
@@ -295,6 +296,31 @@
     }
   },
   "runs": [
+    {
+      "id": "kingsway-2026-07-13-build",
+      "scores": {
+        "stage": "build",
+        "pct": 100,
+        "total": 15,
+        "counts": {
+          "matched": 15
+        },
+        "ok": true,
+        "traps_ok": 0,
+        "traps": 0,
+        "arts_ok": 15,
+        "arts": 15
+      },
+      "run": {
+        "fixture": "kingsway",
+        "stage": "build",
+        "started_at": "2026-07-13T13:06:55",
+        "finished_at": "2026-07-13T15:27:16",
+        "backend": "azure_openai",
+        "workspaces": "Kingsway-Retail-*"
+      },
+      "produced": false
+    },
     {
       "id": "kingsway-2026-07-12-modelling-from-discovery",
       "scores": {
@@ -403,8 +429,8 @@
     }
   ],
   "kpis": {
-    "runs_total": 4,
-    "avg_golden_match_pct": 7,
+    "runs_total": 5,
+    "avg_golden_match_pct": 26,
     "traps_pass_pct": 100,
     "items_under_management": 133,
     "citation_coverage_pct": 100,
