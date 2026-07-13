@@ -204,3 +204,24 @@ dies on `ModuleNotFoundError: pydantic`. Fixed in the same branch
 Diagnosis method worth keeping: `scripts/diag_kingsway_silver.py` replays the
 template phase-by-phase and writes the first traceback to
 `Files/diag/last-error.txt`.
+
+### A4b. Fact join graph not parseable as authoritative join keys — HIGH
+**Type:** Contract. **Suites:** modelling + build.
+On gold FACTS the generated YAML had "all joins with empty conditions":
+the modelling docs' `#### Join Graph` section (consolidate/lookup lines) is
+not the format MappingParser extracts "authoritative join keys" from, so
+ConfigGenerator gets no conditions and emits empty joins that validation
+rejects 4×. Dimensions (single-source) dodge this; every multi-source fact
+hits it.
+*Accept:* MappingParser parses the mapper's Join Graph lines into the
+authoritative join-keys block; f_sales_line validates with populated
+conditions on the Kingsway e2e.
+
+### B5. DebugEngineer never sees the notebook's Spark error — MEDIUM
+**Type:** Feature. **Suite:** build.
+Loop B feeds DebugEngineer the job-level failure
+(System_Cancelled_Session_Statements_Failed) but not the driver/cell
+traceback, so it regenerates the same YAML 4× (seen on d_date: engine can't
+run the LLM's generated-calendar YAML; the actual Spark error never reached
+the loop). Observer/Executor should fetch run details (or the diag-notebook
+trick: write traceback to Files/) and pass them into the debug prompt.
