@@ -242,3 +242,11 @@ control, YAML caching keyed on doc hash (reuse a previously-validated YAML
 instead of regenerating), or persist validated YAMLs to the repo as the
 artifact of record (they ARE routed to datalake/inputs — reuse on rebuild
 via --from-yaml semantics).
+
+### D7. dedupe_latest stage-plugin silently no-opped on a gold table — needs investigation
+**Type:** Bug (engine). Silver product deduped correctly with the identical
+stage shape (66→63 rows), but the same plugin on gold d_channel left all 291
+rows (no error, no warning). Either plugin stages behave differently in the
+gold template context or a config subtlety was swallowed — a plugin that
+doesn't run MUST fail loudly, not pass rows through. Repro YAMLs on branch
+test/kingsway-retail-e2e (d_channel.yaml history).
