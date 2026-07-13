@@ -166,7 +166,7 @@ def run_table(table: str, layer: str, ticket: str, env: dict, skip_pr: bool,
         cmd, env=env, cwd=str(REPO_ROOT), capture_output=True, text=True,
         timeout=3600,
     )
-    tail = "\n".join((proc.stdout + proc.stderr).splitlines()[-40:])
+    tail = "\n".join((proc.stdout + proc.stderr).splitlines()[-140:])
     ok = proc.returncode == 0
     print(f"  {'OK' if ok else 'FAILED rc=' + str(proc.returncode)} "
           f"({round(time.time() - t0)}s)", flush=True)

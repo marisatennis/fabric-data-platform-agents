@@ -387,11 +387,36 @@ class ADOClient:
                     JsonPatchOperation(op="replace", path=f"/fields/{field_name}", value=value)
                 )
 
-        work_item = self.wit_client.update_work_item(
-            document=patch_document,
-            id=work_item_id,
-            project=self.project,
-        )
+        try:
+            work_item = self.wit_client.update_work_item(
+                document=patch_document,
+                id=work_item_id,
+                project=self.project,
+            )
+        except Exception as exc:
+            # State names differ per process template (e.g. this project has
+            # no 'In Progress' state). A rejected state must not kill the whole
+            # update — retry without the state op and keep the rest.
+            if state and "State" in str(exc):
+                self.log.warning(
+                    "work_item_state_rejected",
+                    id=work_item_id,
+                    state=state,
+                    error=str(exc)[:200],
+                )
+                patch_document = [
+                    op for op in patch_document
+                    if op.path != "/fields/System.State"
+                ]
+                if not patch_document:
+                    return self.get_work_item(work_item_id)
+                work_item = self.wit_client.update_work_item(
+                    document=patch_document,
+                    id=work_item_id,
+                    project=self.project,
+                )
+            else:
+                raise
 
         return WorkItemData.from_work_item(work_item)
 
