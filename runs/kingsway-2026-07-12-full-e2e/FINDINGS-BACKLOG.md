@@ -243,10 +243,16 @@ instead of regenerating), or persist validated YAMLs to the repo as the
 artifact of record (they ARE routed to datalake/inputs — reuse on rebuild
 via --from-yaml semantics).
 
-### D7. dedupe_latest stage-plugin silently no-opped on a gold table — needs investigation
-**Type:** Bug (engine). Silver product deduped correctly with the identical
-stage shape (66→63 rows), but the same plugin on gold d_channel left all 291
-rows (no error, no warning). Either plugin stages behave differently in the
-gold template context or a config subtlety was swallowed — a plugin that
-doesn't run MUST fail loudly, not pass rows through. Repro YAMLs on branch
-test/kingsway-retail-e2e (d_channel.yaml history).
+### D7. Stage-plugin mechanism silently skips unregistered plugins — HIGH (confirmed at source)
+**Type:** Bug (engine). `PlanBuilder._invoke_stage_plugin`: unknown plugin →
+`logger.warning(...); return df`. `dedupe_latest` is only a docstring example
+— it is NOT registered in the shipped engine — so every dedupe stage tonight
+passed rows through untouched, invisibly: silver product kept the 3 planted
+duplicate SKUs (DQ-002), they propagated into d_product, and f_sales_line
+fanned out to 754 rows (645 expected). The planted defect the platform is
+supposed to catch sailed through BECAUSE of this bug — a data-corrupting
+silent failure. Fix: unknown stage plugin = hard PlanBuilderError; ship the
+referenced plugins (dedupe_latest et al.) in the engine's registry; DQ check
+kind `grain-unique` would also have caught the fan-out at build time.
+Workaround used: engine-native window+filter dedupe (product.yaml on branch
+test/kingsway-retail-e2e).
