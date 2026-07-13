@@ -267,3 +267,72 @@ second PR attempt failed with "path ... already exists" because the commit
 uses git 'add' rather than add-or-edit (non-idempotent on retry/rebuild).
 *Accept:* PR file paths derive from the engagement repo root; changeType
 picks edit when the file exists on the target branch.
+
+---
+
+## Addendum 2 — second-pass sweep (things observed but not yet formalized)
+
+### B6. ConfigGenerator builds skeleton dimensions — attributes dropped — HIGH
+The LLM-built d_store and d_customer contain ONLY surrogate + natural key
+(2 columns each). The mapping docs list the full attribute sets (store name,
+region, format; customer names, loyalty, opt-in). A BI user gets a star
+schema they cannot slice — every dashboard needs the attributes. Validation
+passed because nothing checks doc-columns ⊆ yaml-columns.
+*Accept:* validator cross-checks generated columns against the mapping doc's
+field table; Kingsway d_store carries ≥5 attributes.
+
+### B7. UNKNOWN sentinel members are never materialized — HIGH (correctness)
+The design (and decision D-0005: UNKNOWN-customer sentinel for guest
+checkouts) specifies UNKNOWN fallback members in every dimension; facts
+default FK columns to 'Unknown'. But no dim carries an UNKNOWN row
+(d_customer = 120, not 121), so the 64%-guest order lines and the phantom-SKU
+lines have FKs that join to NOTHING — inner-join BI models silently drop
+them. The fixture's D-0005 story is half-implemented.
+*Accept:* dim builds seed sentinel members; fact FK fallthrough rate becomes
+measurable (ties to the existing sentinel_rate DQ check).
+
+### C7. uuid() surrogate keys are non-deterministic across rebuilds — MEDIUM
+LLM-generated d_store used uuid() per row (seen in FK values). Any dim
+rebuild re-keys every row, orphaning previously-built facts. The stable idiom
+(md5(natural key), as in Meridian and the fallback YAMLs) must be enforced,
+not hoped for — a validator rule, not a prompt suggestion.
+
+### C8. Zero cost/latency/token accounting — MEDIUM
+Nobody can answer "what did this engagement cost?" Observed tonight:
+gpt-5.4 discovery ≈ 20 min vs gpt-4o ≈ 4.5 min for identical input; each
+Loop A/B retry burns ~2 min of LLM validation; a failed table costs ~10-17
+min. No tokens, calls, or per-agent latency are recorded in run reports.
+*Accept:* AgentRuntime accumulates per-agent tokens/calls/duration into
+every run report; dashboard shows cost per run.
+
+### C9. Reconciler silently skips when no spec/control table exists — LOW
+`recon_control_table_unavailable` warning, step reports ✓ success. Same
+silent-degrade family as A3/D7: a control that cannot run should say
+SKIPPED loudly in the workflow result, not pass.
+
+### A8. No dependency-aware build scheduling — MEDIUM
+Dims-before-facts ordering lived in the eval harness's table list, not in
+the system. The backlog has the knowledge (Build d_store blocks Build
+f_sales_line) but work items carry no ordering, and resolve_dependencies
+only gates gold→gold at run time (fails the fact AFTER ~10 min of LLM work
+rather than scheduling it later).
+*Accept:* planner emits predecessor links; a batch runner topologically
+orders Build tickets.
+
+### E1. Eval harness blind spots — MEDIUM (harness)
+Golden references exist only for discovery (catalogue) + modelling planted-DQ.
+Missing: golden mapping YAMLs (build output is only count-checked, not
+schema/expression-checked), golden backlog (planning scored by eyeball),
+measure-value checks (e.g. golden net-revenue total for the fixture — would
+have caught the 754-row fan-out arithmetically), and DQ-log assertions
+(log.silver_dq_* content never verified).
+
+### E2. Surfaces this trial did NOT exercise — document to avoid overclaiming
+Foundry webhook + coordinator (ADO-triggered runs), Teams bot, HITL approval
+gates (HITL_REQUIRE_APPROVAL), bug_fix + plugin_development workflows,
+incremental/watermark loads (everything ran FULL_LOAD overwrite), semantic-
+model deployment (the mapper's DAX sections dead-end — nothing consumes
+them), log-layer orchestrator + observability lakehouse, multi-workspace
+pool leasing (AGENT_USE_CURRENT_WORKSPACE=1 bypassed the pool table), and
+foundry_claude live calls. Each is either a follow-up trial or a roadmap
+item — none can be claimed as tested from tonight.
