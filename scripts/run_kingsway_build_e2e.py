@@ -106,6 +106,9 @@ def layer_env(stack: dict, endpoints: dict, layer: str) -> dict:
         "AGENT_USE_CURRENT_WORKSPACE": "1",
         "SILVER_ALLOWED_SOURCE_SYSTEMS": ALLOWED,
         "REPO_PATH": str(RETAIL_REPO),
+        # fresh tables lag the SQL endpoint's metadata by minutes
+        "ASSERT_ROW_COUNT_RETRIES": "10",
+        "ASSERT_ROW_COUNT_BACKOFF_SECONDS": "30",
     })
     return env
 
@@ -179,7 +182,10 @@ def run_table(table: str, layer: str, ticket: str, env: dict, skip_pr: bool,
 async def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", choices=["silver", "gold"], default=None)
+    parser.add_argument("--tables", default=None,
+                        help="comma-separated table names to run (default: all)")
     args = parser.parse_args()
+    wanted = set(args.tables.split(",")) if args.tables else None
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     stack = load_stack()
@@ -204,6 +210,8 @@ async def main() -> int:
     if args.only != "gold":
         env = layer_env(stack, endpoints, "silver")
         for table, layer, ticket, schema in SILVER_TABLES:
+            if wanted and table not in wanted:
+                continue
             entry = run_table(table, layer, ticket, env, skip_pr=True,
                               from_yaml=SILVER_YAML_DIR / f"{table}.yaml")
             server, database = endpoints["silver"]
@@ -217,6 +225,8 @@ async def main() -> int:
         await create_gold_shortcuts(client, stack)
         env = layer_env(stack, endpoints, "gold")
         for i, (table, layer, ticket, schema) in enumerate(GOLD_TABLES):
+            if wanted and table not in wanted:
+                continue
             last = i == len(GOLD_TABLES) - 1
             entry = run_table(table, layer, ticket, env, skip_pr=not last)
             server, database = endpoints["gold"]

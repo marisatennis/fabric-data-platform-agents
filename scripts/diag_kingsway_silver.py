@@ -71,7 +71,7 @@ def bootstrap():
     return f"deltagen from {deltagen.__file__}"
 phase("bootstrap_engine", bootstrap)
 
-FILE_PATH = f"{LAKEHOUSE_ROOT}/inputs/silver/pos/pos_order.yaml"
+FILE_PATH = f"{LAKEHOUSE_ROOT}/inputs/silver/pos/customer.yaml"
 phase("yaml_exists", lambda: os.path.getsize(FILE_PATH))
 
 DEFAULTS_PATH = f"{LAKEHOUSE_ROOT}/inputs/config/silver_defaults.yaml"

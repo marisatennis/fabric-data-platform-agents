@@ -25,6 +25,7 @@ config/workflow.yaml.
 
 from __future__ import annotations
 
+import os
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
 
@@ -461,10 +462,15 @@ class EndToEndTableWorkflow(BaseWorkflow):
         return True, f"routed {layer} YAML to {remote_path}"
 
     # Number of times the row-count check retries on transient SQL-endpoint
-    # errors (the SQL endpoint metadata can lag the lakehouse write by a few
-    # seconds after silver/gold-template completes).
-    _assert_row_count_retries: int = 3
-    _assert_row_count_backoff_seconds: float = 5.0
+    # errors. Freshly-created tables can lag the SQL analytics endpoint's
+    # metadata by MINUTES (observed live on Kingsway: table present in OneLake
+    # DFS, 42S02 from the endpoint for ~5 min), so both knobs are env-tunable.
+    _assert_row_count_retries: int = int(
+        os.environ.get("ASSERT_ROW_COUNT_RETRIES", "3")
+    )
+    _assert_row_count_backoff_seconds: float = float(
+        os.environ.get("ASSERT_ROW_COUNT_BACKOFF_SECONDS", "5.0")
+    )
 
     async def _assert_table_built(self, table_name: str, schema: str = "dimension") -> tuple[bool, str]:
         """Confirm the target table exists in OneLake AND has rows.

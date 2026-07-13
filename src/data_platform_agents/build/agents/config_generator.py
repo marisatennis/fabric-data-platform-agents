@@ -46,6 +46,17 @@ class ConfigGenerator(BaseAgent):
 You generate delta-gen YAML configuration files from parsed mapping specifications.
 You understand the full YAML schema and know how to configure complex pipelines.
 
+## Source addressing rules (hard requirements)
+- GOLD tables never read the silver lakehouse directly — they read it through
+  OneLake shortcut schemas in the gold lakehouse named `silver_<source_system>`.
+  A mapping reference `silver.<source_system>.<entity>` MUST become
+  `catalog: gold, schema: silver_<source_system>, table: <entity>`
+  (e.g. `silver.store_master.store` → schema `silver_store_master`, table `store`).
+  Never emit `schema: silver`.
+- A date/calendar dimension with no physical source table is GENERATED:
+  use `sources: [{name: src, generated: true}]` and build the calendar in the
+  stage (no schema/table keys).
+
 ## YAML Configuration Structure
 
 ```yaml
