@@ -336,3 +336,25 @@ them), log-layer orchestrator + observability lakehouse, multi-workspace
 pool leasing (AGENT_USE_CURRENT_WORKSPACE=1 bypassed the pool table), and
 foundry_claude live calls. Each is either a follow-up trial or a roadmap
 item — none can be claimed as tested from tonight.
+
+### E3. DeltaGen engine needs its own conformance eval + capability manifest — HIGH (engine)
+**Type:** Feature (engine). **Repos:** delta-gen (canonical) + vendored copies.
+The agents now have goldens and planted defects; the ENGINE has nothing
+equivalent — which is exactly how a silently-skipped plugin (D7) corrupted
+data undetected, and why the LLM's generated-calendar YAML could crash with
+no contract to validate against. Proposal:
+1. **Conformance suite**: fixture YAMLs exercising every capability (stage
+   modes, joins, filters, temporary columns, generated sources, each
+   registered plugin, SCD2 writer policy, incremental/watermark) against
+   tiny known inputs → golden outputs. Tonight's failing YAMLs are the first
+   test cases free of charge: the d_date generated-calendar crash, the
+   dedupe-plugin no-op pair (plugin vs window+filter), the SCD2-stage reject.
+2. **Capability manifest**: a machine-readable list of registered plugins /
+   supported stage kinds / policy options, shipped with the engine — the
+   Mapper and ConfigGenerator validate designs against it (closes B3
+   properly) and PipelineValidator can reject unsupported constructs
+   BEFORE burning Loop A attempts.
+3. **Vendoring guard**: demos `datalake/libs` and delta-gen-template vendor
+   engine snapshots; a drift check (hash or version stamp) so engine fixes
+   provably propagate — otherwise D7's fix lands upstream and the platforms
+   keep running the broken copy.
