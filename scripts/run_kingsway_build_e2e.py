@@ -228,7 +228,11 @@ async def main() -> int:
             if wanted and table not in wanted:
                 continue
             last = i == len(GOLD_TABLES) - 1
-            entry = run_table(table, layer, ticket, env, skip_pr=not last)
+            # engine-proven fallback YAML wins when present (e.g. d_date:
+            # the agent-generated calendar YAML fails in Spark)
+            fallback = SILVER_YAML_DIR / f"{table}.yaml"
+            entry = run_table(table, layer, ticket, env, skip_pr=not last,
+                              from_yaml=fallback if fallback.exists() else None)
             server, database = endpoints["gold"]
             entry["row_count"] = verify_count(server, database, schema, table)
             print(f"  verify {schema}.{table}: {entry['row_count']} rows", flush=True)
