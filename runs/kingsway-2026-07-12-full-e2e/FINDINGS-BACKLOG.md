@@ -256,3 +256,14 @@ referenced plugins (dedupe_latest et al.) in the engine's registry; DQ check
 kind `grain-unique` would also have caught the fan-out at build time.
 Workaround used: engine-native window+filter dedupe (product.yaml on branch
 test/kingsway-retail-e2e).
+
+### C6. ADOIntegrator PR commits: wrong engagement path + non-idempotent add — MEDIUM
+**Type:** Bug. **Suite:** build.
+The opened PR (fabric-data-platform-demos 26679) committed the Kingsway YAML
+under `asset-management/datalake/inputs/gold/fact/` — the Meridian
+accelerator's folder — instead of the engagement's `retail/` tree: the PR
+path derivation ignores REPO_PATH's engagement subdirectory. And the rebuild's
+second PR attempt failed with "path ... already exists" because the commit
+uses git 'add' rather than add-or-edit (non-idempotent on retry/rebuild).
+*Accept:* PR file paths derive from the engagement repo root; changeType
+picks edit when the file exists on the target branch.
