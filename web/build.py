@@ -109,6 +109,17 @@ def needs_human(cat: dict, engagement: str) -> list[dict]:
 
 def run_scores(report: dict) -> dict:
     stage = report.get("run", {}).get("stage", "discovery")
+    if stage == "build":
+        tables = report.get("tables", [])
+        matched = sum(1 for t in tables if t.get("match"))
+        return {
+            "stage": stage,
+            "pct": round(100 * matched / max(1, len(tables))),
+            "total": len(tables), "counts": {"matched": matched},
+            "ok": matched == len(tables) and bool(tables),
+            "traps_ok": 0, "traps": 0,
+            "arts_ok": matched, "arts": len(tables),
+        }
     if stage == "modelling":
         dq = report.get("dq_eval", {})
         stages = report.get("stages", [])
@@ -651,6 +662,42 @@ def _build_modelling_scorecard(r: dict, report: dict, fixture: str) -> None:
               hero=hero, body=body, crumbs=crumbs))
 
 
+def _build_build_scorecard(r: dict, report: dict, fixture: str) -> None:
+    s = r["scores"]
+    tables = report.get("tables", [])
+    cards = "".join([
+        kpi("tables built + verified", f"{s['counts'].get('matched', 0)}/{s['total']}",
+            "row counts vs fixture ground truth", s["pct"], tone(s["pct"])),
+        kpi("silver", str(sum(1 for t in tables if t['layer'] == 'silver')),
+            "cleansed source-aligned tables", None, "good"),
+        kpi("gold", str(sum(1 for t in tables if t['layer'] == 'gold')),
+            "dimensions + facts (star schema)", None, "good"),
+        kpi("PR", "1", esc(report.get("summary", {}).get("pr", "")), None, "good"),
+    ])
+    rows = "".join(
+        f"<tr><td><b>{esc(t['layer'])}.{esc(t['table'])}</b></td>"
+        f"<td class='num'>{t['rows']:,}</td><td class='num'>{t['expected']:,}</td>"
+        f"<td>{'✓' if t['match'] else '✕'}</td>"
+        f"<td class='muted'>{esc(t.get('path', ''))}</td></tr>"
+        for t in tables)
+    verdict = ('<span class="badge">✓ STAR SCHEMA VERIFIED</span>' if s["ok"]
+               else '<span class="badge">△ INCOMPLETE</span>')
+    hero = (f"<h1>{esc(fixture.title())} build scorecard{verdict}</h1>"
+            f"<div class='sub'>build · {esc(report['run'].get('workspaces', ''))} · "
+            f"{esc(r['run'].get('started_at'))} → {esc(report['run'].get('finished_at'))}</div>")
+    crumbs = ('<div class="crumbs" style="color:rgba(255,255,255,.75)">'
+              f'<a style="color:inherit" href="index.html">runs</a> / {esc(r["id"])}</div>')
+    body = f"""
+  <div class="site-cards">{cards}</div>
+  <h2>Tables<span class="note">every table SELECT-verified over the SQL endpoint ·
+  path = llm (full MappingParser→ConfigGenerator chain) or from-yaml (engineer-authored)</span></h2>
+  <div class="panel"><table><tr><th>table</th><th>rows</th><th>expected</th><th></th>
+  <th>build path</th></tr>{rows}</table></div>"""
+    (WEB / "runs" / f"{r['id']}.html").write_text(
+        shell(title=f"{fixture} · {r['id']}", prefix="../", active="runs",
+              hero=hero, body=body, crumbs=crumbs))
+
+
 def build_runs(site: dict) -> None:
     (WEB / "runs").mkdir(exist_ok=True)
     for r in site["runs"]:
@@ -661,6 +708,9 @@ def build_runs(site: dict) -> None:
 
         if s.get("stage") == "modelling":
             _build_modelling_scorecard(r, report, fixture)
+            continue
+        if s.get("stage") == "build":
+            _build_build_scorecard(r, report, fixture)
             continue
 
         links = ""
@@ -738,6 +788,9 @@ def build_runs(site: dict) -> None:
         if s.get("stage") == "modelling":
             return (f'{s["pct"]}% planted DQ found · {s.get("keys_verified", 0)} keys '
                     f'verified · {s.get("mapping_files", 0)} mapping files')
+        if s.get("stage") == "build":
+            return (f'{s["counts"].get("matched", 0)}/{s["total"]} tables '
+                    f'built + count-verified')
         return (f'{s["pct"]}% golden match · '
                 f'{s["traps_ok"]}/{s["traps"]} traps dodged')
 
@@ -745,6 +798,9 @@ def build_runs(site: dict) -> None:
         s = r["scores"]
         if s.get("stage") == "modelling":
             return ('<span class="badge ok">mappings rendered</span>' if s["ok"]
+                    else '<span class="badge bad">incomplete</span>')
+        if s.get("stage") == "build":
+            return ('<span class="badge ok">star schema verified</span>' if s["ok"]
                     else '<span class="badge bad">incomplete</span>')
         return ('<span class="badge ok">golden match</span>' if s["ok"]
                 else '<span class="badge bad">diverges</span>')
