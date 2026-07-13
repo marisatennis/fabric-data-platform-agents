@@ -617,6 +617,39 @@ class FabricClient:
         except Exception:
             return False
 
+    async def refresh_sql_endpoint_metadata(
+        self, workspace_id: str | None = None
+    ) -> bool:
+        """Force the workspace's SQL analytics endpoint to sync lakehouse metadata.
+
+        Freshly-written Delta tables can lag the SQL endpoint by minutes
+        (observed live: >6 min); this preview API syncs on demand so row-count
+        verification doesn't fail on a table that exists. Best-effort: returns
+        False on any error rather than raising.
+        """
+        ws_id = workspace_id or self.workspace_id
+        try:
+            endpoints = await self.list_items(
+                workspace_id=ws_id, item_type="SQLEndpoint"
+            )
+            if not endpoints:
+                return False
+            url = (
+                f"{FABRIC_API_BASE}/workspaces/{ws_id}/sqlEndpoints/"
+                f"{endpoints[0].id}/refreshMetadata?preview=true"
+            )
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                response = await client.post(url, headers=self._get_headers(), json={})
+                self.log.info(
+                    "sql_endpoint_metadata_refreshed",
+                    workspace=ws_id,
+                    status=response.status_code,
+                )
+                return response.status_code in (200, 202)
+        except Exception as exc:  # noqa: BLE001
+            self.log.warning("sql_endpoint_refresh_failed", error=str(exc))
+            return False
+
         # (Old implementation retained below for reference but unreachable.)
         try:
             await self.get_table_schema(table_name, schema_name, lakehouse_id)

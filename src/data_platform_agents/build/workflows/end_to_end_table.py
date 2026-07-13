@@ -491,6 +491,11 @@ class EndToEndTableWorkflow(BaseWorkflow):
         if not exists:
             return False, f"{schema}.{table_name} does not exist in the lakehouse after run"
 
+        # The table physically exists — force the SQL analytics endpoint to
+        # sync its metadata before counting (fresh tables lag by minutes and
+        # 42S02 here is otherwise indistinguishable from a missing table).
+        await client.refresh_sql_endpoint_metadata()
+
         # Bracket-quote schema + table so reserved T-SQL keywords (e.g.
         # `user`, `order`, `key`) don't break the COUNT query — the old
         # best-effort code silently swallowed this; the strict path
