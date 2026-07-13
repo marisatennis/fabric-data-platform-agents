@@ -225,3 +225,20 @@ traceback, so it regenerates the same YAML 4× (seen on d_date: engine can't
 run the LLM's generated-calendar YAML; the actual Spark error never reached
 the loop). Observer/Executor should fetch run details (or the diag-notebook
 trick: write traceback to Files/) and pass them into the debug prompt.
+
+### D6. Non-idempotent rebuild: FULL_LOAD drops the table before the new build is proven — HIGH
+**Type:** Bug. **Suites:** engine + build.
+The template does `DROP TABLE IF EXISTS` on FULL_LOAD, then builds. When the
+build then fails, the PREVIOUS good table is gone (live: v6 built
+dimension.d_channel with 2 verified rows; the v7 rebuild's YAML crashed in
+Spark and the table no longer exists). Write to a staging location and swap,
+or only drop after a successful dataframe build.
+
+### C5. ConfigGenerator is non-deterministic run-to-run — MEDIUM
+**Type:** Reliability. **Suite:** build.
+Same mapping doc, same prompt: v6's d_channel YAML validated and built; v7's
+regeneration produced a YAML that failed in Spark 4×. Temperature/seed
+control, YAML caching keyed on doc hash (reuse a previously-validated YAML
+instead of regenerating), or persist validated YAMLs to the repo as the
+artifact of record (they ARE routed to datalake/inputs — reuse on rebuild
+via --from-yaml semantics).
