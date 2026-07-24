@@ -127,6 +127,7 @@ Citations must be copied verbatim from the extracted item.
         response = await self.runtime.call_model(
             messages=messages, model=model,
             temperature=_TEMPERATURE, max_tokens=_MAX_TOKENS,
+            agent=self.name,
         )
         proposals = self._parse_proposals(response.get("content") or "")
         # decision_log_index is a projection of the ADR records (the decision

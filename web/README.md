@@ -13,9 +13,13 @@ web/
 │                     #   READMEs, cannot drift) + authored discovery deep-dive
 ├── engagements/      # generated hubs: LIVE catalogue first + golden + runs
 ├── runs/             # generated run scorecards + index
+├── conversations/    # generated agent transcripts + index (what the agents SAID)
 ├── data/runs/<id>/   # committed run artifacts: report.json + produced-catalog.yaml
+├── data/traces/<id>/ # committed conversation.json — compiled agent transcripts
 ├── data/site-data.json  # the collected operational model (future-service contract)
 ├── catalog-explorer/ # the reusable catalogue renderer (render.py + assets)
+├── conversation_view.py # renders the conversation pages (icons, timeline, rail)
+├── transcript.py     # raw LLM trace → conversation.json (the render contract)
 └── build.py          # ONE build — collect → site-data.json → render all pages
 ```
 
@@ -34,9 +38,42 @@ catalogue as `produced-catalog.yaml` if you want it browsable) and re-run
 page automatically.
 
 **How it connects:** a run scorecard links to its engagement hub, the golden
-catalogue, and the *produced* catalogue — both rendered through the same
+catalogue, the *produced* catalogue — both rendered through the same
 `catalog-explorer/render.py`, so what the agents built is browsable exactly
-like the client deliverable. The platform docs page carries the same topbar.
+like the client deliverable — and, when one was captured, the run's **agent
+conversation**. The platform docs page carries the same topbar.
+
+## Capture an agent conversation
+
+The scorecards say *what* a run produced. The conversation says *how* — every
+prompt and reply, in workflow order, attributed to the agent that spoke.
+
+Tracing is **off by default**; a run records its conversation only when
+`CLAUDE_TRACE_DIR` is set:
+
+```bash
+export CLAUDE_TRACE_DIR=/tmp/dp-trace
+python scripts/run_kingsway_discovery_e2e.py --out runs/<run-id>
+
+python web/transcript.py $CLAUDE_TRACE_DIR --run-id <run-id> --engagement kingsway
+python web/build.py
+# → web/conversations/<run-id>.html
+```
+
+Use the **same `<run-id>` as `web/data/runs/<run-id>/`** and the scorecard and
+the conversation cross-link automatically.
+
+**Who is speaking** comes from `core/trace_context.py`, not from parsing
+prompts: the workflow declares the stage (`trace_step(stage="extract", …)`)
+and each agent declares itself, so the timeline is attribution, not guesswork.
+An agent the styling registry in `transcript.py` has never seen still renders —
+it gets a deterministic colour and a default glyph. To give a new agent its own
+icon and accent, add it to `AGENTS` there; the one-line role blurb is read
+from the agent class's own `description`, so it can't drift from the code.
+
+Payload fields are capped at `transcript.MAX_CHARS` (a discovery prompt carries
+a whole VTT) — the page reports the true size and how much it withheld, and the
+full payload stays in the trace file.
 
 Theming: edit `brand/theme.css` only — every page (including the authored
 platform docs and the explorer) consumes those tokens.
@@ -62,11 +99,13 @@ cross-references — is derived from the yaml. Nothing is hardcoded to one clien
 
 ```bash
 python3 -m http.server 8742 --bind 127.0.0.1 -d web
-# → http://127.0.0.1:8742/agent-showcase/index.html
-# → http://127.0.0.1:8742/catalog-explorer/index.html
+# → http://127.0.0.1:8742/index.html                  overview
+# → http://127.0.0.1:8742/runs/index.html             run scorecards
+# → http://127.0.0.1:8742/conversations/index.html    agent transcripts
 ```
 
-Serve the `web/` folder as the root so both surfaces resolve the shared `../brand/`.
+Serve the `web/` folder as the root so every page resolves the shared
+`brand/` and `shared/` assets.
 
 ## Re-theme (colours / fonts / logo)
 

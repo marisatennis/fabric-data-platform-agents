@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING, Any
 
 import structlog
 
+from .trace_context import trace_step
+
 if TYPE_CHECKING:
     from .runtime import AgentRuntime
     from .tools import Tool
@@ -141,13 +143,14 @@ class BaseAgent(ABC):
             Model response
         """
         config = self.runtime.get_agent_config(self.name.lower())
-        return await self.runtime.call_model(
-            messages=messages,
-            model=config.get("model", "claude-sonnet-4-20250514"),
-            temperature=config.get("temperature", 0.2),
-            max_tokens=config.get("max_tokens", 4096),
-            tools=tools,
-        )
+        with trace_step(agent=self.name):
+            return await self.runtime.call_model(
+                messages=messages,
+                model=config.get("model", "claude-sonnet-4-20250514"),
+                temperature=config.get("temperature", 0.2),
+                max_tokens=config.get("max_tokens", 4096),
+                tools=tools,
+            )
 
     async def _execute_tool(self, tool_name: str, arguments: dict[str, Any]) -> Any:
         """Execute a tool by name.

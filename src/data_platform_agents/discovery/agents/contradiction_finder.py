@@ -108,7 +108,8 @@ For a side that comes from a new extracted item, copy its citation verbatim into
             {"role": "user", "content": self._render(catalog, extraction)},
         ]
         resp = await self.runtime.call_model(messages=messages, model=model,
-                                            temperature=_TEMPERATURE, max_tokens=_MAX_TOKENS)
+                                            temperature=_TEMPERATURE, max_tokens=_MAX_TOKENS,
+                                            agent=self.name)
         report.findings = self._parse_findings(resp.get("content") or "", report)
 
         updated = catalog.model_copy(deep=True)

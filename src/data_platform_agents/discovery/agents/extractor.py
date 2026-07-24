@@ -150,6 +150,7 @@ use_case, data_custodians, sources_quality, design_refinement, or null.
             model=model,
             temperature=_TEMPERATURE,
             max_tokens=_MAX_TOKENS,
+            agent=self.name,
         )
         raw = self._parse_json(response.get("content") or "")
 

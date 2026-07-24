@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from typing import Any
 
 import structlog
@@ -149,14 +150,17 @@ class AzureOpenAIBackend(LLMBackend):
             has_tools=oai_tools is not None,
         )
 
+        started = time.perf_counter()
         try:
             response = self._client.chat.completions.create(**kwargs)
         except Exception as exc:
             trace_call(
                 provider=self.name, model=deployment_name, messages=messages,
                 tools=tools, response=None, error=f"{type(exc).__name__}: {exc}",
+                duration_ms=int((time.perf_counter() - started) * 1000),
             )
             raise
+        duration_ms = int((time.perf_counter() - started) * 1000)
 
         choice = response.choices[0]
         msg = choice.message
@@ -187,6 +191,6 @@ class AzureOpenAIBackend(LLMBackend):
         }
         trace_call(
             provider=self.name, model=deployment_name, messages=messages,
-            tools=tools, response=result,
+            tools=tools, response=result, duration_ms=duration_ms,
         )
         return result

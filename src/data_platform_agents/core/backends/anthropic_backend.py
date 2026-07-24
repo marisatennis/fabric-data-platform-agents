@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from typing import Any
 
 import structlog
@@ -117,14 +118,17 @@ class AnthropicBackend(LLMBackend):
             has_tools=tools is not None,
         )
 
+        started = time.perf_counter()
         try:
             response = self._client.messages.create(**kwargs)
         except Exception as exc:
             trace_call(
                 provider=self.name, model=model_id, messages=messages,
                 tools=tools, response=None, error=f"{type(exc).__name__}: {exc}",
+                duration_ms=int((time.perf_counter() - started) * 1000),
             )
             raise
+        duration_ms = int((time.perf_counter() - started) * 1000)
 
         text_parts: list[str] = []
         tool_calls_out: list[dict[str, Any]] = []
@@ -154,6 +158,6 @@ class AnthropicBackend(LLMBackend):
         }
         trace_call(
             provider=self.name, model=model_id, messages=messages,
-            tools=tools, response=result,
+            tools=tools, response=result, duration_ms=duration_ms,
         )
         return result

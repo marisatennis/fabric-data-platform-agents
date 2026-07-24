@@ -94,6 +94,7 @@ class Modeller(BaseAgent):
                     model=config.get("model", DEFAULT_MODEL),
                     temperature=config.get("temperature", TEMPERATURE),
                     max_tokens=config.get("max_tokens", MAX_TOKENS),
+                    agent=self.name,
                 )
             except Exception as exc:  # noqa: BLE001 — judgement must never break modelling
                 self.log.warning("type_refine_skipped", entity=entity_id, error=str(exc))
