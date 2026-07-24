@@ -230,6 +230,56 @@ def _new_user_story(
     return us
 
 
+def _merge_citation(
+    target: UserStory, p: RequirementProposal, report: MaintainerReport
+) -> None:
+    """Attach a repeat mention's citation to the requirement it repeats.
+
+    The point of consolidation is not just "don't create a second item" — it is
+    that the surviving item gets *stronger*. Three citations across kickoff,
+    deep-dive and sign-off is the evidence trail that makes a requirement
+    defensible, and it is what the golden catalogue expects.
+    """
+    keys = {_citation_key(c) for c in target.source}
+    if _citation_key(p.citation) not in keys:
+        target.source.append(p.citation)
+    report.merged.append((target.id, p.citation.type))
+
+
+def _live_tip(start: UserStory, us_by_id: dict[str, UserStory]) -> UserStory | None:
+    """Follow a supersession chain to the story still in force.
+
+    Bounded by the number of stories seen so a malformed cycle can't hang the
+    merge — a cycle means a corrupt catalogue, so return None and let the
+    caller add the proposal rather than spin.
+    """
+    seen: set[str] = set()
+    cur: UserStory | None = start
+    while cur is not None and cur.superseded_by is not None:
+        if cur.id in seen:
+            return None
+        seen.add(cur.id)
+        cur = us_by_id.get(cur.superseded_by)
+    return cur
+
+
+def _closest_live_story(story: str, cat: RequirementsCatalog) -> UserStory | None:
+    """The live story whose text matches ``story`` exactly after normalization.
+
+    Deliberately exact-after-normalization, not fuzzy. A similarity threshold
+    here would silently merge two genuinely different requirements that happen
+    to share vocabulary, and a wrongly-merged requirement is far harder to spot
+    downstream than a duplicated one. Semantic near-duplicates are the LLM's
+    job (it must be shown the live catalogue to do it); this is the
+    deterministic floor beneath that judgement.
+    """
+    want = _norm(story)
+    for s in cat.user_stories:
+        if s.superseded_by is None and _norm(s.story) == want:
+            return s
+    return None
+
+
 def _apply_requirement(
     p: RequirementProposal,
     cat: RequirementsCatalog,
@@ -241,21 +291,51 @@ def _apply_requirement(
 ) -> None:
     cit_key = _citation_key(p.citation)
 
-    # Deterministic idempotency: same citation + same text on a live (non-
-    # superseded) story => skip, regardless of what the LLM classified it as.
+    # Deterministic consolidation (#58345). A requirement mentioned in the
+    # kickoff, restated in the deep-dive and confirmed at sign-off is ONE
+    # requirement with three citations — not three requirements. The Kingsway
+    # trial produced 31 use cases / 78 stories against a golden of 2 / 9, and a
+    # stronger model fragmented MORE, because every artifact is extracted in
+    # isolation and every mention arrived classified "new".
+    #
+    # Text match with a DIFFERENT citation is the repeat-mention case: merge,
+    # accumulating the new citation onto the existing story. Same citation is
+    # the re-ingest case: nothing new to record.
     for s in cat.user_stories:
         if s.superseded_by is None and _norm(s.story) == _norm(p.story):
             if cit_key in {_citation_key(c) for c in s.source}:
                 report.skipped_duplicates.append(s.id)
-                return
+            else:
+                _merge_citation(s, p, report)
+            return
 
     cls = p.classification
 
     if cls == "duplicate":
-        if p.target_id and p.target_id in us_by_id:
-            report.skipped_duplicates.append(p.target_id)
+        target = us_by_id.get(p.target_id or "")
+        if target is not None and target.superseded_by is None:
+            # Was: skip. A skipped duplicate DROPS the second mention's
+            # citation, so the evidence that two stakeholders asked for the
+            # same thing is lost — and the acceptance criterion for this
+            # ticket is precisely that citations accumulate.
+            _merge_citation(target, p, report)
             return
-        cls = "new"  # LLM said dup but we can't confirm a target — add it
+        if target is not None:
+            # Chain moved on: follow it to the live tip and merge there.
+            tip = _live_tip(target, us_by_id)
+            if tip is not None:
+                _merge_citation(tip, p, report)
+                return
+        # The LLM called it a duplicate but named no resolvable target. Adding
+        # it as new is what fragments the catalogue, so only do that when no
+        # existing story is a plausible match; otherwise trust the LLM's
+        # judgement that this is a repeat and attach it to the closest live
+        # story by normalized text.
+        near = _closest_live_story(p.story, cat)
+        if near is not None:
+            _merge_citation(near, p, report)
+            return
+        cls = "new"
 
     if cls in ("refines", "withdraws", "contradicts"):
         target = us_by_id.get(p.target_id or "")
