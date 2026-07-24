@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from ..core.guards import StageStarvedError
 from ..discovery.repo._serde_catalog import load_file
 from .ado import create_backlog_in_ado
 from .planner import plan_backlog
@@ -29,7 +30,15 @@ from .schemas.backlog import ProposedBacklog
 
 def _cmd_propose(args: argparse.Namespace) -> int:
     catalog = load_file(args.catalog)
-    backlog = plan_backlog(catalog, engagement=args.engagement)
+    try:
+        backlog = plan_backlog(catalog, engagement=args.engagement,
+                               allow_empty=args.allow_empty)
+    except StageStarvedError as exc:
+        # A starved plan is an upstream problem: the operator needs to fix the
+        # catalogue, not read a traceback. Exit non-zero so a scripted
+        # engagement run stops here instead of filing an empty backlog.
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     print(render_backlog(backlog))
 
     out = args.out or args.catalog.with_suffix(".backlog.json")
@@ -72,6 +81,10 @@ def create_parser() -> argparse.ArgumentParser:
     p_propose.add_argument("catalog", type=Path, help="Path to requirements-catalog.yaml")
     p_propose.add_argument("--out", type=Path, default=None, help="Where to write the backlog JSON")
     p_propose.add_argument("--engagement", default=None, help="Override the engagement name")
+    p_propose.add_argument(
+        "--allow-empty", action="store_true",
+        help="Plan a catalogue with no facts (default: fail — an empty backlog "
+             "means the upstream catalogue is broken, see #58346)")
     p_propose.set_defaults(func=_cmd_propose)
 
     p_apply = sub.add_parser("apply", help="Create an approved backlog in ADO (the gate).")

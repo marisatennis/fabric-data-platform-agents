@@ -19,6 +19,7 @@ follow-up (see docs/WORKFLOW.md).
 
 from __future__ import annotations
 
+from ..core.guards import require_inputs, require_outputs
 from ..discovery.schemas import RequirementsCatalog
 from ..modelling.mapping import MappingFile
 from .schemas.backlog import ProposedBacklog, ProposedRelation, ProposedWorkItem
@@ -54,8 +55,17 @@ def plan_backlog(
     mapping_files: list[MappingFile] | None = None,
     *,
     engagement: str | None = None,
+    allow_empty: bool = False,
 ) -> ProposedBacklog:
-    """Decompose the catalogue into a proposed ADO backlog (not yet created)."""
+    """Decompose the catalogue into a proposed ADO backlog (not yet created).
+
+    Raises :class:`StageStarvedError` when the catalogue carries no facts to
+    plan against (#58346). Epics are derived one-per-fact, so a factless
+    catalogue yields a backlog of zero work items — which is a broken upstream
+    handoff, not a valid plan. Pass ``allow_empty=True`` where an empty backlog
+    is genuinely the expected answer.
+    """
+    require_inputs("Planner", allow_empty=allow_empty, facts=len(catalog.facts))
     engagement = engagement or _engagement_name(catalog)
     mapping_by_entity = {mf.entity_id: mf for mf in (mapping_files or [])}
 
@@ -138,4 +148,5 @@ def plan_backlog(
             )
         )
 
+    require_outputs("Planner", allow_empty=allow_empty, epics=len(epics))
     return ProposedBacklog(engagement=engagement, epics=epics)

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ...core.guards import StageStarvedError, require_inputs, require_outputs
 from ...core.base_agent import AgentContext, AgentResult, AgentStatus, BaseAgent
 from ...discovery.schemas import RequirementsCatalog
 from ..judgement import (
@@ -120,11 +121,36 @@ class Modeller(BaseAgent):
                 error="Modeller requires context.artifacts['catalog'] (RequirementsCatalog).",
             )
 
+        try:
+            require_inputs(
+                self.name,
+                allow_empty=bool(context.metadata.get("allow_empty")),
+                sources=len(catalog.sources),
+                modellable_items=(len(catalog.facts) + len(catalog.dimensions)
+                                  + len(catalog.silver_entities)),
+            )
+        except StageStarvedError as exc:
+            self.log.error("stage_starved", error=str(exc))
+            return AgentResult(agent_name=self.name, status=AgentStatus.FAILED,
+                               error=str(exc))
+
         profiles = context.artifacts.get("profiles")
         if profiles is None:
             profiles = context.artifacts.get("profile_report")
 
         model = self.build_model(catalog, profiles)
+
+        try:
+            require_outputs(
+                self.name,
+                allow_empty=bool(context.metadata.get("allow_empty")),
+                entities=len(model.entities),
+            )
+        except StageStarvedError as exc:
+            self.log.error("stage_starved", error=str(exc))
+            return AgentResult(agent_name=self.name, status=AgentStatus.FAILED,
+                               error=str(exc))
+
         if context.metadata.get("refine_types"):
             model = await self.refine_types(model)
         self.log.info(

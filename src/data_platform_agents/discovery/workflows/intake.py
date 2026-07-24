@@ -33,6 +33,7 @@ from __future__ import annotations
 from datetime import date
 from typing import TYPE_CHECKING, Literal
 
+import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..agents import (
@@ -57,6 +58,8 @@ StageStatus = Literal["ok", "failed", "skipped"]
 
 PROMPT_VERSION = "discovery-intake/v1"
 
+logger = structlog.get_logger()
+
 
 class StageResult(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -64,6 +67,11 @@ class StageResult(BaseModel):
     name: str
     status: StageStatus = "ok"
     detail: str = ""
+    #: The stage ran cleanly but emitted nothing (#58346). Not a failure — an
+    #: artifact really can carry no decisions — but it must be visible rather
+    #: than hiding inside a green run. ``status`` stays in its existing
+    #: three-value vocabulary so run reports and the dashboard keep parsing.
+    empty: bool = False
 
 
 class IntakeRunSummary(BaseModel):
@@ -89,8 +97,28 @@ class IntakeRunSummary(BaseModel):
     def ok(self) -> bool:
         return self.error is None and all(s.status != "failed" for s in self.stages)
 
-    def _stage(self, name: str, status: StageStatus = "ok", detail: str = "") -> None:
-        self.stages.append(StageResult(name=name, status=status, detail=detail))
+    @property
+    def starved_stages(self) -> list[str]:
+        """Stages that succeeded while emitting nothing (#58346).
+
+        Non-fatal by design — one email genuinely may contain no decisions —
+        but the run report and the operator need to see it. A whole intake
+        where every stage is starved is the signature of a broken upstream
+        handoff, and that used to look identical to a clean run.
+        """
+        return [s.name for s in self.stages if s.empty]
+
+    def _stage(self, name: str, status: StageStatus = "ok", detail: str = "",
+               emitted: int | None = None) -> None:
+        """Record a stage. ``emitted`` is the item count the stage produced;
+        pass it for stages where zero output is meaningful, and the stage is
+        flagged empty (and logged) when it is zero."""
+        empty = emitted == 0 and status == "ok"
+        if empty:
+            logger.warning("stage_emitted_nothing", stage=name,
+                           artifact=self.artifact_ref, engagement=self.engagement_id)
+        self.stages.append(
+            StageResult(name=name, status=status, detail=detail, empty=empty))
 
 
 class DiscoveryIntakeWorkflow:
@@ -131,8 +159,16 @@ class DiscoveryIntakeWorkflow:
             extraction = await self.extractor.extract(
                 artifact, engagement_id=engagement_id, artifact_ref=artifact_ref)
             summary.extracted = extraction.emitted_count
+            # `emitted` is passed only for the stages where zero output is
+            # genuinely suspicious. Zero contradictions or zero gaps is good
+            # news; zero *extractions* means the artifact yielded nothing, and
+            # zero *catalogue additions* is the exact signature of A1 (#58344),
+            # where the maintainer silently dropped every structural section.
+            # Flagging the healthy-zero stages too would make the warning noise
+            # and nobody would read it.
             summary._stage("extract", detail=f"{extraction.emitted_count} cited items, "
-                                              f"{len(extraction.dropped)} dropped")
+                                              f"{len(extraction.dropped)} dropped",
+                           emitted=extraction.emitted_count)
         except Exception as exc:
             summary._stage("extract", "failed", str(exc))
             summary.error = f"extract: {exc}"
@@ -155,7 +191,8 @@ class DiscoveryIntakeWorkflow:
         try:
             _, maint = await self.maintainer.maintain(extraction, repo=repo)
             summary.requirements_added = len([a for a in maint.added if a.startswith("US-")])
-            summary._stage("catalog-maintain", detail=maint.summary_line())
+            summary._stage("catalog-maintain", detail=maint.summary_line(),
+                           emitted=len(maint.added))
         except Exception as exc:
             summary._stage("catalog-maintain", "failed", str(exc))
             summary.error = f"catalog-maintain: {exc}"

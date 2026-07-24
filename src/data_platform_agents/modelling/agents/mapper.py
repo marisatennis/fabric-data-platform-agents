@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ...core.guards import StageStarvedError, require_inputs, require_outputs
 from ...core.base_agent import AgentContext, AgentResult, AgentStatus, BaseAgent
 from ...discovery.schemas import RequirementsCatalog
 from ..design import build_transformation_design, verify_design_against_schema
@@ -235,6 +236,17 @@ class SourceToTargetMapper(BaseAgent):
                 ),
             )
 
+        try:
+            require_inputs(
+                self.name,
+                allow_empty=bool(context.metadata.get("allow_empty")),
+                model_entities=len(model.entities),
+            )
+        except StageStarvedError as exc:
+            self.log.error("stage_starved", error=str(exc))
+            return AgentResult(agent_name=self.name, status=AgentStatus.FAILED,
+                               error=str(exc))
+
         profiles = context.artifacts.get("profiles")
         if profiles is None:
             profiles = context.artifacts.get("profile_report")
@@ -251,6 +263,18 @@ class SourceToTargetMapper(BaseAgent):
 
         semantic = build_semantic_model(catalog, model, design)
         mapping_files = render_design(model, catalog, design, semantic, overrides)
+
+        try:
+            require_outputs(
+                self.name,
+                allow_empty=bool(context.metadata.get("allow_empty")),
+                mapping_files=len(mapping_files),
+            )
+        except StageStarvedError as exc:
+            self.log.error("stage_starved", error=str(exc))
+            return AgentResult(agent_name=self.name, status=AgentStatus.FAILED,
+                               error=str(exc))
+
         unresolved_after = sum(
             fk.inferred for g in design.gold for fk in g.fk_resolutions
         ) + sum(e.inferred for g in design.gold for e in g.join_graph)
