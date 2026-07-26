@@ -17,9 +17,21 @@ from typing import Any
 
 from ...core.base_agent import AgentContext, AgentResult, AgentStatus, BaseAgent
 from ...discovery.schemas import RequirementsCatalog
+from ..judgement import (
+    DEFAULT_MODEL,
+    MAX_TOKENS,
+    TEMPERATURE,
+    TYPE_SYSTEM_SUFFIX,
+    apply_types,
+    parse_types,
+    render_type_prompt,
+    string_default_columns,
+)
+from ..derivation import derive_structural_model
 from ..logical import build_logical_model
 from ..profiling import SourceProfileReport
 from ..schemas import LogicalModel
+from ..schemas.rationale import ModelRationale
 
 
 class Modeller(BaseAgent):
@@ -58,6 +70,62 @@ class Modeller(BaseAgent):
         """Build the logical model (deterministic)."""
         return build_logical_model(catalog, profiles)
 
+    def derive_structure(
+        self, catalog: RequirementsCatalog
+    ) -> tuple[RequirementsCatalog, ModelRationale]:
+        """Decide the facts and conformed dimensions from the requirements (M1).
+
+        This is the modelling *reasoning* the agent used to skip. When discovery
+        hands over requirements (metrics + stories) without a pre-decided star
+        schema, the Modeller groups metrics by measurement grain into facts,
+        derives the dimensions each needs, and conforms dimensions shared across
+        facts — recording *why* at each step (see ``derivation`` and
+        ``schemas.rationale``). Returns a catalogue augmented with the derived
+        facts/dimensions (so ``build_logical_model`` can consume it unchanged)
+        and the rationale to carry to the deliverable.
+        """
+        derived = derive_structural_model(catalog)
+        augmented = catalog.model_copy(update={
+            "facts": derived.facts, "dimensions": derived.dimensions})
+        return augmented, derived.rationale
+
+    async def refine_types(self, model: LogicalModel) -> LogicalModel:
+        """Judgement overlay: sharpen ``string``-defaulted column types.
+
+        The deterministic builder types a generic/unrecognised source column as
+        ``string``. This pass asks the model to infer a more specific logical
+        type from the column name — constrained to the allowed vocabulary and to
+        non-key string-defaulted columns only (see :func:`..judgement.apply_types`).
+        Degrades to the deterministic model on any error, and skips entities with
+        nothing to refine.
+        """
+        candidates = string_default_columns(model)
+        if not candidates:
+            return model
+        config = self.runtime.get_agent_config(self.name.lower())
+        refined: dict[str, dict[str, str]] = {}
+        for entity_id, cols in candidates.items():
+            messages = [
+                {"role": "system", "content": self.system_prompt + TYPE_SYSTEM_SUFFIX},
+                {"role": "user", "content": render_type_prompt(entity_id, cols)},
+            ]
+            try:
+                resp = await self.runtime.call_model(
+                    messages=messages,
+                    model=config.get("model", DEFAULT_MODEL),
+                    temperature=config.get("temperature", TEMPERATURE),
+                    max_tokens=config.get("max_tokens", MAX_TOKENS),
+                )
+            except Exception as exc:  # noqa: BLE001 — judgement must never break modelling
+                self.log.warning("type_refine_skipped", entity=entity_id, error=str(exc))
+                continue
+            types = parse_types(resp.get("content") or "")
+            if types:
+                refined[entity_id] = types
+        model = apply_types(model, refined)
+        self.log.info("types_refined", entities=len(refined))
+        return model
+
     async def execute(self, task: str, context: AgentContext) -> AgentResult:
         """BaseAgent entry point.
 
@@ -77,7 +145,20 @@ class Modeller(BaseAgent):
         if profiles is None:
             profiles = context.artifacts.get("profile_report")
 
+        # M1: decide the structure from requirements when discovery didn't hand
+        # over a pre-built star schema. Auto when there are no facts to
+        # transcribe; forceable via metadata for the split where discovery no
+        # longer emits structure at all.
+        rationale: ModelRationale | None = None
+        if context.metadata.get("derive_structure") or not catalog.facts:
+            catalog, rationale = self.derive_structure(catalog)
+            self.log.info("structure_derived", facts=len(catalog.facts),
+                          dimensions=len(catalog.dimensions),
+                          inferred=rationale.inferred_count)
+
         model = self.build_model(catalog, profiles)
+        if context.metadata.get("refine_types"):
+            model = await self.refine_types(model)
         self.log.info(
             "logical_model_built",
             entities=len(model.entities),
@@ -92,9 +173,15 @@ class Modeller(BaseAgent):
             "facts": [e.id for e in model.facts],
             "relationships": len(model.relationships),
         }
+        if rationale is not None:
+            output["derived_facts"] = len(rationale.facts)
+            output["inferred_decisions"] = rationale.inferred_count
+        artifacts: dict[str, Any] = {"logical_model": model}
+        if rationale is not None:
+            artifacts["model_rationale"] = rationale
         return AgentResult(
             agent_name=self.name,
             status=AgentStatus.COMPLETED,
             output=output,
-            artifacts={"logical_model": model},
+            artifacts=artifacts,
         )
