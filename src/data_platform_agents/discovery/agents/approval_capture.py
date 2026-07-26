@@ -174,7 +174,8 @@ mere discussion)? Return ONLY JSON:
         ]
         try:
             resp = await self.runtime.call_model(messages=messages, model=model,
-                                                temperature=_TEMPERATURE, max_tokens=_MAX_TOKENS)
+                                                temperature=_TEMPERATURE, max_tokens=_MAX_TOKENS,
+                                                agent=self.name)
             raw = self._parse_json(resp.get("content") or "")
         except Exception:
             raw = {}

@@ -16,10 +16,13 @@ later without touching phase 1:
     index.html                      Overview: what this is + operational KPIs
     engagements/…                   per-engagement hub — LIVE catalogue first
     runs/…                          run scorecards + index
+    conversations/…                 what the agents actually said, per run
     platform/index.html             docs (authored page, shared topbar)
 
-Sources: ``examples/engagements/<name>/`` (fixtures + goldens) and
-``web/data/runs/<run-id>/`` (report.json + produced-catalog.yaml).
+Sources: ``examples/engagements/<name>/`` (fixtures + goldens),
+``web/data/runs/<run-id>/`` (report.json + produced-catalog.yaml) and
+``web/data/traces/<run-id>/conversation.json`` (compiled agent transcripts —
+see ``web/transcript.py``).
 Theme: ``web/brand/theme.css``; shell: ``web/shared/site.css``.
 """
 
@@ -44,6 +47,9 @@ _spec = importlib.util.spec_from_file_location(
 _explorer = importlib.util.module_from_spec(_spec)
 sys.modules["catalog_explorer_render"] = _explorer
 _spec.loader.exec_module(_explorer)
+
+sys.path.insert(0, str(WEB))
+import conversation_view  # noqa: E402  (path set above)
 
 ITEM_SECTIONS = ["use_cases", "user_stories", "sources", "data_quality_findings",
                  "silver_entities", "dimensions", "nfrs"]
@@ -256,6 +262,7 @@ def topbar(prefix: str, active: str) -> str:
             + item("Overview", "index.html", "overview")
             + item("Engagements", "engagements/index.html", "engagements")
             + item("Runs", "runs/index.html", "runs")
+            + item("Conversations", "conversations/index.html", "conversations")
             + item("Docs", "platform/index.html", "docs")
             + "</nav></div>")
 
@@ -698,6 +705,15 @@ def _build_build_scorecard(r: dict, report: dict, fixture: str) -> None:
               hero=hero, body=body, crumbs=crumbs))
 
 
+def conversation_card(run_id: str, prefix: str = "../") -> str:
+    """Link a run to its agent transcript, when one was captured."""
+    if run_id not in conversation_view.available():
+        return ""
+    return (f'<a class="scard" href="{prefix}conversations/{run_id}.html">'
+            '<h3>Agent conversation →</h3><div class="muted">every prompt and reply, '
+            'in workflow order</div></a>')
+
+
 def build_runs(site: dict) -> None:
     (WEB / "runs").mkdir(exist_ok=True)
     for r in site["runs"]:
@@ -724,6 +740,7 @@ def build_runs(site: dict) -> None:
             if eng["has_golden"]:
                 links += (f'<a class="scard" href="../engagements/{fixture}/golden.html">'
                           '<h3>Golden reference →</h3><div class="muted">the eval target</div></a>')
+        links += conversation_card(r["id"])
 
         cards = "".join([
             kpi("golden match", f"{s['pct']}%",
@@ -829,8 +846,10 @@ def main() -> int:
     build_overview(site)
     build_engagements(site)
     build_runs(site)
+    convos = conversation_view.build_conversation_pages(site, shell=shell, esc=esc)
     print(f"site-data.json + pages built: {len(site['engagements'])} engagements, "
-          f"{len(site['runs'])} runs, queue={len(site['needs_human'])}")
+          f"{len(site['runs'])} runs, {len(convos)} conversations, "
+          f"queue={len(site['needs_human'])}")
     return 0
 
 

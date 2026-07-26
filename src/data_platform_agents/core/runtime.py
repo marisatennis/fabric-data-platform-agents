@@ -25,6 +25,7 @@ import yaml
 
 from .backends import LLMBackend, get_backend
 from .guards import hitl_gate
+from .trace_context import trace_step
 
 logger = structlog.get_logger()
 
@@ -145,6 +146,7 @@ class AgentRuntime:
         temperature: float = 0.2,
         max_tokens: int = 4096,
         tools: list[dict] | None = None,
+        agent: str | None = None,
     ) -> dict[str, Any]:
         """Send messages to the active LLM backend, return normalized response.
 
@@ -154,14 +156,18 @@ class AgentRuntime:
         Honours ``HITL_REQUIRE_APPROVAL`` (comma-separated agent names): if
         the current agent matches, the call blocks on operator approval at
         the TTY before proceeding. No-op when stdin is not a TTY.
+
+        ``agent`` names the caller for the conversation trace (see
+        ``core/trace_context.py``). Optional and inert unless tracing is on.
         """
         # Human-in-the-loop guard (opt-in via HITL_REQUIRE_APPROVAL env var).
         hitl_gate(_extract_agent_hint(messages))
 
-        return await self._backend.call_model(
-            messages=messages,
-            model=model,
-            temperature=temperature,
-            max_tokens=max_tokens,
-            tools=tools,
-        )
+        with trace_step(agent=agent):
+            return await self._backend.call_model(
+                messages=messages,
+                model=model,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                tools=tools,
+            )

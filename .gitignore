@@ -59,3 +59,12 @@ Thumbs.db
 
 # Project specific
 *.whl
+
+# Captured agent conversations. The MECHANISM is committed (core/trace_context.py,
+# web/transcript.py, web/conversation_view.py); a captured DIALOGUE is engagement
+# data and is not. On a real engagement a trace carries whole client transcripts
+# verbatim, so the default has to be "not committed" — see web/README.md.
+# Publishing a demo conversation is a deliberate act: git add -f on a demo branch.
+web/data/traces/
+web/conversations/*.html
+!web/conversations/index.html

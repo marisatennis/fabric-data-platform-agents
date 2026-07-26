@@ -138,6 +138,7 @@ class SourceToTargetMapper(BaseAgent):
                     model=config.get("model", DEFAULT_MODEL),
                     temperature=config.get("temperature", TEMPERATURE),
                     max_tokens=config.get("max_tokens", MAX_TOKENS),
+                    agent=self.name,
                 )
             except Exception as exc:  # noqa: BLE001 — judgement must never break mapping
                 self.log.warning("join_resolve_skipped", entity=gold.entity_id, error=str(exc))
@@ -205,6 +206,7 @@ class SourceToTargetMapper(BaseAgent):
                     model=config.get("model", DEFAULT_MODEL),
                     temperature=config.get("temperature", TEMPERATURE),
                     max_tokens=config.get("max_tokens", MAX_TOKENS),
+                    agent=self.name,
                 )
             except Exception as exc:  # noqa: BLE001 — judgement must never break mapping
                 self.log.warning("lineage_skipped", entity=entity.id, error=str(exc))

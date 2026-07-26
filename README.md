@@ -96,7 +96,10 @@ LLM_BACKEND=foundry_claude  # reserved — Foundry Anthropic Marketplace
 Sub-agents are provider-agnostic — `runtime.call_model()` is the single abstraction.
 A new backend = a class under `core/backends/` registered in `get_backend()`.
 
-- **Tracing:** `CLAUDE_TRACE_DIR=/path` → one JSONL line per LLM call.
+- **Tracing:** `CLAUDE_TRACE_DIR=/path` → one JSONL line per LLM call, carrying
+  the run, workflow stage, agent and artifact it belongs to
+  (`core/trace_context.py`). Compile a run's trace into the site's
+  **Conversations** view with `web/transcript.py` — see `web/README.md`.
 - **Guard rails (`core/guards.py`):** opt-in via env — `BudgetTracker`
   (`AGENT_MAX_TOKENS`/`AGENT_MAX_SECONDS`), `StallDetector` (always on), `HITLGate`
   (`HITL_REQUIRE_APPROVAL=…`).
