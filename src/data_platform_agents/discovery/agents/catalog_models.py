@@ -140,6 +140,11 @@ class MaintainerReport(BaseModel):
     #: decision de-scoped them. Distinct from `superseded` (refinement).
     retired_by_decision: list[tuple[str, str]] = Field(default_factory=list)
     skipped_duplicates: list[str] = Field(default_factory=list)      # target IDs
+    #: (target_id, citation_type) — repeat mentions consolidated onto an
+    #: existing requirement instead of minting a new one (#58345). Distinct
+    #: from `skipped_duplicates`, which is the re-ingest case where the same
+    #: citation is already recorded and there is nothing new to attach.
+    merged: list[tuple[str, str]] = Field(default_factory=list)
     flagged_contradictions: list[Contradiction] = Field(default_factory=list)
     flagged_withdrawals: list[Withdrawal] = Field(default_factory=list)
     dropped: list[Dropped] = Field(default_factory=list)      # unmappable proposals
@@ -152,6 +157,7 @@ class MaintainerReport(BaseModel):
         return (
             f"added={len(self.added)} superseded={len(self.superseded)} "
             f"retired_by_decision={len(self.retired_by_decision)} "
+            f"merged={len(self.merged)} "
             f"dup={len(self.skipped_duplicates)} "
             f"contradictions={len(self.flagged_contradictions)} "
             f"withdrawals={len(self.flagged_withdrawals)} dropped={len(self.dropped)}"
