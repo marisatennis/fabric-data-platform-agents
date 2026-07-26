@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ...core.trace_context import trace_step
 from ..agents import (
     CatalogMaintainer,
     ContradictionFinder,
@@ -114,6 +115,23 @@ class DiscoveryIntakeWorkflow:
         artifact_ref: str,
         today: date,
     ) -> IntakeRunSummary:
+        """Ingest one artifact. Every LLM call inside is attributed to its
+        stage and agent for the conversation trace (``core/trace_context``)."""
+        with trace_step(artifact=artifact_ref.rsplit("/", 1)[-1]):
+            return await self._run(
+                raw=raw, kind=kind, repo=repo, engagement_id=engagement_id,
+                artifact_ref=artifact_ref, today=today)
+
+    async def _run(
+        self,
+        *,
+        raw: str | bytes,
+        kind: ArtifactKind,
+        repo: EngagementRepo,
+        engagement_id: str,
+        artifact_ref: str,
+        today: date,
+    ) -> IntakeRunSummary:
         summary = IntakeRunSummary(
             engagement_id=engagement_id, artifact_kind=kind, artifact_ref=artifact_ref)
 
@@ -128,8 +146,9 @@ class DiscoveryIntakeWorkflow:
 
         # 2. extract
         try:
-            extraction = await self.extractor.extract(
-                artifact, engagement_id=engagement_id, artifact_ref=artifact_ref)
+            with trace_step(stage="extract", agent=self.extractor.name):
+                extraction = await self.extractor.extract(
+                    artifact, engagement_id=engagement_id, artifact_ref=artifact_ref)
             summary.extracted = extraction.emitted_count
             summary._stage("extract", detail=f"{extraction.emitted_count} cited items, "
                                               f"{len(extraction.dropped)} dropped")
@@ -140,8 +159,9 @@ class DiscoveryIntakeWorkflow:
 
         # 3. contradiction-find (against the pre-maintain catalog)
         try:
-            _, contra = await self.contradiction.find(
-                extraction, catalog=repo.read_catalog(), repo=repo)
+            with trace_step(stage="contradiction-find", agent=self.contradiction.name):
+                _, contra = await self.contradiction.find(
+                    extraction, catalog=repo.read_catalog(), repo=repo)
             summary.contradictions_open_questions = len(contra.open_questions_added)
             summary._stage("contradiction-find",
                            detail=f"{len(contra.findings)} contradictions, "
@@ -153,7 +173,8 @@ class DiscoveryIntakeWorkflow:
 
         # 4. catalog-maintain
         try:
-            _, maint = await self.maintainer.maintain(extraction, repo=repo)
+            with trace_step(stage="catalog-maintain", agent=self.maintainer.name):
+                _, maint = await self.maintainer.maintain(extraction, repo=repo)
             summary.requirements_added = len([a for a in maint.added if a.startswith("US-")])
             summary._stage("catalog-maintain", detail=maint.summary_line())
         except Exception as exc:
@@ -163,7 +184,9 @@ class DiscoveryIntakeWorkflow:
 
         # 5. decision-track
         try:
-            dec = await self.tracker.draft_from_extraction(extraction, repo=repo, today=today)
+            with trace_step(stage="decision-track", agent=self.tracker.name):
+                dec = await self.tracker.draft_from_extraction(
+                    extraction, repo=repo, today=today)
             summary.decisions_proposed = len(dec.proposed)
             summary._stage("decision-track", detail=dec.summary_line())
         except Exception as exc:
@@ -188,7 +211,8 @@ class DiscoveryIntakeWorkflow:
 
         # 7. gap-analyse (read-only — produces agenda + draft emails)
         try:
-            gap = await self.gap_analyst.analyse(repo.read_catalog())
+            with trace_step(stage="gap-analyse", agent=self.gap_analyst.name):
+                gap = await self.gap_analyst.analyse(repo.read_catalog())
             summary.gaps_found = len(gap.gaps)
             summary.email_drafts = len(gap.email_drafts)
             summary._stage("gap-analyse",
