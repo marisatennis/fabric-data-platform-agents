@@ -101,22 +101,15 @@ class Reconciler(BaseAgent):
                     raise
 
         if spec_yaml is None:
-            # No reconciliation spec exists for this table anywhere. That's
-            # legitimate — not every table has a business reconciliation spec.
-            # Skip (don't block the pipeline); the table was already validated
-            # and the run observed. A spec can be added later to enforce checks.
-            self.log.info("reconcile_skipped_no_spec", table=table_name)
-            skip = {
-                "spec_source": "none",
-                "passed": True,
-                "skipped": True,
-                "reason": "no reconciliation spec found (ticket/repo/control)",
-            }
+            error = (
+                f"No reconciliation spec found for table '{table_name}' in the "
+                "ticket attachment, repo, or control table."
+            )
+            self.log.error("reconcile_failed_no_spec", table=table_name)
             return AgentResult(
                 agent_name=self.name,
-                status=AgentStatus.COMPLETED,
-                output=skip,
-                artifacts={"reconciliation_report": skip},
+                status=AgentStatus.FAILED,
+                error=error,
             )
 
         spec = ReconciliationSpec.from_yaml(spec_yaml)
