@@ -12,8 +12,10 @@ back to the runtime's response dict.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
+import random
 from typing import Any
 
 import structlog
@@ -29,7 +31,8 @@ def _translate_tools(tools: list[dict] | None) -> list[dict] | None:
     """Accept tools in either Claude shape or OpenAI shape; emit OpenAI shape.
 
     Claude:  {"name": ..., "description": ..., "input_schema": {...}}
-    OpenAI:  {"type": "function", "function": {"name": ..., "description": ..., "parameters": {...}}}
+    OpenAI:  {"type": "function",
+              "function": {"name": ..., "description": ..., "parameters": {...}}}
     """
     if not tools:
         return None
@@ -56,6 +59,11 @@ class AzureOpenAIBackend(LLMBackend):
     """Calls an Azure OpenAI deployment (e.g. gpt-5.3-codex on Foundry)."""
 
     name = "azure_openai"
+    _legacy_implicit_models = frozenset({"gpt-4o"})
+    _max_attempts = 4
+    _backoff_base_seconds = 1.0
+    _backoff_max_seconds = 8.0
+    _jitter_max_seconds = 0.5
 
     def __init__(
         self,
@@ -90,8 +98,62 @@ class AzureOpenAIBackend(LLMBackend):
             api_key=self.api_key,
             azure_endpoint=self.endpoint,
             api_version=self.api_version,
+            # Keep retries observable and bounded in this backend rather than
+            # multiplying them by the SDK's own default retry policy.
+            max_retries=0,
         )
         self.log = logger.bind(component="backend", provider=self.name)
+
+    def _resolve_deployment(self, model: str | None) -> str:
+        """Resolve an explicit pin without allowing legacy defaults to win.
+
+        Discovery agents historically pass ``gpt-4o`` when no model is
+        configured. Its provenance is lost before it reaches this backend, so
+        that known compatibility fallback defers to ``self.deployment``. Other
+        GPT deployment names are explicit agent pins and remain supported.
+        """
+        if model and model.startswith("gpt-") and model not in self._legacy_implicit_models:
+            return model
+        return self.deployment
+
+    @staticmethod
+    def _status_code(exc: Exception) -> int | None:
+        status_code = getattr(exc, "status_code", None)
+        return status_code if isinstance(status_code, int) else None
+
+    @classmethod
+    def _is_retryable(cls, exc: Exception) -> bool:
+        status_code = cls._status_code(exc)
+        return status_code == 429 or (status_code is not None and 500 <= status_code < 600)
+
+    def _retry_delay(self, attempt: int) -> float:
+        exponential = min(
+            self._backoff_max_seconds,
+            self._backoff_base_seconds * (2 ** (attempt - 1)),
+        )
+        return exponential + random.uniform(0.0, self._jitter_max_seconds)
+
+    async def _create_completion(self, kwargs: dict[str, Any]) -> tuple[Any, int]:
+        """Create a completion with bounded retry for transient HTTP failures."""
+        for attempt in range(1, self._max_attempts + 1):
+            try:
+                return self._client.chat.completions.create(**kwargs), attempt - 1
+            except Exception as exc:
+                if not self._is_retryable(exc) or attempt == self._max_attempts:
+                    raise
+                delay = self._retry_delay(attempt)
+                self.log.warning(
+                    "model_call_retry",
+                    deployment=kwargs["model"],
+                    attempt=attempt,
+                    max_attempts=self._max_attempts,
+                    status_code=self._status_code(exc),
+                    error_type=type(exc).__name__,
+                    next_delay_seconds=round(delay, 3),
+                )
+                await asyncio.sleep(delay)
+
+        raise AssertionError("retry loop exhausted without returning or raising")
 
     async def call_model(
         self,
@@ -101,8 +163,7 @@ class AzureOpenAIBackend(LLMBackend):
         max_tokens: int = 4096,
         tools: list[dict] | None = None,
     ) -> dict[str, Any]:
-        # Sub-agents may pass a Claude model id; ignore it — we use the configured deployment.
-        deployment_name = model if (model and model.startswith("gpt-")) else self.deployment
+        deployment_name = self._resolve_deployment(model)
 
         # Messages are already OpenAI-shape. Pass through; only normalize tool_calls in
         # assistant turns (arguments must be JSON strings for OpenAI).
@@ -150,7 +211,7 @@ class AzureOpenAIBackend(LLMBackend):
         )
 
         try:
-            response = self._client.chat.completions.create(**kwargs)
+            response, retry_count = await self._create_completion(kwargs)
         except Exception as exc:
             trace_call(
                 provider=self.name, model=deployment_name, messages=messages,
@@ -179,12 +240,22 @@ class AzureOpenAIBackend(LLMBackend):
             "content": msg.content,
             "finish_reason": choice.finish_reason,
             "tool_calls": tool_calls_out or None,
+            "resolved_model": deployment_name,
+            "retry_count": retry_count,
+            "degraded": retry_count > 0,
             "usage": {
                 "prompt_tokens": usage.prompt_tokens if usage else 0,
                 "completion_tokens": usage.completion_tokens if usage else 0,
                 "total_tokens": usage.total_tokens if usage else 0,
             },
         }
+        if retry_count:
+            self.log.warning(
+                "model_call_recovered",
+                deployment=deployment_name,
+                retry_count=retry_count,
+                degraded=True,
+            )
         trace_call(
             provider=self.name, model=deployment_name, messages=messages,
             tools=tools, response=result,
