@@ -159,3 +159,83 @@ def hitl_gate(agent_hint: str) -> None:
         print("│ → skip (treat as denied — agent will not run)\n", file=sys.stderr)
         raise RuntimeError(f"HITL: operator skipped {matched}")
     raise RuntimeError(f"HITL: operator denied {matched}")
+
+
+# =============================================================================
+# 4. Starvation gates — a stage that consumed nothing, or produced nothing,
+#    must not report success (#58346 / Kingsway finding A3)
+# =============================================================================
+#
+# The Kingsway trial fed modelling a defective catalogue. The Modeller built an
+# empty logical model, the Mapper wrote zero mapping files, and every stage
+# reported ``success=True``. Nothing was wrong with the code paths — they were
+# each handed nothing and faithfully did nothing with it.
+#
+# This is the same family as D7 (unregistered stage plugins silently passing
+# rows through) and C9 (the Reconciler skipping and reporting ✓): a control
+# that cannot do its job must say so loudly. A green run that means "there was
+# nothing to do" is indistinguishable from one that means "it worked", and the
+# whole eval harness rests on being able to tell those apart.
+#
+# Deliberately NOT env-gated. Guards 1-3 above are opt-in safety nets for
+# runaway loops; this one is a correctness invariant, and an invariant you can
+# turn off with an env var is a suggestion. The escape hatch is per-call and
+# explicit (``allow_empty``), so a caller that genuinely expects an empty
+# result has to say so in code, at the call site, where a reviewer sees it.
+
+
+class StageStarvedError(RuntimeError):
+    """A stage was handed nothing to work with, or produced nothing.
+
+    Carries the counts so a run report can show *what* was empty, not just
+    that something was.
+    """
+
+    def __init__(self, stage: str, direction: str, empty: dict[str, int],
+                 present: dict[str, int]):
+        self.stage = stage
+        self.direction = direction          # "input" | "output"
+        self.empty = empty
+        self.present = present
+        names = ", ".join(sorted(empty))
+        detail = (", ".join(f"{k}={v}" for k, v in sorted(present.items()))
+                  or "nothing else present")
+        super().__init__(
+            f"{stage} starved: {direction} {names} is empty ({detail}). "
+            f"A stage with no {'work to do' if direction == 'input' else 'result'} "
+            f"fails rather than reporting success — pass allow_empty=True if an "
+            f"empty {direction} is genuinely expected here."
+        )
+
+
+def _check(stage: str, direction: str, counts: dict[str, int],
+           allow_empty: bool) -> None:
+    if allow_empty:
+        return
+    empty = {k: v for k, v in counts.items() if not v}
+    if empty:
+        present = {k: v for k, v in counts.items() if v}
+        raise StageStarvedError(stage, direction, empty, present)
+
+
+def require_inputs(stage: str, *, allow_empty: bool = False, **counts: int) -> None:
+    """Raise :class:`StageStarvedError` if any named input count is zero.
+
+        require_inputs("Modeller", sources=len(cat.sources),
+                       modellable_items=len(cat.facts) + len(cat.dimensions))
+
+    Counts are named because the error message is the point: "Modeller starved:
+    input sources is empty (modellable_items=4)" tells you where the chain broke
+    upstream. Pass counts, not booleans.
+    """
+    _check(stage, "input", counts, allow_empty)
+
+
+def require_outputs(stage: str, *, allow_empty: bool = False, **counts: int) -> None:
+    """Raise :class:`StageStarvedError` if any named output count is zero.
+
+    The input gate catches a broken upstream handoff; this one catches a stage
+    that was fed properly and still produced nothing — a different bug, and the
+    one that made the Kingsway modelling run look green.
+    """
+    _check(stage, "output", counts, allow_empty)

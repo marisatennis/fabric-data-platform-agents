@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ...core.guards import StageStarvedError, require_inputs, require_outputs
 from ...core.base_agent import AgentContext, AgentResult, AgentStatus, BaseAgent
 from ...discovery.schemas import RequirementsCatalog
 from ..judgement import (
@@ -149,7 +150,10 @@ class Modeller(BaseAgent):
         # M1: decide the structure from requirements when discovery didn't hand
         # over a pre-built star schema. Auto when there are no facts to
         # transcribe; forceable via metadata for the split where discovery no
-        # longer emits structure at all.
+        # longer emits structure at all. This runs BEFORE the starvation gate
+        # (#58346) so derived facts count as modellable input — a
+        # requirements-only catalogue is a valid Modeller input post-M1, not a
+        # starved one.
         rationale: ModelRationale | None = None
         if context.metadata.get("derive_structure") or not catalog.facts:
             catalog, rationale = self.derive_structure(catalog)
@@ -157,7 +161,35 @@ class Modeller(BaseAgent):
                           dimensions=len(catalog.dimensions),
                           inferred=rationale.inferred_count)
 
+        # Starvation gate (#58346): the Modeller is starved only when it has
+        # nothing to model. Deliberately NOT gated on `sources` — profiling is a
+        # separate, optional input (``build_model`` handles no profiles), so a
+        # sources-less catalogue with facts/metrics is modellable, not starved.
+        try:
+            require_inputs(
+                self.name,
+                allow_empty=bool(context.metadata.get("allow_empty")),
+                modellable_items=(len(catalog.facts) + len(catalog.dimensions)
+                                  + len(catalog.silver_entities)),
+            )
+        except StageStarvedError as exc:
+            self.log.error("stage_starved", error=str(exc))
+            return AgentResult(agent_name=self.name, status=AgentStatus.FAILED,
+                               error=str(exc))
+
         model = self.build_model(catalog, profiles)
+
+        try:
+            require_outputs(
+                self.name,
+                allow_empty=bool(context.metadata.get("allow_empty")),
+                entities=len(model.entities),
+            )
+        except StageStarvedError as exc:
+            self.log.error("stage_starved", error=str(exc))
+            return AgentResult(agent_name=self.name, status=AgentStatus.FAILED,
+                               error=str(exc))
+
         if context.metadata.get("refine_types"):
             model = await self.refine_types(model)
         self.log.info(
