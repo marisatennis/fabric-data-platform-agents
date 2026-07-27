@@ -126,13 +126,17 @@ def _modellable_catalog() -> RequirementsCatalog:
 class TestModellerGate:
     @pytest.mark.asyncio
     async def test_starved_catalogue_fails_instead_of_succeeding_empty(self, mock_runtime):
-        """The exact Kingsway regression: this used to return COMPLETED."""
+        """The exact Kingsway regression: this used to return COMPLETED.
+
+        Post-M1 the gate runs after derivation and checks modellable_items only
+        (not sources — profiling is a separate, optional input). An empty
+        catalogue derives nothing, so modellable_items is 0 and it still fails."""
         agent = Modeller(mock_runtime)
         result = await agent.execute("model it", AgentContext(
             workflow_id="w1", artifacts={"catalog": _empty_catalog()}))
         assert result.status == AgentStatus.FAILED
         assert "starved" in result.error
-        assert "sources" in result.error
+        assert "modellable_items" in result.error
 
     @pytest.mark.asyncio
     async def test_allow_empty_metadata_restores_the_old_behaviour(self, mock_runtime):
