@@ -38,6 +38,28 @@ class ConfigGenerator(BaseAgent):
     name = "ConfigGenerator"
     description = "Generates delta-gen YAML configurations"
 
+    async def _call_model(
+        self,
+        messages: list[dict[str, str]],
+        tools: list[dict] | None = None,
+    ) -> dict[str, Any]:
+        """Generate repeatably for an identical mapping specification.
+
+        Config generation is a build step, not a creative-writing task.  Force
+        greedy decoding even when a deployment-wide agent setting specifies a
+        non-zero temperature.  The runtime abstraction does not expose a
+        provider-independent seed, so temperature zero is the deterministic
+        mechanism used here.
+        """
+        config = self.runtime.get_agent_config(self.name.lower())
+        return await self.runtime.call_model(
+            messages=messages,
+            model=config.get("model", "claude-sonnet-4-20250514"),
+            temperature=0,
+            max_tokens=config.get("max_tokens", 4096),
+            tools=tools,
+        )
+
     @property
     def system_prompt(self) -> str:
         return """You are the Configuration Generator for the BM Fabric Data Platform.
@@ -266,9 +288,9 @@ target/output columns defined in the same stage.
 2. If a mapping describes a derived column in terms of another TARGET column
    (e.g. "AccountID = hash(AccountNaturalID)"), you MUST resolve it back to the
    underlying SOURCE column. AccountNaturalID maps from `src.account_id`, so the
-   surrogate key expression is `hash(src.account_id)` — NOT `hash(AccountNaturalID)`.
-3. Surrogate keys: always hash the SOURCE natural-key column(s), e.g.
-   `hash(src.account_id)`.
+   surrogate key expression is `md5(src.account_id)` — NOT `md5(AccountNaturalID)`.
+3. Surrogate keys: always use `md5` on the SOURCE natural-key column(s), e.g.
+   `md5(src.account_id)`. Never use `uuid()` or another per-run random value.
 4. Every bare column identifier in an expression must be a real source column.
    Before emitting, check each expression's column refs against the source
    table's columns from the mapping spec.

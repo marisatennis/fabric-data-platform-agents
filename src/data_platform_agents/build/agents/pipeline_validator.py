@@ -11,7 +11,10 @@ The Pipeline Validator handles:
 from __future__ import annotations
 
 import json
+import re
 from typing import TYPE_CHECKING, Any
+
+import yaml
 
 from ...core.base_agent import AgentContext, AgentResult, AgentStatus, BaseAgent
 from ..tools.fabric_tools import (
@@ -208,6 +211,20 @@ Fix: Add Valid_From, Valid_To, Is_Current columns to the last stage
         """
         self.log.info("validating", task=task[:100])
 
+        deterministic_errors = self._deterministic_validation_errors(
+            context.artifacts.get("yaml_config"),
+            context.artifacts.get("mapping_spec"),
+        )
+        if deterministic_errors:
+            output = self._deterministic_failure(deterministic_errors)
+            return AgentResult(
+                agent_name=self.name,
+                status=AgentStatus.FAILED,
+                output=output,
+                error="; ".join(deterministic_errors),
+                artifacts={"validation_results": output},
+            )
+
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": self.system_prompt},
             {"role": "user", "content": self._build_validation_prompt(task, context)},
@@ -278,6 +295,216 @@ Fix: Add Valid_From, Valid_To, Is_Current columns to the last stage
             artifacts={"validation_results": output} if isinstance(output, dict) else {},
             tokens_used=response.get("usage", {}).get("total_tokens", 0),
         )
+
+    @classmethod
+    def _deterministic_validation_errors(
+        cls,
+        yaml_content: Any,
+        mapping_spec: Any = None,
+    ) -> list[str]:
+        """Return build-blocking YAML errors that must not depend on an LLM.
+
+        The mapping parser's existing parsed-spec contract is deliberately the
+        only mapping-document input used here.  Both ``name`` (LLM parser) and
+        ``target_name`` (deterministic parser) are accepted during seam
+        migration.
+        """
+        if not isinstance(yaml_content, str) or not yaml_content.strip():
+            return []
+        try:
+            config = yaml.safe_load(yaml_content)
+        except yaml.YAMLError as exc:
+            return [f"YAML syntax is invalid: {exc}"]
+        if not isinstance(config, dict):
+            return ["YAML configuration root must be a mapping"]
+
+        spec = mapping_spec if isinstance(mapping_spec, dict) else {}
+        fields = [field for field in spec.get("fields", []) if isinstance(field, dict)]
+        yaml_columns = cls._yaml_columns(config)
+        columns_by_name = {
+            str(column["name"]).casefold(): column
+            for column in yaml_columns
+            if column.get("name")
+        }
+        errors: list[str] = []
+
+        target_schema = str(
+            config.get("target_schema") or spec.get("target_schema") or ""
+        ).casefold()
+        if target_schema == "dimension" and fields:
+            expected_names = [
+                str(field.get("name") or field.get("target_name"))
+                for field in fields
+                if field.get("name") or field.get("target_name")
+            ]
+            missing = [
+                name for name in expected_names if name.casefold() not in columns_by_name
+            ]
+            if missing:
+                table_name = config.get("name") or spec.get("table_name") or "<unknown>"
+                errors.append(
+                    f"Dimension '{table_name}' is missing documented mapping "
+                    f"attribute(s): {', '.join(missing)}"
+                )
+
+        surrogate_names = {
+            str(field.get("name") or field.get("target_name")).casefold()
+            for field in fields
+            if (field.get("name") or field.get("target_name"))
+            and cls._is_surrogate_column(field)
+        }
+        surrogate_names.update(
+            str(column.get("name")).casefold()
+            for column in yaml_columns
+            if column.get("name") and cls._is_surrogate_column(column)
+        )
+
+        natural_key_terms = cls._natural_key_terms(spec, fields, yaml_columns)
+        for column in yaml_columns:
+            expression = cls._column_expression(column)
+            if not expression:
+                continue
+            column_name = str(column.get("name") or "<unnamed>")
+            normalized_expression = expression.casefold()
+
+            # uuid() is unsafe in any generated projection: even when a parser
+            # omitted the surrogate marker, rebuilding would produce new values.
+            if re.search(r"\buuid\s*\(", normalized_expression):
+                errors.append(
+                    f"Column '{column_name}' uses non-deterministic uuid(); "
+                    "surrogate keys must use md5(natural_key)"
+                )
+                continue
+
+            if column_name.casefold() not in surrogate_names:
+                continue
+            md5_match = re.search(r"\bmd5\s*\((.*)\)", normalized_expression)
+            if not md5_match:
+                errors.append(
+                    f"Surrogate key column '{column_name}' must use "
+                    "md5(natural_key)"
+                )
+                continue
+            md5_argument = md5_match.group(1)
+            if natural_key_terms and not any(
+                term in md5_argument for term in natural_key_terms
+            ):
+                errors.append(
+                    f"Surrogate key column '{column_name}' must hash a documented "
+                    "natural key with md5(...)"
+                )
+
+        return errors
+
+    @staticmethod
+    def _yaml_columns(config: dict[str, Any]) -> list[dict[str, Any]]:
+        """Collect projected columns from every YAML stage."""
+        columns: list[dict[str, Any]] = []
+        for stage in config.get("stages") or []:
+            if not isinstance(stage, dict):
+                continue
+            columns.extend(
+                column
+                for column in (stage.get("columns") or [])
+                if isinstance(column, dict)
+            )
+        return columns
+
+    @staticmethod
+    def _is_surrogate_column(column: dict[str, Any]) -> bool:
+        """Recognize surrogate-key markers from parsed specs and YAML."""
+        extensions = column.get("extensions")
+        extensions = extensions if isinstance(extensions, dict) else {}
+        return any(
+            value is True
+            for value in (
+                column.get("is_surrogate_key"),
+                column.get("surrogate"),
+                extensions.get("is_surrogate_key"),
+                extensions.get("surrogate"),
+            )
+        )
+
+    @staticmethod
+    def _column_expression(column: dict[str, Any]) -> str | None:
+        """Extract the generated expression from supported column shapes."""
+        if isinstance(column.get("expression"), str):
+            return column["expression"]
+        for input_spec in column.get("inputs") or []:
+            if isinstance(input_spec, dict) and isinstance(
+                input_spec.get("expression"), str
+            ):
+                return input_spec["expression"]
+        return None
+
+    @staticmethod
+    def _natural_key_terms(
+        spec: dict[str, Any],
+        fields: list[dict[str, Any]],
+        yaml_columns: list[dict[str, Any]],
+    ) -> set[str]:
+        """Return identifiers that valid md5 arguments may reference."""
+        terms: set[str] = set()
+        natural_names = {
+            str(value).casefold() for value in (spec.get("natural_keys") or [])
+        }
+        for field in fields:
+            name = field.get("name") or field.get("target_name")
+            if not name:
+                continue
+            if field.get("is_natural_key") is True or str(name).casefold() in natural_names:
+                terms.update(
+                    PipelineValidator._identifier_terms(str(name))
+                )
+                source_expression = field.get("source_expression")
+                if source_expression:
+                    terms.update(
+                        PipelineValidator._identifier_terms(str(source_expression))
+                    )
+        for column in yaml_columns:
+            if column.get("natural") is True or column.get("is_natural_key") is True:
+                terms.update(
+                    PipelineValidator._identifier_terms(str(column.get("name", "")))
+                )
+                expression = PipelineValidator._column_expression(column)
+                if expression:
+                    terms.update(PipelineValidator._identifier_terms(expression))
+                for input_spec in column.get("inputs") or []:
+                    if isinstance(input_spec, dict) and input_spec.get("column"):
+                        terms.update(
+                            PipelineValidator._identifier_terms(
+                                str(input_spec["column"])
+                            )
+                        )
+        return {term for term in terms if len(term) > 1}
+
+    @staticmethod
+    def _identifier_terms(value: str) -> set[str]:
+        """Extract comparable identifiers, including the leaf of aliases."""
+        return {
+            token.casefold()
+            for token in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", value)
+        }
+
+    @staticmethod
+    def _deterministic_failure(errors: list[str]) -> dict[str, Any]:
+        """Build the validator's normal structured failure shape."""
+        return {
+            "overall_status": "fail",
+            "stages": {
+                "deterministic_validation": {
+                    "status": "fail",
+                    "errors": errors,
+                    "warnings": [],
+                }
+            },
+            "summary": {
+                "total_errors": len(errors),
+                "total_warnings": 0,
+                "blocking_issues": errors,
+                "recommendations": [],
+            },
+        }
 
     @staticmethod
     def _summarize_validation_errors(output: dict[str, Any]) -> str:
