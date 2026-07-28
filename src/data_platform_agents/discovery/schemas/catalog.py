@@ -330,6 +330,7 @@ class RequirementsCatalog(BaseModel):
     sources: list[Source] = Field(default_factory=list)
     data_quality_findings: list[DataQualityFinding] = Field(default_factory=list)
     silver_entities: list[SilverEntity] = Field(default_factory=list)
+    metrics: list[Metric] = Field(default_factory=list)
     facts: list[Fact] = Field(default_factory=list)
     dimensions: list[Dimension] = Field(default_factory=list)
     nfrs: list[NFR] = Field(default_factory=list)
@@ -346,6 +347,13 @@ class RequirementsCatalog(BaseModel):
             ("sources", self.sources),
             ("data_quality_findings", self.data_quality_findings),
             ("silver_entities", self.silver_entities),
+            (
+                "metrics",
+                [
+                    *self.metrics,
+                    *(metric for fact in self.facts for metric in fact.metrics),
+                ],
+            ),
             ("dimensions", self.dimensions),
             ("nfrs", self.nfrs),
             ("open_questions", self.open_questions),

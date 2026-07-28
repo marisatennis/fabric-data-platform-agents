@@ -99,6 +99,40 @@ class TestRoundTrip:
         c2 = serde.loads(text)
         assert c2 == c
 
+    def test_catalog_without_top_level_metrics_remains_backward_compatible(self):
+        """Existing YAML fixtures must load without requiring the additive field."""
+        text = serde.dumps(_populated_catalog())
+        data_without_metrics = "\n".join(
+            line for line in text.splitlines() if line != "metrics: []"
+        )
+
+        catalog = serde.loads(data_without_metrics)
+
+        assert catalog.metrics == []
+        assert catalog.facts[0].metrics[0].id == "M-007"
+
+    def test_top_level_metrics_round_trip_exactly(self):
+        """Requirement-level metrics must survive persistence before facts exist."""
+        metric = Metric(
+            id="M-008",
+            name="Customer lifetime value",
+            definition="Discounted net margin across the customer relationship",
+            used_by_stories=["US-014"],
+            placement="Page 2 — Customer Value",
+            metric_owner=_owner(),
+        )
+        catalog = RequirementsCatalog(
+            frontmatter=_frontmatter(),
+            metrics=[metric],
+        )
+
+        text = serde.dumps(catalog)
+        reloaded = serde.loads(text)
+
+        assert "metrics:" in text
+        assert reloaded == catalog
+        assert reloaded.metrics == [metric]
+
     def test_populated_catalog(self):
         c = _populated_catalog()
         text = serde.dumps(c)

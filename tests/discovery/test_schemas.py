@@ -345,7 +345,49 @@ class TestRequirementsCatalog:
     def test_empty_catalog_valid(self):
         c = RequirementsCatalog(frontmatter=_frontmatter())
         assert c.use_cases == []
+        assert c.metrics == []
         assert c.frontmatter.phase == "use_case"
+
+    def test_top_level_metrics_are_valid_requirements(self):
+        """Metrics must exist before facts so modelling can derive fact designs."""
+        metric = Metric(
+            id="M-001",
+            name="Revenue",
+            definition="Sum of net sales",
+            metric_owner=_owner(),
+        )
+
+        catalog = RequirementsCatalog(frontmatter=_frontmatter(), metrics=[metric])
+
+        assert catalog.metrics == [metric]
+
+    def test_duplicate_metric_ids_across_top_level_and_facts_are_rejected(self):
+        """One requirement ID cannot describe two metrics during coexistence."""
+        top_level_metric = Metric(
+            id="M-001",
+            name="Revenue",
+            definition="Sum of net sales",
+            metric_owner=_owner(),
+        )
+        nested_metric = Metric(
+            id="M-001",
+            name="Legacy revenue",
+            definition="Legacy fact-local definition",
+            metric_owner=_owner(),
+        )
+        fact = Fact(
+            name="f_sales",
+            grain="one row per sale",
+            owner=_owner(),
+            metrics=[nested_metric],
+        )
+
+        with pytest.raises(ValidationError, match="Duplicate IDs in metrics.*M-001"):
+            RequirementsCatalog(
+                frontmatter=_frontmatter(),
+                metrics=[top_level_metric],
+                facts=[fact],
+            )
 
     def test_duplicate_use_case_ids_rejected(self):
         uc1 = UseCase(
