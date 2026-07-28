@@ -37,7 +37,7 @@ class TestPropose:
         assert rc == 0
         assert out.exists()
         backlog = ProposedBacklog.model_validate_json(out.read_text())
-        assert len(backlog.epics) == 2
+        assert len(backlog.epics) == 3
         printed = capsys.readouterr().out
         assert "Epic" in printed and "Sales line" in printed
 
