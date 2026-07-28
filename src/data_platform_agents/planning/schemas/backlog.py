@@ -31,6 +31,7 @@ RelationKind = Literal[
     "source",        # a source system (S-…)
     "mapping_file",  # a rendered mapping .md path
     "decision",      # an ADR / decision id
+    "predecessor",   # a local work-item ref that must complete first
 ]
 
 
@@ -40,7 +41,10 @@ class ProposedRelation(BaseModel):
     model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
 
     kind: RelationKind
-    ref: str = Field(min_length=1, description="Catalogue id, entity id, or file path")
+    ref: str = Field(
+        min_length=1,
+        description="Catalogue id, entity id, file path, or local work-item ref",
+    )
     note: str | None = None
 
 

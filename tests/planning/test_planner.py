@@ -7,7 +7,16 @@ import pytest
 from data_platform_agents.core.base_agent import AgentContext, AgentStatus
 from data_platform_agents.planning.ado import create_backlog_in_ado
 from data_platform_agents.planning.agents import BacklogPlanner
-from data_platform_agents.planning.planner import plan_backlog
+from data_platform_agents.planning.planner import (
+    BuildDependencyCycleError,
+    order_build_tasks,
+    plan_backlog,
+)
+from data_platform_agents.planning.schemas.backlog import (
+    ProposedBacklog,
+    ProposedRelation,
+    ProposedWorkItem,
+)
 
 
 @pytest.fixture
@@ -106,6 +115,60 @@ class TestDecomposition:
             if item.title in {f"Build {name}" for name in shared_dimension_names}
         ]
         assert len(build_tasks) == len(shared_dimension_names)
+
+    def test_fact_build_links_every_dimension_build_as_a_predecessor(self, backlog):
+        """A batch runner needs explicit plan-time links, not late runtime failures."""
+        fact = next(item for item in backlog.flatten() if item.title == "Build f_sales_line")
+        predecessors = {
+            relation.ref for relation in fact.relations if relation.kind == "predecessor"
+        }
+        assert predecessors == {
+            "conformed-dimensions-build-d_store",
+            "conformed-dimensions-build-d_product",
+            "f_sales_line-build-d_customer",
+        }
+
+    def test_topological_order_puts_dimensions_before_dependent_facts(self, backlog):
+        """Stable scheduling must build shared and standalone dimensions first."""
+        ordered_refs = [task.ref for task in order_build_tasks(backlog)]
+        fact_position = ordered_refs.index("f_sales_line-build-f_sales_line")
+        for dimension_ref in (
+            "conformed-dimensions-build-d_store",
+            "conformed-dimensions-build-d_product",
+            "f_sales_line-build-d_customer",
+        ):
+            assert ordered_refs.index(dimension_ref) < fact_position
+
+        # Repeated calls preserve the same tie-breaking for independent tasks.
+        assert ordered_refs == [task.ref for task in order_build_tasks(backlog)]
+
+    def test_topological_order_rejects_cycles_with_typed_error(self):
+        """Malformed plans must fail clearly instead of leaving a runner looping."""
+        first = ProposedWorkItem(
+            type="Task",
+            title="Build d_first",
+            ref="build-first",
+            relations=[ProposedRelation(kind="predecessor", ref="build-second")],
+        )
+        second = ProposedWorkItem(
+            type="Task",
+            title="Build d_second",
+            ref="build-second",
+            relations=[ProposedRelation(kind="predecessor", ref="build-first")],
+        )
+        backlog = ProposedBacklog(
+            engagement="Cycle test",
+            epics=[
+                ProposedWorkItem(
+                    type="Epic",
+                    title="Cyclic product",
+                    children=[first, second],
+                )
+            ],
+        )
+
+        with pytest.raises(BuildDependencyCycleError, match="Cycle detected"):
+            order_build_tasks(backlog)
 
 
 class TestGatedCreation:

@@ -21,6 +21,7 @@ shared dimensions it depends on.
 from __future__ import annotations
 
 import collections
+import heapq
 
 from ..core.guards import require_inputs, require_outputs
 from ..discovery.schemas import RequirementsCatalog
@@ -70,14 +71,94 @@ def _build_task(
     table: str,
     ref_prefix: str,
     mapping_by_entity: dict[str, MappingFile],
+    *,
+    predecessors: list[str] | None = None,
 ) -> ProposedWorkItem:
     return ProposedWorkItem(
         type="Task",
         title=f"Build {table}",
         description=f"Build the {table} table (dp-agents process-ticket).",
         ref=f"{ref_prefix}-build-{table}",
-        relations=_table_relations(table, mapping_by_entity),
+        relations=[
+            *_table_relations(table, mapping_by_entity),
+            *[
+                ProposedRelation(kind="predecessor", ref=ref)
+                for ref in (predecessors or [])
+            ],
+        ],
     )
+
+
+class BuildDependencyError(ValueError):
+    """The proposed backlog has invalid Build-task dependency metadata."""
+
+
+class BuildDependencyCycleError(BuildDependencyError):
+    """Build-task predecessor links contain a cycle."""
+
+
+def order_build_tasks(backlog: ProposedBacklog) -> list[ProposedWorkItem]:
+    """Return Build tasks in stable predecessor-first topological order.
+
+    Ties retain the backlog's depth-first declaration order, making the output
+    deterministic while still allowing independent tables to run in any batch.
+    """
+    build_tasks = [
+        item
+        for item in backlog.flatten()
+        if item.type == "Task" and item.title.startswith("Build ")
+    ]
+    by_ref: dict[str, ProposedWorkItem] = {}
+    positions: dict[str, int] = {}
+    for position, task in enumerate(build_tasks):
+        if task.ref is None:
+            raise BuildDependencyError(
+                f"Build task {task.title!r} has no ref for dependency ordering"
+            )
+        if task.ref in by_ref:
+            raise BuildDependencyError(f"Duplicate Build task ref: {task.ref!r}")
+        by_ref[task.ref] = task
+        positions[task.ref] = position
+
+    successors: dict[str, list[str]] = {ref: [] for ref in by_ref}
+    indegree: dict[str, int] = {ref: 0 for ref in by_ref}
+    for task_ref, task in by_ref.items():
+        predecessors = {
+            relation.ref
+            for relation in task.relations
+            if relation.kind == "predecessor"
+        }
+        unknown = predecessors - by_ref.keys()
+        if unknown:
+            refs = ", ".join(sorted(unknown))
+            raise BuildDependencyError(
+                f"Build task {task_ref!r} references unknown predecessor(s): {refs}"
+            )
+        indegree[task_ref] = len(predecessors)
+        for predecessor in predecessors:
+            successors[predecessor].append(task_ref)
+
+    ready = [
+        (positions[ref], ref)
+        for ref, dependency_count in indegree.items()
+        if dependency_count == 0
+    ]
+    heapq.heapify(ready)
+    ordered: list[ProposedWorkItem] = []
+    while ready:
+        _, task_ref = heapq.heappop(ready)
+        ordered.append(by_ref[task_ref])
+        for successor in sorted(successors[task_ref], key=positions.__getitem__):
+            indegree[successor] -= 1
+            if indegree[successor] == 0:
+                heapq.heappush(ready, (positions[successor], successor))
+
+    if len(ordered) != len(build_tasks):
+        cyclic_refs = sorted(ref for ref, degree in indegree.items() if degree > 0)
+        raise BuildDependencyCycleError(
+            "Cycle detected in Build task predecessors: " + ", ".join(cyclic_refs)
+        )
+    return ordered
 
 
 def _dq_task(table: str, ref_prefix: str) -> ProposedWorkItem:
@@ -179,7 +260,23 @@ def plan_backlog(
         )
 
         # --- Build feature (one task per table = one dp-agents run) ---
-        build_tasks = [_build_task(t, pref, mapping_by_entity) for t in tables]
+        dimension_build_refs = [
+            (
+                f"conformed-dimensions-build-{dimension}"
+                if dimension in shared_dimension_set
+                else f"{pref}-build-{dimension}"
+            )
+            for dimension in dict.fromkeys(fact.conformed_dimensions)
+        ]
+        build_tasks = [
+            _build_task(
+                table,
+                pref,
+                mapping_by_entity,
+                predecessors=dimension_build_refs if table == fact.name else None,
+            )
+            for table in tables
+        ]
         build = ProposedWorkItem(
             type="Feature", title="Build", ref=f"{pref}-build", children=build_tasks
         )
