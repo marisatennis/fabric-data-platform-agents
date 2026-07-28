@@ -16,8 +16,12 @@ def backlog(catalog, mapping_files):
 
 
 class TestDecomposition:
-    def test_one_epic_per_fact(self, backlog):
-        assert [e.title for e in backlog.epics] == ["Sales line", "Stock snapshot"]
+    def test_one_epic_per_fact_and_one_for_shared_dimensions(self, backlog):
+        assert [e.title for e in backlog.epics] == [
+            "Sales line",
+            "Stock snapshot",
+            "Conformed dimensions",
+        ]
         assert backlog.engagement == "Kingsway Retail Group — Retail Data Platform"
 
     def test_each_epic_has_design_build_test(self, backlog):
@@ -28,10 +32,45 @@ class TestDecomposition:
         sales = backlog.epics[0]
         build = next(f for f in sales.children if f.title == "Build")
         titles = {t.title for t in build.children}
-        # fact + its 3 conformed dims
+        # The standalone customer dimension remains with its only fact.
         assert titles == {
-            "Build f_sales_line", "Build d_store", "Build d_product", "Build d_customer"
+            "Build f_sales_line",
+            "Build d_customer",
         }
+
+    def test_shared_dimensions_have_one_build_and_dq_task_globally(self, backlog):
+        """Shared dimensions must not create duplicate ADO work across fact epics."""
+        items = backlog.flatten()
+        for dimension in ("d_store", "d_product"):
+            assert sum(item.title == f"Build {dimension}" for item in items) == 1
+            assert sum(item.title == f"DQ tests — {dimension}" for item in items) == 1
+
+        shared = next(epic for epic in backlog.epics if epic.title == "Conformed dimensions")
+        build = next(feature for feature in shared.children if feature.title == "Build")
+        assert {task.title for task in build.children} == {
+            "Build d_store",
+            "Build d_product",
+        }
+
+    def test_each_fact_references_the_shared_dimensions_it_uses(self, backlog):
+        """Hoisting work must preserve dependencies for every consuming fact."""
+        for epic in backlog.epics[:2]:
+            entity_refs = {relation.ref for relation in epic.relations if relation.kind == "entity"}
+            assert {"d_store", "d_product"} <= entity_refs
+
+    def test_standalone_dimension_stays_under_its_fact_epic(self, backlog):
+        """A single-fact dimension is not conformed and must not be over-merged."""
+        sales = backlog.epics[0]
+        sales_tasks = [task for feature in sales.children for task in feature.children]
+        assert sum(task.title == "Build d_customer" for task in sales_tasks) == 1
+        assert sum(task.title == "DQ tests — d_customer" for task in sales_tasks) == 1
+
+        shared = next(epic for epic in backlog.epics if epic.title == "Conformed dimensions")
+        assert all(
+            relation.ref != "d_customer"
+            for item in shared.walk()
+            for relation in item.relations
+        )
 
     def test_build_task_carries_mapping_and_entity_relations(self, backlog):
         sales = backlog.epics[0]
@@ -52,10 +91,21 @@ class TestDecomposition:
 
     def test_counts(self, backlog):
         c = backlog.counts()
-        assert c["Epic"] == 2
-        assert c["Feature"] == 6  # 3 per epic
-        # sales: design(1+4)+build(4)+test(4+1)=14 ; stock: design(1+3)+build(3)+test(3+1)=11
-        assert c["Task"] == 25
+        assert c["Epic"] == 3
+        assert c["Feature"] == 9  # 3 per fact/shared-dimension epic
+        # Before deduplication: 25. Shared d_store/d_product now have one
+        # mapping, Build, and DQ task each instead of one set per fact.
+        assert c["Task"] == 19
+
+    def test_conformed_build_count_equals_distinct_shared_dimensions(self, backlog):
+        """Task volume must scale with unique shared dimensions, not references."""
+        shared_dimension_names = {"d_store", "d_product"}
+        build_tasks = [
+            item
+            for item in backlog.flatten()
+            if item.title in {f"Build {name}" for name in shared_dimension_names}
+        ]
+        assert len(build_tasks) == len(shared_dimension_names)
 
 
 class TestGatedCreation:
@@ -93,7 +143,7 @@ class TestAgent:
         )
         result = await agent.execute("Plan the backlog", ctx)
         assert result.status == AgentStatus.COMPLETED
-        assert result.output["counts"]["Epic"] == 2
+        assert result.output["counts"]["Epic"] == 3
         assert "no ADO work items created" in result.output["note"]
         # execute must NOT have touched ADO
         assert fake_ado.calls == []
