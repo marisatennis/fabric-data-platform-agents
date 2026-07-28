@@ -11,7 +11,9 @@ The ADO Integrator handles:
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Any
+import os
+from pathlib import Path
+from typing import Any
 
 from ...core.base_agent import AgentContext, AgentResult, AgentStatus, BaseAgent
 from ..tools.ado_tools import (
@@ -22,9 +24,6 @@ from ..tools.ado_tools import (
     query_work_items,
     update_work_item,
 )
-
-if TYPE_CHECKING:
-    from ...core.runtime import AgentRuntime
 
 
 class ADOIntegrator(BaseAgent):
@@ -72,14 +71,11 @@ For sub-tasks under stories/bugs:
 
 ## Work Item States
 
-### Standard Flow
-New → Active → In Progress → Resolved → Closed
-
-Use these transitions:
-- **New → Active**: Work has been assigned/started
-- **Active → In Progress**: Implementation in progress
-- **In Progress → Resolved**: Implementation complete, ready for review
-- **Resolved → Closed**: Verified and deployed
+Azure DevOps process templates define their own state names. Before changing a
+state, discover the valid states for the ticket's work item type. Never assume
+that a state name used by another project is valid. If state discovery fails or
+the requested state is unavailable, keep the ticket's current state and still
+record the progress comment.
 
 ## Tagging Convention
 
@@ -238,7 +234,11 @@ When executing actions, report:
 
                 try:
                     result = await self._execute_tool(tool_name, args)
-                    result_str = json.dumps(result) if isinstance(result, (dict, list)) else str(result)
+                    result_str = (
+                        json.dumps(result)
+                        if isinstance(result, (dict, list))
+                        else str(result)
+                    )
                     actions_taken.append({
                         "tool": tool_name,
                         "args": args,
@@ -286,11 +286,9 @@ When executing actions, report:
           - yaml_config   : the generated YAML (required)
           - table_name    : e.g. 'd_contact' (required)
           - layer         : 'silver' | 'gold' (required)
-          - subdir        : repo subdir holding the platform tree
-                            (default 'asset-management')
+          - repo_path     : engagement repository root
+          - yaml_uploads  : routed YAML local path
         """
-        import os
-
         from ..tools.ado_tools import _get_client
 
         yaml_config = context.artifacts.get("yaml_config")
@@ -316,10 +314,14 @@ When executing actions, report:
                 schema = "fact"
 
         repo_name = os.environ.get("AGENT_TARGET_REPO", "fabric-data-platform-demos")
-        subdir = context.artifacts.get("subdir") or os.environ.get(
-            "AGENT_TARGET_SUBDIR", "asset-management"
-        )
-        repo_path = f"{subdir}/datalake/inputs/{layer}/{schema}/{table_name}.yaml"
+        try:
+            repo_path = self._pr_repo_path(context)
+        except ValueError as e:
+            return AgentResult(
+                agent_name=self.name,
+                status=AgentStatus.FAILED,
+                error=f"open_pr failed: {e}",
+            )
         branch = f"agents/{table_name}-{ticket_id or 'manual'}"
 
         # Run YAML-derived DQ tests against the built table and capture the
@@ -329,7 +331,12 @@ When executing actions, report:
         tests_passed: bool | None = None
         try:
             from ..tools.fabric_tools import execute_sql_query
-            from ..tools.yaml_tests import compile_checks, format_markdown, run_checks, wait_for_table
+            from ..tools.yaml_tests import (
+                compile_checks,
+                format_markdown,
+                run_checks,
+                wait_for_table,
+            )
 
             checks = compile_checks(yaml_config, schema, table_name)
             if checks:
@@ -408,6 +415,28 @@ When executing actions, report:
                 error=f"open_pr failed: {e}",
             )
 
+    @staticmethod
+    def _pr_repo_path(context: AgentContext) -> str:
+        """Return the routed YAML path relative to the engagement repo root."""
+        root_value = os.environ.get("REPO_PATH") or context.artifacts.get("repo_path")
+        if not root_value:
+            raise ValueError("REPO_PATH (or the repo_path context artifact) is required")
+
+        root = Path(root_value).expanduser().resolve()
+        uploads = context.artifacts.get("yaml_uploads") or []
+        local_value = uploads[0].get("local_path") if uploads else None
+        if not local_value:
+            raise ValueError("yaml_uploads must contain the routed target path")
+
+        local_path = Path(local_value).expanduser().resolve()
+        try:
+            relative = local_path.relative_to(root)
+        except ValueError as e:
+            raise ValueError(
+                f"routed YAML path {local_path} is outside engagement repo {root}"
+            ) from e
+        return relative.as_posix()
+
     def _build_ado_prompt(self, task: str, context: AgentContext) -> str:
         """Build the ADO prompt."""
         prompt = f"## Request\n{task}\n\n"
@@ -419,7 +448,7 @@ When executing actions, report:
             prompt += f"## Workflow Status\n{context.artifacts['workflow_status']}\n\n"
 
         if "artifacts_created" in context.artifacts:
-            prompt += f"## Artifacts Created\n"
+            prompt += "## Artifacts Created\n"
             for artifact in context.artifacts["artifacts_created"]:
                 prompt += f"- {artifact}\n"
             prompt += "\n"
@@ -500,8 +529,6 @@ When executing actions, report:
         Returns:
             AgentResult
         """
-        ctx = context or AgentContext(workflow_id="ado", ticket_id=str(ticket_id))
-
         completed_str = "\n".join(f"- [x] {t}" for t in completed_tasks)
         in_progress_str = "\n".join(f"- [ ] {t}" for t in in_progress_tasks)
         artifacts_str = "\n".join(f"- {a}" for a in (artifacts or []))
@@ -520,7 +547,59 @@ When executing actions, report:
 {artifacts_str if artifacts else "None yet"}
 """
 
-        task = f"Add progress comment to ticket {ticket_id} and update state to '{status}'"
-        ctx = ctx.with_artifact("comment", comment)
+        from ..tools.ado_tools import _get_client
 
-        return await self.execute(task, ctx)
+        try:
+            client = _get_client()
+            work_item = client.get_work_item(ticket_id)
+            states_by_name: dict[str, str] = {}
+            try:
+                valid_states = client.wit_client.get_work_item_type_states(
+                    project=client.project,
+                    type=work_item.type,
+                )
+                states_by_name = {
+                    str(state.name).casefold(): str(state.name)
+                    for state in valid_states
+                    if getattr(state, "name", None)
+                }
+            except Exception as e:
+                self.log.warning(
+                    "work_item_state_discovery_failed",
+                    id=ticket_id,
+                    current=work_item.state,
+                    error=str(e),
+                )
+
+            selected_state = states_by_name.get(status.casefold())
+            if selected_state and selected_state != work_item.state:
+                client.update_work_item(ticket_id, state=selected_state)
+            elif not selected_state:
+                self.log.warning(
+                    "work_item_state_unavailable",
+                    id=ticket_id,
+                    requested=status,
+                    current=work_item.state,
+                    valid=sorted(states_by_name.values()),
+                )
+            client.add_comment(ticket_id, comment)
+        except Exception as e:
+            self.log.error("progress_update_failed", id=ticket_id, error=str(e), exc_info=True)
+            return AgentResult(
+                agent_name=self.name,
+                status=AgentStatus.FAILED,
+                error=f"progress update failed: {e}",
+            )
+
+        output = {
+            "work_item_id": ticket_id,
+            "requested_state": status,
+            "state": selected_state or work_item.state,
+            "state_changed": bool(selected_state and selected_state != work_item.state),
+        }
+        return AgentResult(
+            agent_name=self.name,
+            status=AgentStatus.COMPLETED,
+            output=output,
+            artifacts={"progress_update": output},
+        )
