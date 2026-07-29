@@ -223,9 +223,31 @@ class EndToEndTableWorkflow(BaseWorkflow):
                 if not await self._run_step(result, context, agents["Executor"],
                                             f"run_{layer}_attempt_{attempt + 1}",
                                             task=f"Run the {layer}-orchestrator notebook"):
+                    from ..tools.failure_classifier import classify_build_failure
+
+                    run = context.artifacts.get(f"{layer}_run") or {}
+                    failure_detail = (
+                        run.get("error_detail")
+                        or run.get("error_message")
+                        or result.steps[-1].error
+                    )
+                    classification = classify_build_failure(failure_detail)
+                    context.artifacts["build_failure_classification"] = (
+                        classification.to_dict()
+                    )
+                    result.artifacts["build_failure_classification"] = (
+                        classification.to_dict()
+                    )
                     await self._run_step(result, context, agents["Observer"],
                                          f"observe_{layer}_attempt_{attempt + 1}",
                                          task="Read the failed run's metrics and DQ violations")
+                    if not classification.retryable:
+                        return self._escalate(
+                            result,
+                            context,
+                            agents,
+                            f"{layer}_run_non_retryable: {classification.matched}",
+                        )
                     if attempt < self.max_debug_iterations:
                         await self._run_step(result, context, agents["DebugEngineer"],
                                              f"debug_run_attempt_{attempt + 1}",
