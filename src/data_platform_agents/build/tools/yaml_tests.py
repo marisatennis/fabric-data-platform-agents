@@ -29,8 +29,10 @@ Check kinds emitted:
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import yaml
@@ -47,6 +49,8 @@ class TestCheck:
     #   present        -> alias for nonzero_count (kept for back-compat).
     kind: str
     detail: str = ""
+    threshold: float | None = None
+    max_delta: int | None = None
     # pytest sees a class named Test* and tries to collect it; tell it not to.
     __test__ = False
 
@@ -58,7 +62,7 @@ class TestCheck:
 # A FK column whose sentinel rate exceeds this is treated as a failed join,
 # not a healthy fallback. 0.50 is a generous bar; in practice a clean build
 # is near 0%, and we saw 100% in the wild on f_aum_snapshot.FK_ProductID.
-_SENTINEL_FAIL_FRACTION = 0.50
+_DEFAULT_SENTINEL_FAIL_FRACTION = 0.50
 
 _FK_PREFIX = "FK_"
 # Two FK expression shapes are valid in the wild:
@@ -71,6 +75,30 @@ _SENTINEL_EXPR_RE = re.compile(
 )
 _BARE_REF_RE = re.compile(r"^\s*([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s*$")
 _JOIN_RIGHT_RE = re.compile(r"^([A-Za-z_]\w*)\.([A-Za-z_]\w*)$")
+
+
+def resolve_sentinel_rate_threshold(
+    settings: dict[str, Any] | None = None,
+    environ: dict[str, str] | None = None,
+) -> float:
+    """Resolve env > settings > 50% and reject nonsensical percentages."""
+    env = environ if environ is not None else os.environ
+    raw: Any = env.get("SENTINEL_RATE_THRESHOLD")
+    if raw is None:
+        if settings is None:
+            path = (
+                Path(__file__).resolve().parents[4] / "config" / "settings.yaml"
+            )
+            settings = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        raw = (settings.get("yaml_tests") or {}).get("sentinel_rate_threshold")
+    if raw is None:
+        return _DEFAULT_SENTINEL_FAIL_FRACTION
+    value = float(str(raw).rstrip("%"))
+    if isinstance(raw, str) and raw.endswith("%"):
+        value /= 100
+    if not 0 < value <= 1:
+        raise ValueError("sentinel rate threshold must be greater than 0 and at most 1")
+    return value
 
 
 def _iter_stages(doc: dict) -> list[dict]:
@@ -251,7 +279,13 @@ def _fk_orphan_sql(fq: str, fk: dict) -> str:
 # Public compile entrypoint
 # ---------------------------------------------------------------------------
 
-def compile_checks(yaml_config: str, schema: str, table_name: str) -> list[TestCheck]:
+def compile_checks(
+    yaml_config: str,
+    schema: str,
+    table_name: str,
+    *,
+    sentinel_rate_threshold: float | None = None,
+) -> list[TestCheck]:
     """Walk the YAML and emit a list of TestChecks for the target table."""
     fq = f"{schema}.{table_name}"
     try:
@@ -259,14 +293,33 @@ def compile_checks(yaml_config: str, schema: str, table_name: str) -> list[TestC
     except Exception:
         return []
 
-    checks: list[TestCheck] = [
-        TestCheck(
-            name="Row count > 0",
-            sql=f"SELECT COUNT(*) AS n FROM {fq}",
-            kind="nonzero_count",
-            detail="table is non-empty",
-        )
-    ]
+    incremental = doc.get("incremental") or {}
+    filter_mode = incremental.get("filter_mode")
+    is_incremental = isinstance(incremental, dict) and filter_mode not in (None, "none")
+    if is_incremental:
+        max_delta = incremental.get("row_count_delta_max")
+        checks: list[TestCheck] = [
+            TestCheck(
+                name="Incremental row count delta > 0",
+                sql=(
+                    "SELECT TOP 1 row_count_before, row_count_after "
+                    "FROM log.deltagen_run_metrics "
+                    f"WHERE table_name = '{_q(table_name)}' ORDER BY started_at DESC"
+                ),
+                kind="row_count_delta",
+                detail="post-load row count must increase by a plausible delta",
+                max_delta=int(max_delta) if max_delta is not None else None,
+            )
+        ]
+    else:
+        checks = [
+            TestCheck(
+                name="Row count > 0",
+                sql=f"SELECT COUNT(*) AS n FROM {fq}",
+                kind="nonzero_count",
+                detail="table is non-empty",
+            )
+        ]
 
     columns = _iter_columns(doc)
 
@@ -342,6 +395,11 @@ def compile_checks(yaml_config: str, schema: str, table_name: str) -> list[TestC
     # failure mode: a join that is silently 100% mis-aligned and falls
     # through to the sentinel on every row.
     fks = _extract_fks(doc)
+    threshold = (
+        sentinel_rate_threshold
+        if sentinel_rate_threshold is not None
+        else resolve_sentinel_rate_threshold()
+    )
     for fk in fks:
         dim_fq = f"{fk['dim_schema']}.{fk['dim_table']}"
         checks.append(
@@ -355,12 +413,13 @@ def compile_checks(yaml_config: str, schema: str, table_name: str) -> list[TestC
         sent = _q(fk["sentinel"])
         checks.append(
             TestCheck(
-                name=f"{fk['fk_col']} sentinel rate < {int(_SENTINEL_FAIL_FRACTION * 100)}% (join healthy)",
+                name=f"{fk['fk_col']} sentinel rate < {int(threshold * 100)}% (join healthy)",
                 sql=_zero_rows_sql(f"{fk['fk_col']} = '{sent}'", fq),
                 kind="sentinel_rate",
+                threshold=threshold,
                 detail=(
                     f"reports {fk['sentinel']!r} count; fails if it exceeds "
-                    f"{int(_SENTINEL_FAIL_FRACTION * 100)}% of sampled rows "
+                    f"{int(threshold * 100)}% of sampled rows "
                     "(silent mis-aligned join)"
                 ),
             )
@@ -430,6 +489,16 @@ def _interpret_row(c: TestCheck, row: list) -> dict:
         if sampled is None and len(row) > 1:
             sampled = 0
         return {"violations": violations, "sampled": sampled, "passed": None}
+    if c.kind == "row_count_delta":
+        before = row[0] if row and len(row) > 0 else None
+        after = row[1] if row and len(row) > 1 else None
+        return {
+            "violations": None,
+            "sampled": after,
+            "passed": None,
+            "before": before,
+            "after": after,
+        }
     # nonzero_count / present — 1-col.
     n = row[0] if row else None
     return {"violations": None, "sampled": n, "passed": None, "_n": n}
@@ -490,7 +559,8 @@ async def run_checks(
             sampled = interp["sampled"]
             vacuous = sampled is not None and sampled == 0
             rate = (violations / sampled) if sampled else 0.0
-            passed = (rate < _SENTINEL_FAIL_FRACTION) and not vacuous
+            threshold = c.threshold or _DEFAULT_SENTINEL_FAIL_FRACTION
+            passed = (rate < threshold) and not vacuous
             if not passed and not vacuous:
                 all_passed = False
             results.append(
@@ -502,6 +572,34 @@ async def run_checks(
                     "rate": rate,
                     "passed": False if not passed and not vacuous else (True if passed else None),
                     "vacuous": vacuous,
+                }
+            )
+        elif c.kind == "row_count_delta":
+            before = interp["before"]
+            after = interp["after"]
+            delta = (
+                after - before
+                if isinstance(before, int) and isinstance(after, int)
+                else None
+            )
+            passed = (
+                delta is not None
+                and delta > 0
+                and (c.max_delta is None or delta <= c.max_delta)
+            )
+            if not passed:
+                all_passed = False
+            results.append(
+                {
+                    "name": c.name,
+                    "kind": c.kind,
+                    "violations": None,
+                    "sampled": after,
+                    "before": before,
+                    "after": after,
+                    "delta": delta,
+                    "passed": passed,
+                    "vacuous": False,
                 }
             )
         else:
