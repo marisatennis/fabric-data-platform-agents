@@ -19,6 +19,29 @@ if TYPE_CHECKING:
     from ...core.runtime import AgentRuntime
 
 
+def _extract_error_detail(payload: Any) -> str | None:
+    """Find a cell/driver traceback inside Fabric's nested run output."""
+    candidates: list[str] = []
+
+    def walk(value: Any) -> None:
+        if isinstance(value, str):
+            lowered = value.lower()
+            if any(
+                marker in lowered
+                for marker in ("traceback", "exception", "analysiserror", "spark")
+            ):
+                candidates.append(value)
+        elif isinstance(value, dict):
+            for nested in value.values():
+                walk(nested)
+        elif isinstance(value, list):
+            for nested in value:
+                walk(nested)
+
+    walk(payload)
+    return max(candidates, key=len)[:8000] if candidates else None
+
+
 class Executor(BaseAgent):
     """Runs the silver or gold orchestrator notebook and waits for completion."""
 
@@ -112,6 +135,18 @@ class Executor(BaseAgent):
         )
 
         success = result.status == NotebookRunStatus.COMPLETED
+        error_detail = _extract_error_detail(result.output)
+        if not success and not error_detail:
+            try:
+                error_detail = _extract_error_detail(
+                    await client.get_notebook_output(result.run_id)
+                )
+            except Exception as exc:
+                self.log.info(
+                    "notebook_error_detail_unavailable",
+                    run_id=result.run_id,
+                    error=str(exc),
+                )
         out = {
             "run_id": result.run_id,
             "load_id": load_id,
@@ -119,6 +154,7 @@ class Executor(BaseAgent):
             "status": result.status.value,
             "duration_seconds": result.duration_seconds,
             "error_message": result.error_message,
+            "error_detail": error_detail,
         }
         self.log.info("execution_complete", success=success, **out)
         return AgentResult(
@@ -128,5 +164,10 @@ class Executor(BaseAgent):
             error=None if success else result.error_message,
             # Surface load_id / run_id at the top level too — the Observer reads
             # context.artifacts['load_id'] directly, not the nested {layer}_run.
-            artifacts={f"{layer}_run": out, "load_id": load_id, "run_id": result.run_id},
+            artifacts={
+                f"{layer}_run": out,
+                "load_id": load_id,
+                "run_id": result.run_id,
+                **({"stack_trace": error_detail} if error_detail else {}),
+            },
         )
