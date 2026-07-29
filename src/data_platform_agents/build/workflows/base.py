@@ -40,6 +40,7 @@ class WorkflowStep:
     duration_ms: int = 0
     started_at: datetime | None = None
     completed_at: datetime | None = None
+    model_usage: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -81,6 +82,7 @@ class WorkflowResult:
             "artifacts": list(self.artifacts.keys()),
             "error": self.error,
             "total_duration_ms": self.total_duration_ms,
+            "model_usage": self.model_usage,
         }
 
 
@@ -210,5 +212,8 @@ class BaseWorkflow(ABC):
 
         result.status = WorkflowStatus.COMPLETED if success else WorkflowStatus.FAILED
         result.error = error
+        result.model_usage = self.runtime.usage_snapshot(
+            agent_names=[step.agent for step in result.steps]
+        )
 
         return result

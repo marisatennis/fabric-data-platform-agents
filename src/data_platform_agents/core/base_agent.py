@@ -147,6 +147,7 @@ class BaseAgent(ABC):
             temperature=config.get("temperature", 0.2),
             max_tokens=config.get("max_tokens", 4096),
             tools=tools,
+            agent_name=self.name,
         )
 
     async def _execute_tool(self, tool_name: str, arguments: dict[str, Any]) -> Any:

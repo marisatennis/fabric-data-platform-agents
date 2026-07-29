@@ -17,6 +17,8 @@ Reserved for later:
 from __future__ import annotations
 
 import os
+import time
+from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -78,6 +80,15 @@ class AgentRuntime:
             self._backend = get_backend(backend)
 
         self.log = logger.bind(component="runtime", provider=self._backend.name)
+        self._model_usage: dict[str, dict[str, int]] = defaultdict(
+            lambda: {
+                "calls": 0,
+                "tokens_in": 0,
+                "tokens_out": 0,
+                "total_tokens": 0,
+                "duration_ms": 0,
+            }
+        )
         self.log.info("runtime_ready")
 
     # ------------------------------------------------------------------ config
@@ -145,6 +156,7 @@ class AgentRuntime:
         temperature: float = 0.2,
         max_tokens: int = 4096,
         tools: list[dict] | None = None,
+        agent_name: str | None = None,
     ) -> dict[str, Any]:
         """Send messages to the active LLM backend, return normalized response.
 
@@ -158,10 +170,48 @@ class AgentRuntime:
         # Human-in-the-loop guard (opt-in via HITL_REQUIRE_APPROVAL env var).
         hitl_gate(_extract_agent_hint(messages))
 
-        return await self._backend.call_model(
+        started_ns = time.perf_counter_ns()
+        response = await self._backend.call_model(
             messages=messages,
             model=model,
             temperature=temperature,
             max_tokens=max_tokens,
             tools=tools,
         )
+        duration_ms = (time.perf_counter_ns() - started_ns) // 1_000_000
+        usage = response.get("usage") or {}
+        agent = agent_name or _extract_agent_hint(messages) or "(unknown)"
+        totals = self._model_usage[agent]
+        tokens_in = int(usage.get("prompt_tokens") or 0)
+        tokens_out = int(usage.get("completion_tokens") or 0)
+        totals["calls"] += 1
+        totals["tokens_in"] += tokens_in
+        totals["tokens_out"] += tokens_out
+        totals["total_tokens"] += int(
+            usage.get("total_tokens") or tokens_in + tokens_out
+        )
+        totals["duration_ms"] += duration_ms
+        return response
+
+    def usage_snapshot(
+        self,
+        agent_names: list[str] | tuple[str, ...] = (),
+    ) -> dict[str, Any]:
+        """Return an immutable-by-convention per-agent and total usage report."""
+        zero = {
+            "calls": 0,
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "total_tokens": 0,
+            "duration_ms": 0,
+        }
+        names = set(agent_names) | set(self._model_usage)
+        by_agent = {
+            name: dict(self._model_usage.get(name, zero))
+            for name in sorted(names)
+        }
+        totals = {
+            key: sum(usage[key] for usage in by_agent.values())
+            for key in zero
+        }
+        return {"by_agent": by_agent, "totals": totals}
