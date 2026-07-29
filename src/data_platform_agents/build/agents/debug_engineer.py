@@ -297,6 +297,12 @@ Always provide actionable fixes with specific code changes when possible.
 
         if "stack_trace" in context.artifacts:
             prompt += f"## Stack Trace\n```\n{context.artifacts['stack_trace']}\n```\n\n"
+        elif context.artifacts.get("observation_report", {}).get("error_detail"):
+            prompt += (
+                "## Stack Trace\n```\n"
+                f"{context.artifacts['observation_report']['error_detail']}\n"
+                "```\n\n"
+            )
 
         if "yaml_config" in context.artifacts:
             prompt += f"## YAML Configuration\n```yaml\n{context.artifacts['yaml_config']}\n```\n\n"

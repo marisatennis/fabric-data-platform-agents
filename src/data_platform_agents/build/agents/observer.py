@@ -102,6 +102,16 @@ class Observer(BaseAgent):
 
         run = run_rows[0] if run_rows else None
         dq_counts = {k: len(v) for k, v in violations.items()}
+        error_detail = context.artifacts.get("stack_trace")
+        if not error_detail and run:
+            error_detail = next(
+                (
+                    run.get(key)
+                    for key in ("stack_trace", "traceback", "error_detail")
+                    if run.get(key)
+                ),
+                None,
+            )
 
         # Verdict logic: PASS only if the run completed AND no unresolved FKs AND
         # no rejected DQ violations. Nulls/invalid that were FLAGGED but not
@@ -130,11 +140,15 @@ class Observer(BaseAgent):
             "dq_samples": {
                 k: v[:5] for k, v in violations.items()  # cap sample to keep context small
             },
+            "error_detail": error_detail,
         }
         self.log.info("observation_complete", verdict=verdict, **dq_counts)
         return AgentResult(
             agent_name=self.name,
             status=AgentStatus.COMPLETED,
             output=report,
-            artifacts={"observation_report": report},
+            artifacts={
+                "observation_report": report,
+                **({"stack_trace": error_detail} if error_detail else {}),
+            },
         )
