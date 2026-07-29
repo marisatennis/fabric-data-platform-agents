@@ -19,6 +19,7 @@ from data_platform_agents.build.tools.yaml_tests import (
     _extract_grain,
     compile_checks,
     format_markdown,
+    resolve_sentinel_rate_threshold,
     run_checks,
 )
 
@@ -653,6 +654,126 @@ class TestMutation:
         fake = FakeExecuteSqlQuery({"FROM t": {"rows": [[50, 100]]}})
         results, ok = await run_checks([check], fake)
         assert ok is False
+        assert results[0]["passed"] is False
+
+    async def test_sixty_percent_sentinel_rate_respects_configured_threshold(self):
+        """The same observed join health must be judged by the compiled threshold."""
+        fifty = next(
+            check
+            for check in compile_checks(
+                FACT_YAML,
+                "fact",
+                "f_sales_interaction",
+                sentinel_rate_threshold=0.50,
+            )
+            if check.kind == "sentinel_rate"
+        )
+        sixty_five = next(
+            check
+            for check in compile_checks(
+                FACT_YAML,
+                "fact",
+                "f_sales_interaction",
+                sentinel_rate_threshold=0.65,
+            )
+            if check.kind == "sentinel_rate"
+        )
+        fake = FakeExecuteSqlQuery({"FROM fact.f_sales_interaction": {"rows": [[60, 100]]}})
+
+        failed, failed_ok = await run_checks([fifty], fake)
+        passed, passed_ok = await run_checks([sixty_five], fake)
+
+        assert failed_ok is False and failed[0]["passed"] is False
+        assert passed_ok is True and passed[0]["passed"] is True
+
+
+class TestSentinelThresholdResolution:
+    def test_environment_overrides_settings(self):
+        """Operators need a run-specific override without editing shared settings."""
+        assert resolve_sentinel_rate_threshold(
+            {"yaml_tests": {"sentinel_rate_threshold": 0.60}},
+            {"SENTINEL_RATE_THRESHOLD": "0.65"},
+        ) == 0.65
+
+    def test_settings_override_default(self):
+        """A repository policy must win when no environment override is present."""
+        assert resolve_sentinel_rate_threshold(
+            {"yaml_tests": {"sentinel_rate_threshold": 0.60}},
+            {},
+        ) == 0.60
+
+    def test_default_is_fifty_percent(self):
+        """Existing engagements keep the historical guardrail when unset."""
+        assert resolve_sentinel_rate_threshold({}, {}) == 0.50
+
+    def test_out_of_range_threshold_is_rejected(self):
+        """A typo must fail loudly instead of disabling the join-health guard."""
+        with pytest.raises(ValueError, match="at most 1"):
+            resolve_sentinel_rate_threshold({}, {"SENTINEL_RATE_THRESHOLD": "1.5"})
+
+
+INCREMENTAL_YAML = textwrap.dedent(
+    """
+    name: f_incremental
+    layer: gold
+    incremental:
+      filter_mode: watermark
+      row_count_delta_max: 100
+    stages: []
+    """
+)
+
+
+class TestIncrementalRowCountDelta:
+    def test_incremental_yaml_emits_delta_instead_of_raw_nonzero_check(self):
+        """A populated table can still ingest zero rows, so incrementals need a delta."""
+        checks = compile_checks(INCREMENTAL_YAML, "fact", "f_incremental")
+
+        assert checks[0].kind == "row_count_delta"
+        assert checks[0].max_delta == 100
+        assert not any(check.kind == "nonzero_count" for check in checks)
+
+    @pytest.mark.asyncio
+    async def test_positive_delta_within_optional_bound_passes(self):
+        """A plausible increase proves the incremental load actually added rows."""
+        check = compile_checks(INCREMENTAL_YAML, "fact", "f_incremental")[0]
+        results, ok = await run_checks(
+            [check],
+            FakeExecuteSqlQuery({"deltagen_run_metrics": {"rows": [[100, 125]]}}),
+        )
+
+        assert ok is True
+        assert results[0]["delta"] == 25
+        assert results[0]["passed"] is True
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(("before", "after"), [(100, 100), (100, 99)])
+    async def test_zero_or_negative_delta_fails(self, before, after):
+        """No growth means an incremental load did no useful work or regressed."""
+        check = compile_checks(INCREMENTAL_YAML, "fact", "f_incremental")[0]
+        results, ok = await run_checks(
+            [check],
+            FakeExecuteSqlQuery(
+                {"deltagen_run_metrics": {"rows": [[before, after]]}}
+            ),
+        )
+
+        assert ok is False
+        assert results[0]["passed"] is False
+
+    @pytest.mark.asyncio
+    async def test_positive_delta_above_optional_bound_fails(self):
+        """A runaway incremental load is not plausible merely because it grew."""
+        check = compile_checks(INCREMENTAL_YAML, "fact", "f_incremental")[0]
+        results, ok = await run_checks(
+            [check],
+            FakeExecuteSqlQuery(
+                {"deltagen_run_metrics": {"rows": [[100, 250]]}}
+            ),
+        )
+
+        assert ok is False
+        assert results[0]["delta"] == 150
         assert results[0]["passed"] is False
 
 
