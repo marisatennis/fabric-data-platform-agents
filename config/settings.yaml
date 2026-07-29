@@ -132,9 +132,9 @@ yaml_defaults:
     log_sample_size: 100
 
   # Column defaults
+  # Names are engine macro paths, checked against core/capabilities.py.
   columns:
     default_string: "Unknown"
+    default_int: -1
+    default_decimal: 0.0
     default_date: "1900-01-01"
-    default_timestamp: "1900-01-01T00:00:00"
-    default_integer: -1
-    default_boolean: false
