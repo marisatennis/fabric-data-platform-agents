@@ -218,6 +218,47 @@ def _extract_fks(doc: dict) -> list[dict]:
     return fks
 
 
+def _extract_unresolved_fk_sentinels(doc: dict) -> list[dict[str, str]]:
+    """Read BM's check_unresolved_fks plugin and its FK sentinel declarations."""
+    plugin_stages = [
+        stage
+        for stage in _iter_stages(doc)
+        if (stage.get("extensions") or {}).get("stage_plugin")
+        == "check_unresolved_fks"
+    ]
+    if not plugin_stages:
+        return []
+
+    declared: dict[str, str] = {}
+    for column in _iter_columns(doc):
+        name = str(column.get("name") or "")
+        sentinel = column.get("default")
+        if (
+            name.startswith(_FK_PREFIX)
+            and isinstance(sentinel, str)
+            and not sentinel.startswith("${")
+        ):
+            declared[name] = sentinel
+
+    for stage in plugin_stages:
+        extensions = stage.get("extensions") or {}
+        for entry in extensions.get("checks") or []:
+            if not isinstance(entry, dict):
+                continue
+            name = entry.get("column") or entry.get("fk_column") or entry.get("name")
+            sentinel = (
+                entry.get("sentinel")
+                or entry.get("sentinel_value")
+                or entry.get("default")
+            )
+            if name and sentinel is not None:
+                declared[str(name)] = str(sentinel)
+    return [
+        {"fk_col": name, "sentinel": sentinel}
+        for name, sentinel in declared.items()
+    ]
+
+
 # ---------------------------------------------------------------------------
 # SQL emitters
 # ---------------------------------------------------------------------------
@@ -421,6 +462,30 @@ def compile_checks(
                     f"reports {fk['sentinel']!r} count; fails if it exceeds "
                     f"{int(threshold * 100)}% of sampled rows "
                     "(silent mis-aligned join)"
+                ),
+            )
+        )
+
+    # BM also declares unresolved-FK checks as a stage plugin.  Those YAMLs
+    # may not expose enough join metadata for an orphan query, but the plugin
+    # still gives us a deterministic sentinel-rate assertion per FK.
+    compiled_rate_columns = {fk["fk_col"] for fk in fks}
+    for fk in _extract_unresolved_fk_sentinels(doc):
+        if fk["fk_col"] in compiled_rate_columns:
+            continue
+        sent = _q(fk["sentinel"])
+        checks.append(
+            TestCheck(
+                name=(
+                    f"{fk['fk_col']} sentinel rate < {int(threshold * 100)}% "
+                    "(join healthy)"
+                ),
+                sql=_zero_rows_sql(f"{fk['fk_col']} = '{sent}'", fq),
+                kind="sentinel_rate",
+                threshold=threshold,
+                detail=(
+                    f"check_unresolved_fks reports {fk['sentinel']!r} count; "
+                    f"fails at {int(threshold * 100)}% of sampled rows"
                 ),
             )
         )

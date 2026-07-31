@@ -178,6 +178,60 @@ class TestExtractFks:
         doc = y.safe_load(DIM_YAML)
         assert _extract_fks(doc) == []
 
+
+def test_check_unresolved_fks_plugin_emits_sentinel_rate_check():
+    """BM plugin YAML must receive the same join-health guard as inferred FKs."""
+    yaml_config = """
+name: f_orders
+stages:
+  - name: project
+    columns:
+      - name: FK_CustomerID
+        default: UNKNOWN
+  - name: unresolved
+    extensions:
+      stage_plugin: check_unresolved_fks
+      checks:
+        - column: FK_CustomerID
+          sentinel: UNKNOWN
+"""
+
+    checks = compile_checks(yaml_config, "fact", "f_orders")
+
+    check = next(c for c in checks if c.name.startswith("FK_CustomerID sentinel rate"))
+    assert check.kind == "sentinel_rate"
+    assert check.threshold == 0.5
+    assert "FK_CustomerID = 'UNKNOWN'" in check.sql
+
+
+@pytest.mark.asyncio
+async def test_check_unresolved_fks_default_threshold_rejects_majority_unresolved():
+    """A 60% unresolved FK rate is a hard failure at the safe 50% default."""
+    yaml_config = """
+name: f_orders
+stages:
+  - columns:
+      - name: FK_CustomerID
+        default: UNKNOWN
+  - extensions:
+      stage_plugin: check_unresolved_fks
+      checks:
+        - column: FK_CustomerID
+          sentinel: UNKNOWN
+"""
+    check = next(
+        c
+        for c in compile_checks(yaml_config, "fact", "f_orders")
+        if c.kind == "sentinel_rate"
+    )
+
+    results, passed = await run_checks(
+        [check], FakeExecuteSqlQuery({"FROM fact.f_orders": {"rows": [[60, 100]]}})
+    )
+
+    assert passed is False
+    assert results[0]["passed"] is False
+
     def test_f_prefix_dim_alias_routes_to_fact_schema(self):
         # Edge: an FK that references another fact (rare but possible).
         doc = {
