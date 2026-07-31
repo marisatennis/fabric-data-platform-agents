@@ -292,7 +292,7 @@ class EndToEndTableWorkflow(BaseWorkflow):
                                             task="Run the reconciliation spec against the gold table"):
                     return self._escalate(result, context, agents, "reconcile_failed")
 
-            # ---- 9. open_pr (auto-merge to main per locked policy) ----
+            # ---- 9. open_pr (DQ hard failures disable auto-complete) ----
             if skip_pr:
                 step = self._add_step(result, "open_pr_skipped", "ADOIntegrator")
                 self._complete_step(
@@ -306,7 +306,7 @@ class EndToEndTableWorkflow(BaseWorkflow):
             else:
                 if not await self._run_step(result, context, agents["ADOIntegrator"],
                                             "open_pr",
-                                            task="Commit YAMLs to a feature branch, open PR to main with auto-complete enabled, link to ticket"):
+                                            task="Commit YAMLs to a feature branch, open PR to main, enable auto-complete only when post-build DQ passes, link to ticket"):
                     return self._escalate(result, context, agents, "pr_open_failed")
 
         finally:

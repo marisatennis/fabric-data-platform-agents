@@ -327,6 +327,7 @@ When executing actions, report:
         # a test-harness error must not block opening the PR.
         test_md = ""
         tests_passed: bool | None = None
+        failed_checks: list[str] = []
         try:
             from ..tools.fabric_tools import execute_sql_query
             from ..tools.yaml_tests import compile_checks, format_markdown, run_checks, wait_for_table
@@ -338,6 +339,11 @@ When executing actions, report:
                 await wait_for_table(execute_sql_query, f"{schema}.{table_name}", timeout_s=300)
                 results, tests_passed = await run_checks(checks, execute_sql_query)
                 test_md = format_markdown(results, f"{schema}.{table_name}")
+                failed_checks = [
+                    str(result.get("name") or "unnamed check")
+                    for result in results
+                    if result.get("passed") is False or result.get("error")
+                ]
         except Exception as e:
             self.log.warning("pr_tests_error", error=str(e))
 
@@ -379,7 +385,20 @@ When executing actions, report:
                 title=f"[agent] Add {table_name} ({layer})",
                 description=description,
                 work_item_ids=[int(ticket_id)] if ticket_id and str(ticket_id).isdigit() else None,
+                auto_complete_with=(
+                    os.environ.get("ADO_AUTO_COMPLETE_OBJECT_ID")
+                    if tests_passed is not False
+                    else None
+                ),
             )
+            if tests_passed is False:
+                names = "\n".join(f"- {name}" for name in failed_checks)
+                client.comment_on_pull_request(
+                    repo_id,
+                    pr_id,
+                    "Post-build data-quality checks failed. Auto-complete has "
+                    f"been disabled pending review.\n\n{names}",
+                )
 
             org = os.environ.get("AZURE_DEVOPS_ORG_URL", "").rstrip("/")
             project = os.environ.get("AZURE_DEVOPS_PROJECT", "")
