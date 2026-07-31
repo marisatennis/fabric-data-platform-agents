@@ -129,6 +129,7 @@ Citations must be copied verbatim from the extracted item.
             temperature=_TEMPERATURE, max_tokens=_MAX_TOKENS,
         )
         proposals = self._parse_proposals(response.get("content") or "")
+        proposals = self._guard_target_ids(proposals, existing)
         # decision_log_index is a projection of the ADR records (the decision
         # tracker owns decisions) — never an independent allocation. When a repo
         # is available, regenerate the index from its ADRs.
@@ -145,6 +146,27 @@ Citations must be copied verbatim from the extracted item.
                 note=report.summary_line(),
             )
         return updated, report
+
+    @staticmethod
+    def _guard_target_ids(
+        proposals: CatalogProposals,
+        catalog: RequirementsCatalog,
+    ) -> CatalogProposals:
+        """Reject model classifications that point outside the live catalogue."""
+        live_ids = {
+            story.id for story in catalog.user_stories
+            if story.superseded_by is None
+        }
+        proposals.requirements = [
+            proposal
+            for proposal in proposals.requirements
+            if proposal.classification == "new"
+            or (
+                proposal.target_id is not None
+                and proposal.target_id in live_ids
+            )
+        ]
+        return proposals
 
     async def execute(self, task: str, context: AgentContext) -> AgentResult:
         """BaseAgent entry. Expects in context:

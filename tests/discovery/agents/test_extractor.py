@@ -30,10 +30,15 @@ from data_platform_agents.discovery.normalizers import (
     TranscriptTurn,
 )
 from data_platform_agents.discovery.schemas import (
+    CatalogFrontmatter,
     EmailCitation,
+    EngagementMeta,
+    Owner,
     QuestionnaireCitation,
     QuestionnaireResponse,
+    RequirementsCatalog,
     TranscriptCitation,
+    UserStory,
 )
 
 TRANSCRIPT_URL = "https://sharepoint/sites/eng/transcript-2026-05-01.vtt"
@@ -204,6 +209,43 @@ def _valid_transcript_citation() -> dict:
 
 
 class TestExtractorHappyPath:
+    @pytest.mark.asyncio
+    async def test_live_catalogue_stories_are_included_as_semantic_context(
+        self, mock_runtime, transcript
+    ):
+        """The extraction call must expose differently worded live requirements."""
+        _set_reply(mock_runtime, {})
+        catalog = RequirementsCatalog(
+            frontmatter=CatalogFrontmatter(
+                template_version="0.2",
+                template_type="requirements-catalog",
+                engagement=EngagementMeta(
+                    client="Meridian",
+                    project="DP",
+                    start_date=date(2026, 5, 1),
+                ),
+                phase="use_case",
+            ),
+            user_stories=[
+                UserStory(
+                    id="US-001",
+                    story="Provide a monthly regional performance pack",
+                    use_case="UC-001",
+                    owner=Owner(name="Alex", role="Sponsor"),
+                )
+            ],
+        )
+
+        await DiscoveryExtractor(mock_runtime).extract(
+            transcript,
+            engagement_id="ENG-1",
+            artifact_ref=TRANSCRIPT_URL,
+            catalog=catalog,
+        )
+
+        prompt = mock_runtime.call_model.call_args.kwargs["messages"][1]["content"]
+        assert "US-001: Provide a monthly regional performance pack" in prompt
+
     @pytest.mark.asyncio
     async def test_keeps_valid_items_across_streams(self, mock_runtime, transcript):
         _set_reply(

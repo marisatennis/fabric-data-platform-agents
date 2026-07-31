@@ -24,7 +24,7 @@ import json
 from typing import TYPE_CHECKING, Any
 
 from ..normalizers import NormalizedEmail, NormalizedTranscript
-from ..schemas import QuestionnaireResponse
+from ..schemas import QuestionnaireResponse, RequirementsCatalog
 from ...core.base_agent import AgentContext, AgentResult, AgentStatus, BaseAgent
 from .extraction import (
     ArtifactKind,
@@ -120,6 +120,7 @@ use_case, data_custodians, sources_quality, design_refinement, or null.
         artifact_ref: str,
         prompt_version: str = PROMPT_VERSION,
         strict: bool = False,
+        catalog: RequirementsCatalog | None = None,
     ) -> ExtractionResult:
         """Extract from any supported normalized artifact.
 
@@ -137,6 +138,18 @@ use_case, data_custodians, sources_quality, design_refinement, or null.
             ExtractionResult with the four streams plus any dropped items.
         """
         kind, rendered = self._render(artifact, artifact_ref)
+        if catalog is not None:
+            live_stories = [
+                story for story in catalog.user_stories
+                if story.superseded_by is None
+            ]
+            rendered = "\n".join([
+                "# CURRENT LIVE CATALOG (semantic context)",
+                *(f"- {story.id}: {story.story}" for story in live_stories),
+                "",
+                "# SOURCE ARTIFACT",
+                rendered,
+            ])
         model = self.runtime.get_agent_config(self.name.lower()).get(
             "model", _DEFAULT_MODEL
         )
@@ -196,6 +209,7 @@ use_case, data_custodians, sources_quality, design_refinement, or null.
                 engagement_id=engagement_id,
                 artifact_ref=artifact_ref,
                 strict=bool(context.metadata.get("strict", False)),
+                catalog=context.artifacts.get("catalog"),
             )
         except GuardViolation as exc:
             return AgentResult(
