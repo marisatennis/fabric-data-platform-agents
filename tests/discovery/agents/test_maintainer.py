@@ -95,6 +95,47 @@ async def test_maintain_refines_existing(mock_runtime):
 
 
 @pytest.mark.asyncio
+async def test_semantic_restatement_targets_existing_story_instead_of_adding(mock_runtime):
+    """Different wording should classify against the live story, not create a row."""
+    cat0 = empty_catalog()
+    cat0.use_cases.append(UseCase(
+        id="UC-001", title="Board reporting", audience="Board",
+        sponsor=Owner(name="P", role="Sponsor"), success_criteria="c"))
+    cat0.user_stories.append(UserStory(
+        id="US-001",
+        story="Provide a monthly regional performance pack to directors",
+        use_case="UC-001", owner=Owner(name="A", role="r")))
+    _reply(mock_runtime, {"requirements": [{
+        "classification": "duplicate", "target_id": "US-001", "kind": "stated",
+        "story": "Board members need results split by region each month",
+        "use_case_title": "Board reporting", "citation": CITE}]})
+
+    cat, report = await CatalogMaintainer(mock_runtime).maintain(
+        extraction(), catalog=cat0)
+
+    prompt = mock_runtime.call_model.call_args.kwargs["messages"][1]["content"]
+    assert "US-001" in prompt
+    assert "monthly regional performance pack" in prompt
+    assert [story.id for story in cat.user_stories] == ["US-001"]
+    assert report.skipped_duplicates == ["US-001"]
+
+
+@pytest.mark.asyncio
+async def test_invalid_classification_target_is_dropped_before_merge(mock_runtime):
+    """A hallucinated target ID must not be converted into a new requirement."""
+    _reply(mock_runtime, {"requirements": [{
+        "classification": "duplicate", "target_id": "US-999",
+        "story": "Board pack by region", "use_case_title": "Board reporting",
+        "citation": CITE}]})
+
+    cat, report = await CatalogMaintainer(mock_runtime).maintain(
+        extraction(), catalog=empty_catalog())
+
+    assert cat.user_stories == []
+    assert report.added == []
+
+
+@pytest.mark.asyncio
 async def test_malformed_proposal_is_dropped_not_fatal(mock_runtime):
     # one good, one missing required 'story'
     _reply(mock_runtime, {"requirements": [

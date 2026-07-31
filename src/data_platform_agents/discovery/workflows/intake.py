@@ -128,8 +128,18 @@ class DiscoveryIntakeWorkflow:
 
         # 2. extract
         try:
+            try:
+                live_catalog = repo.read_catalog()
+            except Exception:
+                # Preserve the existing stage boundary: a missing catalogue is
+                # reported by contradiction-find after extraction.
+                live_catalog = None
             extraction = await self.extractor.extract(
-                artifact, engagement_id=engagement_id, artifact_ref=artifact_ref)
+                artifact,
+                engagement_id=engagement_id,
+                artifact_ref=artifact_ref,
+                catalog=live_catalog,
+            )
             summary.extracted = extraction.emitted_count
             summary._stage("extract", detail=f"{extraction.emitted_count} cited items, "
                                               f"{len(extraction.dropped)} dropped")
