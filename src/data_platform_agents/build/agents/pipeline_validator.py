@@ -347,6 +347,11 @@ Fix: Add Valid_From, Valid_To, Is_Current columns to the last stage
                     f"attribute(s): {', '.join(missing)}"
                 )
 
+        if target_schema == "dimension":
+            errors.extend(
+                cls._unknown_member_errors(config, yaml_columns, fields)
+            )
+
         surrogate_names = {
             str(field.get("name") or field.get("target_name")).casefold()
             for field in fields
@@ -395,6 +400,62 @@ Fix: Add Valid_From, Valid_To, Is_Current columns to the last stage
                 )
 
         return errors
+
+    @classmethod
+    def _unknown_member_errors(
+        cls,
+        config: dict[str, Any],
+        yaml_columns: list[dict[str, Any]],
+        fields: list[dict[str, Any]],
+    ) -> list[str]:
+        """Require the dimension row targeted by unresolved fact foreign keys."""
+        table_name = str(config.get("name") or "<unknown>")
+        surrogate_names = {
+            str(column.get("name") or column.get("target_name"))
+            for column in [*fields, *yaml_columns]
+            if (column.get("name") or column.get("target_name"))
+            and cls._is_surrogate_column(column)
+        }
+        natural_names = {
+            str(column.get("name"))
+            for column in yaml_columns
+            if column.get("name")
+            and (
+                column.get("natural") is True
+                or column.get("is_natural_key") is True
+            )
+        }
+        natural_names.update(
+            str(field.get("name") or field.get("target_name"))
+            for field in fields
+            if (field.get("name") or field.get("target_name"))
+            and field.get("is_natural_key") is True
+        )
+
+        records: list[dict[str, Any]] = []
+        for stage in config.get("stages") or []:
+            if not isinstance(stage, dict):
+                continue
+            extensions = stage.get("extensions") or {}
+            if extensions.get("stage_plugin") == "ensure_sentinels":
+                records.extend(
+                    record
+                    for record in (extensions.get("records") or [])
+                    if isinstance(record, dict)
+                )
+        has_unknown = any(
+            surrogate_names
+            and natural_names
+            and all(record.get(name) == "UNKNOWN" for name in surrogate_names)
+            and all(record.get(name) == "UNKNOWN" for name in natural_names)
+            for record in records
+        )
+        if has_unknown:
+            return []
+        return [
+            f"Dimension '{table_name}' must seed an UNKNOWN member via "
+            "ensure_sentinels with surrogate and natural keys set to 'UNKNOWN'"
+        ]
 
     @staticmethod
     def _yaml_columns(config: dict[str, Any]) -> list[dict[str, Any]]:
