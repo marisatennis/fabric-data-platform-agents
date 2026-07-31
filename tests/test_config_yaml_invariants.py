@@ -32,7 +32,9 @@ def _dimension_spec() -> dict:
     }
 
 
-def _dimension_yaml(surrogate_expression: str, *attributes: str) -> str:
+def _dimension_yaml(
+    surrogate_expression: str, *attributes: str, include_unknown: bool = True
+) -> str:
     attribute_columns = "\n".join(
         f"""      - name: {name}
         inputs:
@@ -40,6 +42,14 @@ def _dimension_yaml(surrogate_expression: str, *attributes: str) -> str:
             column: {name.lower()}"""
         for name in attributes
     )
+    sentinel_stage = """
+  - name: seed_unknown
+    extensions:
+      stage_plugin: ensure_sentinels
+      records:
+        - StoreID: UNKNOWN
+          StoreNaturalID: UNKNOWN
+""" if include_unknown else ""
     return f"""name: d_store
 layer: gold
 target_schema: dimension
@@ -56,6 +66,7 @@ stages:
           - source: src
             column: store_id
 {attribute_columns}
+{sentinel_stage}
 """
 
 
@@ -110,6 +121,25 @@ def test_md5_of_documented_natural_key_passes_deterministic_checks():
     )
 
     assert errors == []
+
+
+def test_dimension_without_unknown_member_fails_deterministic_validation():
+    """Facts default to UNKNOWN, so a dimension missing that join target loses rows."""
+    errors = PipelineValidator._deterministic_validation_errors(
+        _dimension_yaml(
+            "md5(src.store_id)",
+            "StoreName",
+            "Region",
+            "StoreFormat",
+            include_unknown=False,
+        ),
+        _dimension_spec(),
+    )
+
+    assert errors == [
+        "Dimension 'd_store' must seed an UNKNOWN member via ensure_sentinels "
+        "with surrogate and natural keys set to 'UNKNOWN'"
+    ]
 
 
 def test_md5_of_non_natural_attribute_is_rejected():

@@ -311,6 +311,10 @@ Before outputting YAML:
 4. Natural keys are marked correctly
 5. Merge strategy matches SCD columns AND hash_columns is set when required
 6. Every expression references SOURCE columns only (see Column Expression Rules)
+7. Every dimension includes an `ensure_sentinels` stage whose
+   `extensions.records` seeds an UNKNOWN member.  Set the dimension's surrogate
+   key to the fixed value `UNKNOWN` and its natural key to `UNKNOWN`.  This row
+   is the deterministic target for fact foreign-key fallbacks.
 
 ## Output Format
 
