@@ -24,7 +24,7 @@ azure:
 # in this set.
 #
 # Framework default = BM Fabric Data Platform (the architectural reference).
-# Engagements with different source_systems (e.g. Meridian: crm, custodian,
+# Engagements with different source_systems (e.g. crm, custodian,
 # market, reference, targets) MUST override this — preferred via the
 # SILVER_ALLOWED_SOURCE_SYSTEMS env var (see .env.<layer> files) or by
 # editing this list in the engagement's own copy of settings.yaml. Do not
@@ -50,6 +50,25 @@ paths:
 
 # Agent-specific settings
 agents:
+  # --- Modelling suite (#56410–13) ---
+  # Source Profiler - deterministic profiling; LLM only narrates findings
+  sourceprofiler:
+    model: claude-sonnet-4-20250514
+    temperature: 0.2
+    max_tokens: 4096
+
+  # Modeller - conceptual/logical modelling, more exploratory
+  modeller:
+    model: claude-sonnet-4-20250514
+    temperature: 0.3
+    max_tokens: 8192
+
+  # Source-to-Target Mapper - precise, structured mapping-file emission
+  sourcetotargetmapper:
+    model: claude-sonnet-4-20250514
+    temperature: 0.2
+    max_tokens: 8192
+
   # Mapping Parser - precise extraction, low temperature
   mappingparser:
     model: claude-sonnet-4-20250514
