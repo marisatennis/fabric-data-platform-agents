@@ -1,0 +1,12 @@
+manifest_version: 1
+defaults_macros:
+  gold:
+    - defaults.columns.default_string
+    - defaults.columns.default_int
+    - defaults.columns.default_decimal
+    - defaults.columns.default_date
+  silver:
+    - defaults.columns.default_string
+    - defaults.columns.default_int
+    - defaults.columns.default_decimal
+    - defaults.columns.default_date

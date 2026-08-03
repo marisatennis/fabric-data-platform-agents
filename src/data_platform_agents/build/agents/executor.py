@@ -27,8 +27,7 @@ def _extract_error_detail(payload: Any) -> str | None:
         if isinstance(value, str):
             lowered = value.lower()
             if any(
-                marker in lowered
-                for marker in ("traceback", "exception", "analysiserror", "spark")
+                marker in lowered for marker in ("traceback", "exception", "analysiserror", "spark")
             ):
                 candidates.append(value)
         elif isinstance(value, dict):
@@ -105,6 +104,24 @@ class Executor(BaseAgent):
                 error=f"Notebook '{notebook_name}' not found in workspace {ws_id}",
             )
 
+        # Git-synchronised notebook metadata contains IDs from its source
+        # workspace. Bind the target layer's runtime resources explicitly so a
+        # fresh stack never executes against stale or placeholder IDs.
+        lakehouses = await client.list_items(workspace_id=ws_id, item_type="Lakehouse")
+        default_lakehouse = (
+            {"name": lakehouses[0].name, "id": lakehouses[0].id, "workspaceId": ws_id}
+            if lakehouses
+            else None
+        )
+        environments = await client.list_items(workspace_id=ws_id, item_type="Environment")
+        environment_item = next(
+            (item for item in environments if item.name == f"{layer}-env"),
+            environments[0] if environments else None,
+        )
+        environment = (
+            {"id": environment_item.id, "workspaceId": ws_id} if environment_item else None
+        )
+
         # Derive the schema (dimension/fact) for the FILE_PATH from the YAML.
         yaml_config = context.artifacts.get("yaml_config", "") or ""
         schema = "dimension"
@@ -132,6 +149,8 @@ class Executor(BaseAgent):
             notebook_id=notebook.id,
             parameters=parameters,
             timeout_seconds=timeout,
+            default_lakehouse=default_lakehouse,
+            environment=environment,
         )
 
         success = result.status == NotebookRunStatus.COMPLETED

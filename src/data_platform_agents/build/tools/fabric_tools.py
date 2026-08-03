@@ -44,6 +44,8 @@ def _coerce(value: Any) -> Any:
     if value is None or isinstance(value, (str, int, float, bool)):
         return value
     return str(value)
+
+
 # OneLake (Fabric storage) base — for direct file uploads to lakehouse Files/
 ONELAKE_API_BASE = "https://onelake.dfs.fabric.microsoft.com"
 
@@ -183,6 +185,8 @@ class FabricClient:
         parameters: dict[str, Any] | None = None,
         timeout_seconds: int = 600,
         poll_interval_seconds: int = 10,
+        default_lakehouse: dict[str, Any] | None = None,
+        environment: dict[str, Any] | None = None,
     ) -> NotebookRunResult:
         """Execute a notebook and wait for completion.
 
@@ -191,6 +195,10 @@ class FabricClient:
             parameters: Parameters to pass to the notebook
             timeout_seconds: Maximum time to wait for completion
             poll_interval_seconds: Interval between status checks
+            default_lakehouse: Optional target lakehouse binding containing
+                ``name``, ``id``, and ``workspaceId``.
+            environment: Optional target environment binding containing ``id``
+                and ``workspaceId``.
 
         Returns:
             NotebookRunResult with status and output
@@ -198,7 +206,9 @@ class FabricClient:
         self.log.info("executing_notebook", notebook_id=notebook_id)
 
         # Start the notebook run
-        run_id = await self._start_notebook_run(notebook_id, parameters)
+        run_id = await self._start_notebook_run(
+            notebook_id, parameters, default_lakehouse, environment
+        )
         self.log.info("notebook_run_started", run_id=run_id)
 
         # Poll for completion
@@ -234,6 +244,8 @@ class FabricClient:
         self,
         notebook_id: str,
         parameters: dict[str, Any] | None = None,
+        default_lakehouse: dict[str, Any] | None = None,
+        environment: dict[str, Any] | None = None,
     ) -> str:
         """Start a notebook run.
 
@@ -242,6 +254,8 @@ class FabricClient:
         Args:
             notebook_id: Notebook item ID
             parameters: Notebook parameters
+            default_lakehouse: Optional target lakehouse configuration binding
+            environment: Optional target environment configuration binding
 
         Returns:
             Run ID
@@ -264,6 +278,13 @@ class FabricClient:
             payload["executionData"]["parameters"] = {
                 k: _to_fabric_param(v) for k, v in parameters.items()
             }
+        configuration: dict[str, Any] = {}
+        if default_lakehouse:
+            configuration["defaultLakehouse"] = default_lakehouse
+        if environment:
+            configuration["environment"] = environment
+        if configuration:
+            payload["executionData"]["configuration"] = configuration
 
         async with httpx.AsyncClient() as client:
             response = await client.post(
@@ -332,13 +353,9 @@ class FabricClient:
             start_time = None
             end_time = None
             if data.get("startTimeUtc"):
-                start_time = datetime.fromisoformat(
-                    data["startTimeUtc"].replace("Z", "+00:00")
-                )
+                start_time = datetime.fromisoformat(data["startTimeUtc"].replace("Z", "+00:00"))
             if data.get("endTimeUtc"):
-                end_time = datetime.fromisoformat(
-                    data["endTimeUtc"].replace("Z", "+00:00")
-                )
+                end_time = datetime.fromisoformat(data["endTimeUtc"].replace("Z", "+00:00"))
 
             duration = None
             if start_time and end_time:
@@ -366,9 +383,7 @@ class FabricClient:
         result = await self._get_notebook_run_status(run_id)
         return result.output
 
-    async def list_lakehouse_tables(
-        self, lakehouse_id: str | None = None
-    ) -> list[dict[str, Any]]:
+    async def list_lakehouse_tables(self, lakehouse_id: str | None = None) -> list[dict[str, Any]]:
         """List all tables in a lakehouse.
 
         Args:
@@ -497,9 +512,7 @@ class FabricClient:
 
             token = self.credential.get_token(SQL_TOKEN_RESOURCE).token
             token_bytes = token.encode("UTF-16-LE")
-            token_struct = _struct.pack(
-                f"=i{len(token_bytes)}s", len(token_bytes), token_bytes
-            )
+            token_struct = _struct.pack(f"=i{len(token_bytes)}s", len(token_bytes), token_bytes)
             conn_str = (
                 "Driver={ODBC Driver 18 for SQL Server};"
                 f"Server={server},1433;"
@@ -746,7 +759,9 @@ class FabricClient:
             response.raise_for_status()
             data = response.json()
             self.log.info("item_uploaded", name=item_dir.stem, type=item_type)
-            return ItemInfo(id=data["id"], name=data["displayName"], type=item_type, workspace_id=ws_id)
+            return ItemInfo(
+                id=data["id"], name=data["displayName"], type=item_type, workspace_id=ws_id
+            )
 
     async def upsert_item(
         self,
@@ -928,12 +943,12 @@ async def list_lakehouse_tables(lakehouse_id: str | None = None) -> dict[str, An
         try:
             sql_result = await client.execute_sql_query(sql=sql, max_rows=5000)
         except Exception as inner:
-            return {"tables": [], "source": "rest_then_sql_failed",
-                    "error": f"REST: {e}; SQL fallback: {inner}"}
-        rows = [
-            {"schema": r[0], "name": r[1]}
-            for r in (sql_result.get("rows") or [])
-        ]
+            return {
+                "tables": [],
+                "source": "rest_then_sql_failed",
+                "error": f"REST: {e}; SQL fallback: {inner}",
+            }
+        rows = [{"schema": r[0], "name": r[1]} for r in (sql_result.get("rows") or [])]
         return {"tables": rows, "source": "sql_endpoint"}
 
 
