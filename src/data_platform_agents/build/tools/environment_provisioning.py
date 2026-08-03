@@ -15,7 +15,7 @@ from typing import Any, Protocol
 from ...core.base_agent import AgentResult, AgentStatus
 
 _SUFFIX = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{1,38}$")
-DEFAULT_PIPELINE = "Developer Workspace Deployment"
+DEFAULT_PIPELINE = "developer-workspace-deployment"
 
 
 class DeploymentState(StrEnum):
@@ -33,6 +33,7 @@ class EnvironmentSpec:
 
     environment_id: str
     source_branch: str
+    capacity_id: str | None = None
     layers: tuple[str, ...] = ("bronze", "silver", "gold", "log", "reporting")
     reuse_existing_workspaces: bool = False
     shortcut_source: str = "developer"
@@ -47,6 +48,8 @@ class EnvironmentSpec:
             )
         if not self.source_branch.strip():
             raise ValueError("source_branch is required")
+        if not self.reuse_existing_workspaces and not self.capacity_id:
+            raise ValueError("capacity_id is required when creating workspaces")
         allowed = {"bronze", "silver", "gold", "log", "reporting"}
         if not self.layers or len(self.layers) != len(set(self.layers)):
             raise ValueError("layers must be non-empty and unique")
@@ -65,7 +68,7 @@ class EnvironmentSpec:
 
     def template_parameters(self) -> dict[str, Any]:
         selected = set(self.layers)
-        return {
+        parameters: dict[str, Any] = {
             "devSuffix": self.environment_id,
             "createBronze": "bronze" in selected,
             "createSilver": "silver" in selected,
@@ -73,12 +76,16 @@ class EnvironmentSpec:
             "createLog": "log" in selected,
             "createReporting": "reporting" in selected,
             "createApps": self.deploy_apps,
-            "appsList": ",".join(self.apps),
             "appsReportingSource": self.apps_reporting_source,
             "shortcutSource": self.shortcut_source,
             "gitBranch": self.source_branch,
             "skipWorkspaceCreation": self.reuse_existing_workspaces,
         }
+        if self.capacity_id:
+            parameters["capacityId"] = self.capacity_id
+        if self.deploy_apps:
+            parameters["appsList"] = ",".join(self.apps)
+        return parameters
 
 
 @dataclass

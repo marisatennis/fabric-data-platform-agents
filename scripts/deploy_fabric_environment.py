@@ -24,6 +24,7 @@ def parser() -> argparse.ArgumentParser:
     value = argparse.ArgumentParser(description=__doc__)
     value.add_argument("--environment-id", required=True)
     value.add_argument("--branch", required=True)
+    value.add_argument("--capacity-id")
     value.add_argument("--state", type=Path, required=True)
     value.add_argument("--pipeline", default=DEFAULT_PIPELINE)
     value.add_argument("--layers", default="bronze,silver,gold,log,reporting")
@@ -37,6 +38,7 @@ def main() -> int:
     spec = EnvironmentSpec(
         environment_id=args.environment_id,
         source_branch=args.branch,
+        capacity_id=args.capacity_id,
         layers=tuple(layer.strip() for layer in args.layers.split(",") if layer.strip()),
         reuse_existing_workspaces=args.reuse_existing_workspaces,
         shortcut_source=args.shortcut_source,

@@ -27,7 +27,9 @@ def client() -> MagicMock:
 
 
 def test_spec_maps_to_existing_developer_pipeline_contract():
-    spec = EnvironmentSpec("kingsway-e2e", "test/kingsway", layers=("bronze", "gold"))
+    spec = EnvironmentSpec(
+        "kingsway-e2e", "test/kingsway", capacity_id="capacity-1", layers=("bronze", "gold")
+    )
 
     assert spec.workspace_names == {
         "bronze": "temp-bronze-kingsway-e2e",
@@ -36,13 +38,14 @@ def test_spec_maps_to_existing_developer_pipeline_contract():
     assert spec.template_parameters()["createBronze"] is True
     assert spec.template_parameters()["createSilver"] is False
     assert spec.template_parameters()["gitBranch"] == "test/kingsway"
+    assert "appsList" not in spec.template_parameters()
 
 
 def test_resume_polls_recorded_run_without_queueing_again(tmp_path):
     ado = client()
     store = DeploymentStore(tmp_path / "deployment.json")
     provisioner = AzureDevOpsEnvironmentProvisioner(ado)
-    spec = EnvironmentSpec("kingsway-e2e", "test/kingsway")
+    spec = EnvironmentSpec("kingsway-e2e", "test/kingsway", capacity_id="capacity-1")
 
     first = provisioner.start_or_resume(spec, store)
     second = provisioner.start_or_resume(spec, store)
@@ -61,7 +64,7 @@ def test_completed_failure_is_durable_and_not_requeued(tmp_path):
     }
     store = DeploymentStore(tmp_path / "deployment.json")
     provisioner = AzureDevOpsEnvironmentProvisioner(ado)
-    spec = EnvironmentSpec("kingsway-e2e", "test/kingsway")
+    spec = EnvironmentSpec("kingsway-e2e", "test/kingsway", capacity_id="capacity-1")
 
     failed = provisioner.start_or_resume(spec, store)
     resumed = provisioner.start_or_resume(spec, store)
@@ -74,15 +77,19 @@ def test_state_cannot_be_reused_for_another_environment(tmp_path):
     ado = client()
     store = DeploymentStore(tmp_path / "deployment.json")
     provisioner = AzureDevOpsEnvironmentProvisioner(ado)
-    provisioner.start_or_resume(EnvironmentSpec("first-env", "main"), store)
+    provisioner.start_or_resume(
+        EnvironmentSpec("first-env", "main", capacity_id="capacity-1"), store
+    )
 
     with pytest.raises(ValueError, match="different environment"):
-        provisioner.start_or_resume(EnvironmentSpec("second-env", "main"), store)
+        provisioner.start_or_resume(
+            EnvironmentSpec("second-env", "main", capacity_id="capacity-1"), store
+        )
 
 
 def test_invalid_apps_configuration_is_rejected():
     with pytest.raises(ValueError, match="apps must be supplied"):
-        EnvironmentSpec("kingsway-e2e", "main", deploy_apps=True)
+        EnvironmentSpec("kingsway-e2e", "main", capacity_id="capacity-1", deploy_apps=True)
 
 
 def test_workflow_stage_reuses_agent_result_and_exposes_workspace_artifact(tmp_path):
@@ -92,7 +99,7 @@ def test_workflow_stage_reuses_agent_result_and_exposes_workspace_artifact(tmp_p
         "state": "completed",
         "result": "succeeded",
     }
-    spec = EnvironmentSpec("kingsway-e2e", "test/kingsway")
+    spec = EnvironmentSpec("kingsway-e2e", "test/kingsway", capacity_id="capacity-1")
     result = EnvironmentProvisioningStage(
         AzureDevOpsEnvironmentProvisioner(ado)
     ).execute(spec, DeploymentStore(tmp_path / "deployment.json"))
