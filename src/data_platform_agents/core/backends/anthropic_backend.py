@@ -27,6 +27,7 @@ class AnthropicBackend(LLMBackend):
     """Calls Anthropic Claude via the public API (api.anthropic.com)."""
 
     name = "anthropic"
+    include_temperature = True
 
     def __init__(self, api_key: str | None = None, default_model: str | None = None):
         self.api_key = api_key or os.environ.get("ANTHROPIC_API_KEY")
@@ -102,8 +103,9 @@ class AnthropicBackend(LLMBackend):
             "model": model_id,
             "messages": claude_messages,
             "max_tokens": max_tokens,
-            "temperature": temperature,
         }
+        if self.include_temperature:
+            kwargs["temperature"] = temperature
         if system_prompt:
             kwargs["system"] = system_prompt
         if tools:

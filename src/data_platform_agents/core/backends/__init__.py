@@ -1,10 +1,10 @@
-"""LLM provider backends — Anthropic and Azure OpenAI (today), Foundry Claude later.
+"""LLM provider backends — Anthropic, Azure OpenAI, and Foundry Claude.
 
 Selection is controlled by the `LLM_BACKEND` env var:
 
     LLM_BACKEND=anthropic        → AnthropicBackend (direct api.anthropic.com)
     LLM_BACKEND=azure_openai     → AzureOpenAIBackend (e.g. gpt-5.3-codex on Foundry)
-    LLM_BACKEND=foundry_claude   → reserved (deploys once Foundry Anthropic quota lands)
+    LLM_BACKEND=foundry_claude   → Anthropic Claude deployed in Azure AI Foundry
 
 If not set, the factory infers a sensible default based on which env vars
 are populated (so existing deployments keep working unchanged).
@@ -17,8 +17,15 @@ import os
 from .anthropic_backend import AnthropicBackend
 from .azure_openai_backend import AzureOpenAIBackend
 from .base import LLMBackend
+from .foundry_claude_backend import FoundryClaudeBackend
 
-__all__ = ["AnthropicBackend", "AzureOpenAIBackend", "LLMBackend", "get_backend"]
+__all__ = [
+    "AnthropicBackend",
+    "AzureOpenAIBackend",
+    "FoundryClaudeBackend",
+    "LLMBackend",
+    "get_backend",
+]
 
 
 def get_backend(name: str | None = None) -> LLMBackend:
@@ -39,6 +46,8 @@ def get_backend(name: str | None = None) -> LLMBackend:
     if not name:
         if os.environ.get("AZURE_OPENAI_ENDPOINT"):
             name = "azure_openai"
+        elif os.environ.get("AZURE_AI_FOUNDRY_RESOURCE"):
+            name = "foundry_claude"
         elif os.environ.get("ANTHROPIC_API_KEY"):
             name = "anthropic"
         else:
@@ -53,8 +62,8 @@ def get_backend(name: str | None = None) -> LLMBackend:
     if name in ("azure_openai", "azure-openai", "openai"):
         return AzureOpenAIBackend()
     if name == "foundry_claude":
-        raise NotImplementedError(
-            "foundry_claude backend reserved for when Foundry Anthropic quota is granted "
-            "on Connected Tech OpenAI. Use 'anthropic' or 'azure_openai' for now."
-        )
-    raise ValueError(f"Unknown LLM_BACKEND={name!r}. Expected: anthropic | azure_openai")
+        return FoundryClaudeBackend()
+    raise ValueError(
+        f"Unknown LLM_BACKEND={name!r}. "
+        "Expected: anthropic | azure_openai | foundry_claude"
+    )
