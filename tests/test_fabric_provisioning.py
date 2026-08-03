@@ -20,6 +20,12 @@ def client() -> MagicMock:
     )
     value.assign_workspace_role = AsyncMock()
     value.delete_workspace = AsyncMock()
+    value.get_item_by_name = AsyncMock(return_value=None)
+    value.upload_item = AsyncMock(
+        side_effect=lambda item_dir, item_type, **_kwargs: SimpleNamespace(
+            id=f"id-{item_type}-{item_dir.name}"
+        )
+    )
     return value
 
 
@@ -135,3 +141,49 @@ async def test_recovery_requires_confirmation_and_exact_capacity(tmp_path):
         "bronze-id",
         "silver-id",
     }
+
+
+@pytest.mark.asyncio
+async def test_item_bootstrap_checkpoints_partial_failure_and_resumes(tmp_path):
+    fabric = client()
+    store = ManifestStore(tmp_path / "stack.json")
+    provisioner = FabricStackProvisioner(fabric)
+    await provisioner.provision(
+        StackSpec("agent-e2e-006", "capacity-1", layers=("silver",)), store
+    )
+    root = tmp_path / "silver"
+    (root / "lake.Lakehouse").mkdir(parents=True)
+    (root / "orchestrator.Notebook").mkdir()
+    fabric.upload_item = AsyncMock(
+        side_effect=[SimpleNamespace(id="lake-id"), TimeoutError("transient")]
+    )
+
+    with pytest.raises(TimeoutError):
+        await provisioner.bootstrap_items(store, {"silver": root})
+    checkpoint = store.load().workspaces["silver"]
+    assert set(checkpoint.items) == {"Lakehouse:lake"}
+
+    fabric.upload_item = AsyncMock(return_value=SimpleNamespace(id="notebook-id"))
+    resumed = await provisioner.bootstrap_items(store, {"silver": root})
+    assert set(resumed.workspaces["silver"].items) == {
+        "Lakehouse:lake",
+        "Notebook:orchestrator",
+    }
+    fabric.upload_item.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_item_bootstrap_refuses_unowned_collision(tmp_path):
+    fabric = client()
+    store = ManifestStore(tmp_path / "stack.json")
+    provisioner = FabricStackProvisioner(fabric)
+    await provisioner.provision(
+        StackSpec("agent-e2e-007", "capacity-1", layers=("gold",)), store
+    )
+    root = tmp_path / "gold"
+    (root / "gold.Lakehouse").mkdir(parents=True)
+    fabric.get_item_by_name.return_value = SimpleNamespace(id="unowned")
+
+    with pytest.raises(ValueError, match="not manifest-owned"):
+        await provisioner.bootstrap_items(store, {"gold": root})
+    fabric.upload_item.assert_not_awaited()

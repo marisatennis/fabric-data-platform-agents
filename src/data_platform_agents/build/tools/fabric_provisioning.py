@@ -27,6 +27,14 @@ class FabricWorkspaceClient(Protocol):
 
     async def delete_workspace(self, workspace_id: str) -> None: ...
 
+    async def get_item_by_name(
+        self, name: str, item_type: str, workspace_id: str | None = None
+    ): ...
+
+    async def upload_item(
+        self, item_dir: Path, item_type: str, workspace_id: str | None = None
+    ): ...
+
 
 @dataclass(frozen=True)
 class StackSpec:
@@ -50,12 +58,22 @@ class StackSpec:
 
 
 @dataclass
+class ItemRecord:
+    name: str
+    item_type: str
+    item_id: str
+    source_path: str
+    created: bool = True
+
+
+@dataclass
 class WorkspaceRecord:
     layer: str
     name: str
     workspace_id: str
     created: bool
     roles_assigned: list[str] = field(default_factory=list)
+    items: dict[str, ItemRecord] = field(default_factory=dict)
     deleted_at: str | None = None
 
 
@@ -82,9 +100,13 @@ class ManifestStore:
         raw = json.loads(self.path.read_text(encoding="utf-8"))
         if raw.get("manifest_version") != MANIFEST_VERSION:
             raise ValueError(f"unsupported stack manifest version: {raw.get('manifest_version')}")
-        raw["workspaces"] = {
-            layer: WorkspaceRecord(**record) for layer, record in raw.get("workspaces", {}).items()
-        }
+        workspaces = {}
+        for layer, record in raw.get("workspaces", {}).items():
+            record["items"] = {
+                key: ItemRecord(**item) for key, item in record.get("items", {}).items()
+            }
+            workspaces[layer] = WorkspaceRecord(**record)
+        raw["workspaces"] = workspaces
         return StackManifest(**raw)
 
     def save(self, manifest: StackManifest) -> None:
@@ -215,6 +237,60 @@ class FabricStackProvisioner:
         manifest.status = "ready"
         manifest.error = None
         store.save(manifest)
+        return manifest
+
+    async def bootstrap_items(
+        self, store: ManifestStore, layer_roots: dict[str, Path]
+    ) -> StackManifest:
+        """Upload item directories, checkpointing each successful create.
+
+        Each immediate child directory must use Fabric's source-control shape,
+        ``<display-name>.<ItemType>``. Existing items are never adopted: only
+        resources created and recorded by this manifest may be resumed.
+        """
+
+        manifest = store.load()
+        if manifest is None:
+            raise FileNotFoundError(f"stack manifest not found: {store.path}")
+        if manifest.status != "ready":
+            raise ValueError("item bootstrap requires a ready stack")
+        unknown = set(layer_roots) - set(manifest.workspaces)
+        if unknown:
+            raise ValueError(f"unknown manifest layers: {', '.join(sorted(unknown))}")
+
+        for layer, root in layer_roots.items():
+            root = Path(root).resolve()
+            if not root.is_dir():
+                raise ValueError(f"layer root not found: {root}")
+            record = manifest.workspaces[layer]
+            candidates: list[tuple[str, str, Path]] = []
+            for item_dir in sorted(path for path in root.iterdir() if path.is_dir()):
+                name, separator, item_type = item_dir.name.rpartition(".")
+                if not separator or not name or not item_type:
+                    continue
+                candidates.append((name, item_type, item_dir))
+
+            for name, item_type, item_dir in candidates:
+                key = f"{item_type}:{name}"
+                if key in record.items:
+                    continue
+                existing = await self.client.get_item_by_name(
+                    name, item_type, workspace_id=record.workspace_id
+                )
+                if existing is not None:
+                    raise ValueError(
+                        f"item already exists but is not manifest-owned: {layer}/{key}"
+                    )
+                created = await self.client.upload_item(
+                    item_dir, item_type, workspace_id=record.workspace_id
+                )
+                record.items[key] = ItemRecord(
+                    name=name,
+                    item_type=item_type,
+                    item_id=created.id,
+                    source_path=str(item_dir),
+                )
+                store.save(manifest)
         return manifest
 
     async def teardown(self, store: ManifestStore, *, confirmation: str) -> StackManifest:
