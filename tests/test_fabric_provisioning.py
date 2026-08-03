@@ -187,3 +187,30 @@ async def test_item_bootstrap_refuses_unowned_collision(tmp_path):
     with pytest.raises(ValueError, match="not manifest-owned"):
         await provisioner.bootstrap_items(store, {"gold": root})
     fabric.upload_item.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_item_recovery_requires_confirmation_and_checkpoints_exact_match(tmp_path):
+    fabric = client()
+    store = ManifestStore(tmp_path / "stack.json")
+    provisioner = FabricStackProvisioner(fabric)
+    await provisioner.provision(
+        StackSpec("agent-e2e-008", "capacity-1", layers=("bronze",)), store
+    )
+    root = tmp_path / "bronze"
+    (root / "bronze-env.Environment").mkdir(parents=True)
+    fabric.get_item_by_name.return_value = SimpleNamespace(id="environment-id")
+
+    with pytest.raises(ValueError, match="confirmation"):
+        await provisioner.recover_created_items(
+            store, {"bronze": root}, confirmation="yes"
+        )
+    recovered = await provisioner.recover_created_items(
+        store,
+        {"bronze": root},
+        confirmation="recover-items:agent-e2e-008",
+    )
+
+    assert recovered.workspaces["bronze"].items[
+        "Environment:bronze-env"
+    ].item_id == "environment-id"

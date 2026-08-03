@@ -293,6 +293,55 @@ class FabricStackProvisioner:
                 store.save(manifest)
         return manifest
 
+    async def recover_created_items(
+        self,
+        store: ManifestStore,
+        layer_roots: dict[str, Path],
+        *,
+        confirmation: str,
+    ) -> StackManifest:
+        """Checkpoint exact-name items accepted after a lost create response."""
+
+        manifest = store.load()
+        if manifest is None:
+            raise FileNotFoundError(f"stack manifest not found: {store.path}")
+        expected = f"recover-items:{manifest.stack_id}"
+        if confirmation != expected:
+            raise ValueError(f"item recovery confirmation must be exactly {expected!r}")
+        unknown = set(layer_roots) - set(manifest.workspaces)
+        if unknown:
+            raise ValueError(f"unknown manifest layers: {', '.join(sorted(unknown))}")
+
+        recovered = 0
+        for layer, root in layer_roots.items():
+            root = Path(root).resolve()
+            if not root.is_dir():
+                raise ValueError(f"layer root not found: {root}")
+            record = manifest.workspaces[layer]
+            for item_dir in sorted(path for path in root.iterdir() if path.is_dir()):
+                name, separator, item_type = item_dir.name.rpartition(".")
+                if not separator or not name or not item_type:
+                    continue
+                key = f"{item_type}:{name}"
+                if key in record.items:
+                    continue
+                existing = await self.client.get_item_by_name(
+                    name, item_type, workspace_id=record.workspace_id
+                )
+                if existing is None:
+                    continue
+                record.items[key] = ItemRecord(
+                    name=name,
+                    item_type=item_type,
+                    item_id=existing.id,
+                    source_path=str(item_dir),
+                )
+                recovered += 1
+                store.save(manifest)
+        if recovered == 0:
+            raise ValueError("no matching uncheckpointed items found to recover")
+        return manifest
+
     async def teardown(self, store: ManifestStore, *, confirmation: str) -> StackManifest:
         manifest = store.load()
         if manifest is None:

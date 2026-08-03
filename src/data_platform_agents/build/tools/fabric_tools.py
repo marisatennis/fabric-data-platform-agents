@@ -744,6 +744,32 @@ class FabricClient:
         async with httpx.AsyncClient(timeout=120.0) as client:
             response = await client.post(url, headers=self._get_headers(), json=payload)
             response.raise_for_status()
+            if response.status_code == 202:
+                location = response.headers.get("Location")
+                if not location:
+                    raise RuntimeError("Fabric item create returned 202 without a Location header")
+                deadline = time.monotonic() + 300
+                while True:
+                    operation = await client.get(location, headers=self._get_headers())
+                    operation.raise_for_status()
+                    operation_data = operation.json()
+                    status = str(operation_data.get("status", "")).lower()
+                    if status == "succeeded":
+                        break
+                    if status in {"failed", "cancelled"}:
+                        detail = operation_data.get("error") or operation_data
+                        raise RuntimeError(f"Fabric item create {status}: {detail}")
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError(f"Fabric item create timed out: {item_dir.stem}")
+                    retry_after = operation.headers.get("Retry-After", "2")
+                    await asyncio.sleep(max(0.1, float(retry_after)))
+                created = await self.get_item_by_name(item_dir.stem, item_type, ws_id)
+                if created is None:
+                    raise RuntimeError(
+                        f"Fabric item create succeeded but item was not found: {item_dir.stem}"
+                    )
+                self.log.info("item_uploaded", name=item_dir.stem, type=item_type)
+                return created
             data = response.json()
             self.log.info("item_uploaded", name=item_dir.stem, type=item_type)
             return ItemInfo(id=data["id"], name=data["displayName"], type=item_type, workspace_id=ws_id)

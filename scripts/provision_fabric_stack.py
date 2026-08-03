@@ -55,6 +55,10 @@ def parser() -> argparse.ArgumentParser:
         metavar="LAYER=PATH",
         help="repeat for each layer whose immediate item directories should be uploaded",
     )
+    recover_items = commands.add_parser("recover-items")
+    recover_items.add_argument("--manifest", type=Path, required=True)
+    recover_items.add_argument("--layer-root", action="append", required=True)
+    recover_items.add_argument("--confirm", required=True)
     return value
 
 
@@ -79,7 +83,7 @@ async def run(args: argparse.Namespace) -> int:
             manifest = await provisioner.recover_created_stack(
                 spec, store, confirmation=args.confirm
             )
-    elif args.command == "bootstrap-items":
+    elif args.command in {"bootstrap-items", "recover-items"}:
         layer_roots: dict[str, Path] = {}
         for value in args.layer_root:
             layer, separator, path = value.partition("=")
@@ -88,7 +92,12 @@ async def run(args: argparse.Namespace) -> int:
             if layer in layer_roots:
                 raise ValueError(f"duplicate layer root: {layer}")
             layer_roots[layer] = Path(path)
-        manifest = await provisioner.bootstrap_items(store, layer_roots)
+        if args.command == "bootstrap-items":
+            manifest = await provisioner.bootstrap_items(store, layer_roots)
+        else:
+            manifest = await provisioner.recover_created_items(
+                store, layer_roots, confirmation=args.confirm
+            )
     else:
         manifest = await provisioner.teardown(store, confirmation=args.confirm)
     print(json.dumps(asdict(manifest), indent=2, sort_keys=True))
