@@ -26,14 +26,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..design import FactType
-from ..schemas.transform import DimensionType
+FactType = Literal["transaction", "periodic_snapshot", "accumulating_snapshot", "factless"]
+DimensionType = Literal["conformed", "standalone", "role_playing", "junk", "degenerate", "bridge"]
 
 DecisionBasis = Literal[
-    "explicit",    # the requirement stated it (e.g. metric placement / grain wording)
-    "inferred",    # derived deterministically from prose — a guess worth reviewing
-    "judgement",   # resolved by the LLM overlay
-    "default",     # nothing said; the modelling default applied
+    "explicit",  # the requirement stated it (e.g. metric placement / grain wording)
+    "inferred",  # derived deterministically from prose — a guess worth reviewing
+    "judgement",  # resolved by the LLM overlay
+    "default",  # nothing said; the modelling default applied
 ]
 
 
@@ -43,9 +43,9 @@ class Provenance(BaseModel):
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    metrics: list[str] = Field(default_factory=list)      # M-###
+    metrics: list[str] = Field(default_factory=list)  # M-###
     user_stories: list[str] = Field(default_factory=list)  # US-###
-    use_cases: list[str] = Field(default_factory=list)     # UC-###
+    use_cases: list[str] = Field(default_factory=list)  # UC-###
     citations: int = 0
 
 
@@ -102,6 +102,8 @@ class ModelRationale(BaseModel):
     @property
     def inferred_count(self) -> int:
         """Decisions the deterministic layer guessed — the review queue."""
-        return sum(1 for f in self.facts if f.grain_basis == "inferred") + sum(
-            1 for f in self.facts if f.fact_type_basis == "inferred") + sum(
-            1 for d in self.dimensions if d.basis == "inferred")
+        return (
+            sum(1 for f in self.facts if f.grain_basis == "inferred")
+            + sum(1 for f in self.facts if f.fact_type_basis == "inferred")
+            + sum(1 for d in self.dimensions if d.basis == "inferred")
+        )

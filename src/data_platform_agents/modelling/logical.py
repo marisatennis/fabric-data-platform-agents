@@ -53,7 +53,7 @@ def _entity_base(name: str) -> str:
     stem = name
     for prefix in ("d_", "f_"):
         if stem.startswith(prefix):
-            stem = stem[len(prefix):]
+            stem = stem[len(prefix) :]
             break
     return _pascal(stem)
 
@@ -66,18 +66,14 @@ def _logical_type(source_type: str) -> str:
     return "string"
 
 
-def _find_table(
-    tables: dict[str, TableProfile], *candidates: str
-) -> TableProfile | None:
+def _find_table(tables: dict[str, TableProfile], *candidates: str) -> TableProfile | None:
     for candidate in candidates:
         if candidate and candidate in tables:
             return tables[candidate]
     return None
 
 
-def _descriptive_columns(
-    table: TableProfile, exclude: set[str]
-) -> list[LogicalColumn]:
+def _descriptive_columns(table: TableProfile, exclude: set[str]) -> list[LogicalColumn]:
     """Non-key source columns → descriptive logical attributes."""
     columns: list[LogicalColumn] = []
     for col in table.columns:
@@ -233,9 +229,7 @@ def build_logical_model(
     else:
         profile_list = list(profiles)
 
-    tables: dict[str, TableProfile] = {
-        t.table: t for report in profile_list for t in report.tables
-    }
+    tables: dict[str, TableProfile] = {t.table: t for report in profile_list for t in report.tables}
     silver_by_id = {se.id: se for se in catalog.silver_entities}
 
     entities: list[LogicalEntity] = []

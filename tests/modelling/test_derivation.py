@@ -33,29 +33,33 @@ from data_platform_agents.discovery.schemas.catalog import (
 from data_platform_agents.modelling.agents.modeller import Modeller
 from data_platform_agents.modelling.derivation import derive_structural_model
 
-O = Owner(name="Sam Reid", role="Data Owner", email="sam@example.co")
+TEST_OWNER = Owner(name="Sam Reid", role="Data Owner", email="sam@example.co")
 
 
 def _fm():
     return CatalogFrontmatter(
-        template_version="0.2", template_type="requirements-catalog",
-        engagement=EngagementMeta(client="Kingsway", project="Trading Pack",
-                                  start_date=date(2026, 6, 1)),
-        phase="design_refinement")
+        template_version="0.2",
+        template_type="requirements-catalog",
+        engagement=EngagementMeta(
+            client="Kingsway", project="Trading Pack", start_date=date(2026, 6, 1)
+        ),
+        phase="design_refinement",
+    )
 
 
 def _metric(mid, name, definition, placement=None):
-    return Metric(id=mid, name=name, definition=definition, metric_owner=O,
-                  placement=placement)
+    return Metric(
+        id=mid, name=name, definition=definition, metric_owner=TEST_OWNER, placement=placement
+    )
 
 
 def _catalog(metrics, stories=(), use_cases=()):
     # metrics are bundled into a throwaway fact (current schema nests them);
     # derivation reads them out and re-decides the structure.
-    seed = Fact(name="f_seed", grain="mixed", owner=O, metrics=list(metrics))
+    seed = Fact(name="f_seed", grain="mixed", owner=TEST_OWNER, metrics=list(metrics))
     return RequirementsCatalog(
-        frontmatter=_fm(), facts=[seed],
-        use_cases=list(use_cases), user_stories=list(stories))
+        frontmatter=_fm(), facts=[seed], use_cases=list(use_cases), user_stories=list(stories)
+    )
 
 
 STOCK = [
@@ -109,13 +113,29 @@ class TestDimensions:
     def test_a_dimension_used_by_two_facts_is_conformed(self):
         """The reuse story: d_store serves both stock and sales."""
         stories = [
-            UserStory(id="US-001", story="daily stock view by store", use_case="UC-001",
-                      owner=O, linked_metrics=["M-001", "M-002", "M-003"]),
-            UserStory(id="US-002", story="sales by store and product", use_case="UC-002",
-                      owner=O, linked_metrics=["M-004", "M-005"]),
+            UserStory(
+                id="US-001",
+                story="daily stock view by store",
+                use_case="UC-001",
+                owner=TEST_OWNER,
+                linked_metrics=["M-001", "M-002", "M-003"],
+            ),
+            UserStory(
+                id="US-002",
+                story="sales by store and product",
+                use_case="UC-002",
+                owner=TEST_OWNER,
+                linked_metrics=["M-004", "M-005"],
+            ),
         ]
-        ucs = [UseCase(id="UC-001", title="Stock", audience="a", sponsor=O, success_criteria="x"),
-               UseCase(id="UC-002", title="Sales", audience="b", sponsor=O, success_criteria="y")]
+        ucs = [
+            UseCase(
+                id="UC-001", title="Stock", audience="a", sponsor=TEST_OWNER, success_criteria="x"
+            ),
+            UseCase(
+                id="UC-002", title="Sales", audience="b", sponsor=TEST_OWNER, success_criteria="y"
+            ),
+        ]
         ds = derive_structural_model(_catalog(STOCK + SALES, stories, ucs))
         d_store = next(d for d in ds.rationale.dimensions if d.dimension_name == "d_store")
         assert d_store.dimension_type == "conformed"
@@ -147,9 +167,20 @@ class TestProvenanceAndReview:
         assert ds.rationale.inferred_count >= 1
 
     def test_provenance_carries_metric_and_story_ids(self):
-        stories = [UserStory(id="US-001", story="daily stock by store", use_case="UC-001",
-                             owner=O, linked_metrics=["M-001"])]
-        ucs = [UseCase(id="UC-001", title="Stock", audience="a", sponsor=O, success_criteria="x")]
+        stories = [
+            UserStory(
+                id="US-001",
+                story="daily stock by store",
+                use_case="UC-001",
+                owner=TEST_OWNER,
+                linked_metrics=["M-001"],
+            )
+        ]
+        ucs = [
+            UseCase(
+                id="UC-001", title="Stock", audience="a", sponsor=TEST_OWNER, success_criteria="x"
+            )
+        ]
         ds = derive_structural_model(_catalog(STOCK, stories, ucs))
         prov = ds.rationale.facts[0].provenance
         assert "M-001" in prov.metrics
@@ -158,9 +189,13 @@ class TestProvenanceAndReview:
 
     def test_citations_are_counted_through(self):
         from data_platform_agents.discovery.schemas.common import TranscriptCitation
+
         m = _metric("M-020", "Stock on hand", "units per store per day", "stock snapshot")
-        m.source.append(TranscriptCitation(sharepoint_url="https://x/a.vtt",
-                                           timestamp="00:01:02", quote="stock every morning"))
+        m.source.append(
+            TranscriptCitation(
+                sharepoint_url="https://x/a.vtt", timestamp="00:01:02", quote="stock every morning"
+            )
+        )
         ds = derive_structural_model(_catalog([m]))
         assert ds.rationale.facts[0].provenance.citations == 1
 
@@ -170,13 +205,23 @@ class TestModellerIntegration:
     async def test_modeller_derives_when_no_facts_present(self, mock_runtime):
         """The split scenario: a requirements-only catalogue still yields a model."""
         cat = RequirementsCatalog(frontmatter=_fm())
-        cat = cat.model_copy(update={"facts": [Fact(name="f_seed", grain="mixed",
-                                                    owner=O, metrics=STOCK + SALES)]})
+        cat = cat.model_copy(
+            update={
+                "facts": [
+                    Fact(name="f_seed", grain="mixed", owner=TEST_OWNER, metrics=STOCK + SALES)
+                ]
+            }
+        )
         # strip to requirements-only by moving metrics out of a "real" fact:
         agent = Modeller(mock_runtime)
-        result = await agent.execute("model it", AgentContext(
-            workflow_id="w1", artifacts={"catalog": _catalog(STOCK + SALES)},
-            metadata={"derive_structure": True}))
+        result = await agent.execute(
+            "model it",
+            AgentContext(
+                workflow_id="w1",
+                artifacts={"catalog": _catalog(STOCK + SALES)},
+                metadata={"derive_structure": True},
+            ),
+        )
         assert result.status == AgentStatus.COMPLETED
         assert "model_rationale" in result.artifacts
         assert result.output["derived_facts"] == 2
@@ -187,10 +232,12 @@ class TestModellerIntegration:
         not re-derived, unless derive_structure is forced."""
         cat = RequirementsCatalog(
             frontmatter=_fm(),
-            facts=[Fact(name="f_real", grain="one row per order line", owner=O)])
+            facts=[Fact(name="f_real", grain="one row per order line", owner=TEST_OWNER)],
+        )
         agent = Modeller(mock_runtime)
-        result = await agent.execute("model it", AgentContext(
-            workflow_id="w1", artifacts={"catalog": cat}))
+        result = await agent.execute(
+            "model it", AgentContext(workflow_id="w1", artifacts={"catalog": cat})
+        )
         assert result.status == AgentStatus.COMPLETED
         assert "f_real" in result.output["facts"]
         assert "model_rationale" not in result.artifacts

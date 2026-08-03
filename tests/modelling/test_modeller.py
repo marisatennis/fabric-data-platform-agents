@@ -22,7 +22,10 @@ def model(catalog, meridian_profiles) -> LogicalModel:
 class TestStructure:
     def test_all_entities_present(self, model):
         assert {e.id for e in model.entities} == {
-            "d_adviser", "d_product", "d_region", "f_aum_snapshot"
+            "d_adviser",
+            "d_product",
+            "d_region",
+            "f_aum_snapshot",
         }
         assert len(model.dimensions) == 3
         assert len(model.facts) == 1
@@ -105,6 +108,7 @@ class TestModellerAgent:
         model = result.artifacts["logical_model"]
         assert isinstance(model, LogicalModel)
         assert len(model.entities) == 4
+        assert result.artifacts["augmented_catalogue"] is catalog
 
     @pytest.mark.asyncio
     async def test_execute_without_profiles_still_builds_skeleton(self, agent, catalog):

@@ -139,6 +139,4 @@ class SqliteSourceConnector:
 
     def _assert_known_table(self, table: str) -> None:
         if table not in self.list_tables():
-            raise ValueError(
-                f"Unknown table {table!r} in source {self._system_name!r}"
-            )
+            raise ValueError(f"Unknown table {table!r} in source {self._system_name!r}")

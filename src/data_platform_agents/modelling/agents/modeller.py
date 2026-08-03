@@ -17,6 +17,7 @@ from typing import Any
 
 from ...core.base_agent import AgentContext, AgentResult, AgentStatus, BaseAgent
 from ...discovery.schemas import RequirementsCatalog
+from ..derivation import derive_structural_model
 from ..judgement import (
     DEFAULT_MODEL,
     MAX_TOKENS,
@@ -27,7 +28,6 @@ from ..judgement import (
     render_type_prompt,
     string_default_columns,
 )
-from ..derivation import derive_structural_model
 from ..logical import build_logical_model
 from ..profiling import SourceProfileReport
 from ..schemas import LogicalModel
@@ -85,8 +85,9 @@ class Modeller(BaseAgent):
         and the rationale to carry to the deliverable.
         """
         derived = derive_structural_model(catalog)
-        augmented = catalog.model_copy(update={
-            "facts": derived.facts, "dimensions": derived.dimensions})
+        augmented = catalog.model_copy(
+            update={"facts": derived.facts, "dimensions": derived.dimensions}
+        )
         return augmented, derived.rationale
 
     async def refine_types(self, model: LogicalModel) -> LogicalModel:
@@ -152,9 +153,12 @@ class Modeller(BaseAgent):
         rationale: ModelRationale | None = None
         if context.metadata.get("derive_structure") or not catalog.facts:
             catalog, rationale = self.derive_structure(catalog)
-            self.log.info("structure_derived", facts=len(catalog.facts),
-                          dimensions=len(catalog.dimensions),
-                          inferred=rationale.inferred_count)
+            self.log.info(
+                "structure_derived",
+                facts=len(catalog.facts),
+                dimensions=len(catalog.dimensions),
+                inferred=rationale.inferred_count,
+            )
 
         model = self.build_model(catalog, profiles)
         if context.metadata.get("refine_types"):
@@ -176,7 +180,13 @@ class Modeller(BaseAgent):
         if rationale is not None:
             output["derived_facts"] = len(rationale.facts)
             output["inferred_decisions"] = rationale.inferred_count
-        artifacts: dict[str, Any] = {"logical_model": model}
+        # The augmented catalogue is the authoritative hand-off to downstream
+        # gates.  Returning it prevents the engagement orchestrator from
+        # re-running structural derivation or guessing what M1 decided.
+        artifacts: dict[str, Any] = {
+            "logical_model": model,
+            "augmented_catalogue": catalog,
+        }
         if rationale is not None:
             artifacts["model_rationale"] = rationale
         return AgentResult(

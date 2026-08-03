@@ -36,7 +36,6 @@ from ..discovery.schemas.catalog import (
     RequirementsCatalog,
     UserStory,
 )
-from .design import classify_dimension_type, classify_fact_type
 from .schemas.rationale import (
     DimensionRationale,
     FactRationale,
@@ -44,20 +43,48 @@ from .schemas.rationale import (
     Provenance,
 )
 
+
+def _classify_dimension_type(dim_name: str, facts: list[Fact]) -> str:
+    """Return the one dimension classification requirements can prove."""
+
+    ref_count = sum(1 for fact in facts if dim_name in fact.conformed_dimensions)
+    return "conformed" if ref_count >= 2 else "standalone"
+
+
 # --------------------------------------------------------------------------- #
 # Grain reading — the deterministic signals
 # --------------------------------------------------------------------------- #
 
 #: Periodicity cues that mark a snapshot grain. Order matters only for the
 #: human grain phrasing; classify_fact_type does the typing.
-_SNAPSHOT_CUES = ("per day", "daily", "each day", "per month", "monthly",
-                  "end of day", "end-of-day", "as of", "snapshot", "point in time",
-                  "on hand", "balance", "days of cover")
+_SNAPSHOT_CUES = (
+    "per day",
+    "daily",
+    "each day",
+    "per month",
+    "monthly",
+    "end of day",
+    "end-of-day",
+    "as of",
+    "snapshot",
+    "point in time",
+    "on hand",
+    "balance",
+    "days of cover",
+)
 
 #: Period cues → periodicity of a snapshot grain, not a dimension of their own.
-_PERIOD_CUES = {"day": "day", "daily": "day", "week": "week", "weekly": "week",
-                "month": "month", "monthly": "month", "quarter": "quarter",
-                "year": "year", "annual": "year"}
+_PERIOD_CUES = {
+    "day": "day",
+    "daily": "day",
+    "week": "week",
+    "weekly": "week",
+    "month": "month",
+    "monthly": "month",
+    "quarter": "quarter",
+    "year": "year",
+    "annual": "year",
+}
 
 #: The conformed dimensions the deterministic floor will recognise, by the
 #: business nouns that imply them. Curated on purpose: minting a ``d_sales`` or
@@ -66,13 +93,24 @@ _PERIOD_CUES = {"day": "day", "daily": "day", "week": "week", "weekly": "week",
 #: (or a human) picks up. Recognition is whole-word presence anywhere in the
 #: requirement text, which is more robust than a "by X" regex and can't invent.
 _DIM_KEYWORDS: dict[str, str] = {
-    "store": "d_store", "stores": "d_store", "branch": "d_store", "site": "d_store",
+    "store": "d_store",
+    "stores": "d_store",
+    "branch": "d_store",
+    "site": "d_store",
     "region": "d_store",
-    "product": "d_product", "products": "d_product", "sku": "d_product",
-    "skus": "d_product", "item": "d_product", "items": "d_product",
-    "customer": "d_customer", "customers": "d_customer", "shopper": "d_customer",
-    "channel": "d_channel", "channels": "d_channel",
-    "supplier": "d_supplier", "suppliers": "d_supplier",
+    "product": "d_product",
+    "products": "d_product",
+    "sku": "d_product",
+    "skus": "d_product",
+    "item": "d_product",
+    "items": "d_product",
+    "customer": "d_customer",
+    "customers": "d_customer",
+    "shopper": "d_customer",
+    "channel": "d_channel",
+    "channels": "d_channel",
+    "supplier": "d_supplier",
+    "suppliers": "d_supplier",
 }
 
 #: Dimension order when several are present, so f_x's dims read consistently
@@ -89,10 +127,10 @@ class _GrainReading:
     """What we could read from a metric + its stories about how it's measured."""
 
     is_snapshot: bool
-    dimensions: list[str]           # conformed-dim names, canonical order
-    period: str | None              # "day" / "month" / … when snapshot
-    basis: str                      # "explicit" | "inferred"
-    phrasing: str                   # the human grain sentence
+    dimensions: list[str]  # conformed-dim names, canonical order
+    period: str | None  # "day" / "month" / … when snapshot
+    basis: str  # "explicit" | "inferred"
+    phrasing: str  # the human grain sentence
 
 
 def _words(text: str) -> set[str]:
@@ -110,10 +148,14 @@ def _read_grain(metric: Metric, stories: list[UserStory]) -> _GrainReading:
     review queue and what the LLM overlay confirms.
     """
     explicit = bool(metric.placement)
-    corpus = " ".join([
-        metric.placement or "", metric.definition or "", metric.name or "",
-        *[s.story for s in stories],
-    ]).lower()
+    corpus = " ".join(
+        [
+            metric.placement or "",
+            metric.definition or "",
+            metric.name or "",
+            *[s.story for s in stories],
+        ]
+    ).lower()
     words = _words(corpus)
 
     is_snapshot = any(cue in corpus for cue in _SNAPSHOT_CUES)
@@ -130,12 +172,15 @@ def _read_grain(metric: Metric, stories: list[UserStory]) -> _GrainReading:
         phrasing = f"one row {per}" + (" per " + " per ".join(slices) if slices else "")
         phrasing += " (periodic snapshot)"
     else:
-        phrasing = "one row per transaction" + (f" per {' per '.join(slices)}"
-                                                if slices else "")
+        phrasing = "one row per transaction" + (f" per {' per '.join(slices)}" if slices else "")
 
     return _GrainReading(
-        is_snapshot=is_snapshot, dimensions=dims, period=period,
-        basis="explicit" if explicit else "inferred", phrasing=phrasing)
+        is_snapshot=is_snapshot,
+        dimensions=dims,
+        period=period,
+        basis="explicit" if explicit else "inferred",
+        phrasing=phrasing,
+    )
 
 
 def _grouping_key(metric: Metric, reading: _GrainReading) -> tuple:
@@ -259,18 +304,19 @@ def derive_structural_model(catalog: RequirementsCatalog) -> DerivedStructure:
         if is_snapshot and "d_date" not in dims:
             dims.insert(0, "d_date")
         period = next((r.period for r in readings if r.period), None)
-        grain_basis = ("explicit" if all(r.basis == "explicit" for r in readings)
-                       else "inferred")
+        grain_basis = "explicit" if all(r.basis == "explicit" for r in readings) else "inferred"
 
         slices = [d[2:] for d in dims if d != "d_date"]
         if is_snapshot:
             per = f"per {period}" if period else "per period"
-            grain = (f"one row {per}" + (" per " + " per ".join(slices) if slices else "")
-                     + " (periodic snapshot)")
+            grain = (
+                f"one row {per}"
+                + (" per " + " per ".join(slices) if slices else "")
+                + " (periodic snapshot)"
+            )
             fact_type = "periodic_snapshot"
         else:
-            grain = "one row per transaction" + (f" per {' per '.join(slices)}"
-                                                 if slices else "")
+            grain = "one row per transaction" + (f" per {' per '.join(slices)}" if slices else "")
             fact_type = "transaction" if metrics else "factless"
 
         name = _fact_name(is_snapshot, metrics)
@@ -278,25 +324,41 @@ def derive_structural_model(catalog: RequirementsCatalog) -> DerivedStructure:
             name = f"{name}_{len(facts)}"
 
         stories = sorted({s.id for m in metrics for s in stories_by_metric.get(m.id, [])})
-        use_cases = sorted({st.use_case for m in metrics
-                            for st in stories_by_metric.get(m.id, [])})
+        use_cases = sorted({st.use_case for m in metrics for st in stories_by_metric.get(m.id, [])})
         citations = sum(len(m.source) for m in metrics)
 
-        facts.append(Fact(name=name, grain=grain, conformed_dimensions=dims,
-                          owner=_owner(metrics, catalog), metrics=list(metrics)))
+        facts.append(
+            Fact(
+                name=name,
+                grain=grain,
+                conformed_dimensions=dims,
+                owner=_owner(metrics, catalog),
+                metrics=list(metrics),
+            )
+        )
 
         n = len(metrics)
-        fact_rationales.append(FactRationale(
-            fact_name=name, grain=grain, grain_basis=grain_basis,
-            fact_type=fact_type,
-            fact_type_basis="explicit" if is_snapshot or metrics else "inferred",
-            rationale=(f"{n} metric{'s' if n != 1 else ''} measured at "
-                       f"'{grain}' consolidate into one {fact_type} fact"
-                       + (f" sliced by {', '.join(slices)}" if slices else "")),
-            provenance=Provenance(metrics=[m.id for m in metrics],
-                                  user_stories=stories, use_cases=use_cases,
-                                  citations=citations),
-            consolidates_metrics=[m.id for m in metrics]))
+        fact_rationales.append(
+            FactRationale(
+                fact_name=name,
+                grain=grain,
+                grain_basis=grain_basis,
+                fact_type=fact_type,
+                fact_type_basis="explicit" if is_snapshot or metrics else "inferred",
+                rationale=(
+                    f"{n} metric{'s' if n != 1 else ''} measured at "
+                    f"'{grain}' consolidate into one {fact_type} fact"
+                    + (f" sliced by {', '.join(slices)}" if slices else "")
+                ),
+                provenance=Provenance(
+                    metrics=[m.id for m in metrics],
+                    user_stories=stories,
+                    use_cases=use_cases,
+                    citations=citations,
+                ),
+                consolidates_metrics=[m.id for m in metrics],
+            )
+        )
 
     # 2. Derive conformed dimensions from the facts' referenced dims.
     all_dim_names: list[str] = []
@@ -309,26 +371,43 @@ def derive_structural_model(catalog: RequirementsCatalog) -> DerivedStructure:
     dim_rationales: list[DimensionRationale] = []
     known_dims = set(_DIM_KEYWORDS.values()) | {"d_date"}
     for i, dname in enumerate(all_dim_names, 1):
-        dim_type = classify_dimension_type(dname, facts)
+        dim_type = _classify_dimension_type(dname, facts)
         referencing = [f.name for f in facts if dname in f.conformed_dimensions]
-        grain = ("one row per calendar date" if dname == "d_date"
-                 else f"one row per {dname[2:]}")
-        dimensions.append(Dimension(
-            id=f"D-{i:03d}", name=dname, grain=grain, scd="scd2",
-            data_owner=Owner(name="TBD", role="Data Owner")))
-        dim_rationales.append(DimensionRationale(
-            dimension_name=dname, dimension_type=dim_type,
-            referenced_by_facts=referencing,
-            basis="explicit" if dname in known_dims else "inferred",
-            rationale=(f"{dname} is referenced by {len(referencing)} fact"
-                       f"{'s' if len(referencing) != 1 else ''}"
-                       f"{' — conformed' if dim_type == 'conformed' else ''}"),
-            provenance=Provenance()))
+        grain = "one row per calendar date" if dname == "d_date" else f"one row per {dname[2:]}"
+        dimensions.append(
+            Dimension(
+                id=f"D-{i:03d}",
+                name=dname,
+                grain=grain,
+                scd="scd2",
+                data_owner=Owner(name="TBD", role="Data Owner"),
+            )
+        )
+        dim_rationales.append(
+            DimensionRationale(
+                dimension_name=dname,
+                dimension_type=dim_type,
+                referenced_by_facts=referencing,
+                basis="explicit" if dname in known_dims else "inferred",
+                rationale=(
+                    f"{dname} is referenced by {len(referencing)} fact"
+                    f"{'s' if len(referencing) != 1 else ''}"
+                    f"{' — conformed' if dim_type == 'conformed' else ''}"
+                ),
+                provenance=Provenance(),
+            )
+        )
 
-    unmodelled = [m.id for m in live_metrics
-                  if not any(m.id in fr.consolidates_metrics for fr in fact_rationales)]
+    unmodelled = [
+        m.id
+        for m in live_metrics
+        if not any(m.id in fr.consolidates_metrics for fr in fact_rationales)
+    ]
 
     return DerivedStructure(
-        facts=facts, dimensions=dimensions,
-        rationale=ModelRationale(facts=fact_rationales, dimensions=dim_rationales,
-                                 unmodelled_metrics=unmodelled))
+        facts=facts,
+        dimensions=dimensions,
+        rationale=ModelRationale(
+            facts=fact_rationales, dimensions=dim_rationales, unmodelled_metrics=unmodelled
+        ),
+    )

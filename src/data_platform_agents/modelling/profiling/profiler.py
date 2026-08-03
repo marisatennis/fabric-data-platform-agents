@@ -70,11 +70,7 @@ class ColumnProfile:
     @property
     def is_candidate_key(self) -> bool:
         """No nulls and every value distinct across a non-empty column."""
-        return (
-            self.total > 0
-            and self.null_count == 0
-            and self.distinct_count == self.total
-        )
+        return self.total > 0 and self.null_count == 0 and self.distinct_count == self.total
 
 
 @dataclass
@@ -164,15 +160,9 @@ def _check_referential_gaps(
     for from_table, from_col, to_table, to_col in foreign_key_hints:
         if from_table not in rows_by_table or to_table not in rows_by_table:
             continue
-        target_keys = {
-            r.get(to_col)
-            for r in rows_by_table[to_table]
-            if r.get(to_col) is not None
-        }
+        target_keys = {r.get(to_col) for r in rows_by_table[to_table] if r.get(to_col) is not None}
         from_values = [
-            r.get(from_col)
-            for r in rows_by_table[from_table]
-            if r.get(from_col) is not None
+            r.get(from_col) for r in rows_by_table[from_table] if r.get(from_col) is not None
         ]
         orphans = sum(1 for v in from_values if v not in target_keys)
         gaps.append(
@@ -240,7 +230,5 @@ def profile_source(
 
     report = SourceProfileReport(system_name=connector.system_name, tables=tables)
     if foreign_key_hints:
-        report.referential_gaps = _check_referential_gaps(
-            rows_by_table, foreign_key_hints
-        )
+        report.referential_gaps = _check_referential_gaps(rows_by_table, foreign_key_hints)
     return report

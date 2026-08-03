@@ -14,7 +14,6 @@ from data_platform_agents.engagement import (
     StepSpec,
     modelling_metric_gate,
 )
-from data_platform_agents.modelling.agents.modeller import Modeller
 
 
 def completed(name: str, output=None, **artifacts) -> AgentResult:
@@ -136,18 +135,6 @@ async def test_hitl_pauses_then_resumes_only_after_persisted_approval(tmp_path):
     assert resumed.status is RunStatus.COMPLETED
     assert modelling_calls == 1
     assert resumed.approvals[0]["actor"] == "reviewer@example.com"
-
-
-@pytest.mark.asyncio
-async def test_modeller_returns_augmented_catalogue_artifact():
-    source = {"metrics": [{"id": "M-001"}]}
-    augmented = {**source, "facts": [{"name": "f_sales", "metrics": source["metrics"]}]}
-
-    result = await Modeller(core=lambda _: augmented).execute(source)
-
-    assert result.success
-    assert result.output is augmented
-    assert result.artifacts["augmented_catalogue"] is augmented
 
 
 @pytest.mark.asyncio

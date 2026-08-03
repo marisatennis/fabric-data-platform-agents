@@ -22,12 +22,12 @@ from ...discovery.schemas.common import SCDType
 #: The role a column plays in its entity. ``None`` = a plain descriptive
 #: attribute. Aligns with the ``key:`` values in the Meridian logical_model.
 KeyRole = Literal[
-    "surrogate",   # generated surrogate PK
-    "natural",     # business/natural key from the source
-    "foreign",     # FK to a conformed dimension
-    "scd2",        # SCD2 bookkeeping (Valid_From / Valid_To / Is_Current)
-    "grain",       # part of the declared fact grain (e.g. a period column)
-    "watermark",   # incremental-load watermark
+    "surrogate",  # generated surrogate PK
+    "natural",  # business/natural key from the source
+    "foreign",  # FK to a conformed dimension
+    "scd2",  # SCD2 bookkeeping (Valid_From / Valid_To / Is_Current)
+    "grain",  # part of the declared fact grain (e.g. a period column)
+    "watermark",  # incremental-load watermark
 ]
 
 EntityKind = Literal["dimension", "fact"]
@@ -79,9 +79,7 @@ class Relationship(BaseModel):
     construct either way.
     """
 
-    model_config = ConfigDict(
-        extra="ignore", str_strip_whitespace=True, populate_by_name=True
-    )
+    model_config = ConfigDict(extra="ignore", str_strip_whitespace=True, populate_by_name=True)
 
     from_entity: str = Field(min_length=1, alias="from")
     from_column: str = Field(min_length=1)
