@@ -1,6 +1,6 @@
 """Shared fixtures for the modelling suite tests (#56410–13).
 
-Synthetic source systems, built to resemble the real Meridian engagement so the
+Synthetic source systems with representative CRM, custodian, and reference shapes so the
 modelling agents are exercised against realistic shapes rather than toys:
 
 * ``crm``       — advisers + contacts (PII, a planted orphan region)
@@ -39,14 +39,14 @@ from data_platform_agents.modelling.profiling import (
 # Planted issues: null email/phone (contact 3/4), a duplicate name (contact 5),
 # and one contact referencing a non-existent adviser (ADV-999).
 _CONTACTS = [
-    (1, "Alex", "Hardy", "alex.hardy@example.com", "+44 20 7946 0011", "ADV-001", "active"),
-    (2, "Sam", "Okafor", "sam.okafor@example.com", "+44 20 7946 0022", "ADV-002", "active"),
+    (1, "Alice", "Example", "alice@example.com", "+1 202-555-0101", "ADV-001", "active"),
+    (2, "Bob", "Example", "bob@example.com", "+1 202-555-0102", "ADV-002", "active"),
     (3, "Jo", "Nguyen", None, "+44 20 7946 0033", "ADV-001", "active"),
-    (4, "Pat", "Silva", "pat.silva@example.com", None, "ADV-999", "inactive"),
-    (5, "Alex", "Hardy", "lee.brooks@example.com", "+44 20 7946 0055", None, "active"),
+    (4, "Casey", "Example", "casey@example.com", None, "ADV-999", "inactive"),
+    (5, "Alice", "Example", "duplicate@example.com", "+1 202-555-0105", None, "active"),
 ]
 _ADVISERS = [
-    ("ADV-001", "Dana Fields", "LON", "2019-04-01"),
+    ("ADV-001", "Example Adviser", "LON", "2019-04-01"),
     ("ADV-002", "Rui Costa", "MAN", "2021-09-15"),
     ("ADV-003", "Nia Bell", "BRI", "2023-01-10"),
 ]
@@ -166,7 +166,7 @@ def crm_fk_hints() -> list[tuple[str, str, str, str]]:
 
 
 @pytest.fixture
-def meridian_profiles(crm_source, custodian_source, reference_source):
+def synthetic_profiles(crm_source, custodian_source, reference_source):
     """Profile reports for all three source systems — the Modeller's input."""
     return [
         profile_source(crm_source),
@@ -180,19 +180,19 @@ def meridian_profiles(crm_source, custodian_source, reference_source):
 
 @pytest.fixture
 def owner() -> Owner:
-    return Owner(name="Dana Fields", role="Data Owner", email="dana.fields@example.com")
+    return Owner(name="Example Owner", role="Data Owner", email="owner@example.com")
 
 
 @pytest.fixture
 def catalog(owner: Owner) -> RequirementsCatalog:
-    """Approved-shaped catalog for Meridian: 3 sources, 2 silver entities,
+    """Synthetic approved-shaped catalog: 3 sources, 2 silver entities,
     3 conformed dimensions, and the AUM fact with one metric."""
     return RequirementsCatalog(
         frontmatter=CatalogFrontmatter(
             template_version="0.2",
             template_type="requirements-catalog",
             engagement=EngagementMeta(
-                client="Meridian Asset Management",
+                client="Example Financial Services",
                 project="Wealth Data Platform",
                 start_date=date(2026, 1, 1),
             ),
@@ -201,7 +201,7 @@ def catalog(owner: Owner) -> RequirementsCatalog:
         sources=[
             Source(
                 id="S-001",
-                name="Meridian CRM",
+                name="Example CRM",
                 business_owner=owner,
                 technical_owner=owner,
                 data_owner=owner,

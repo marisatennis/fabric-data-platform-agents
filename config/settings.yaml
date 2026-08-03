@@ -24,7 +24,7 @@ azure:
 # in this set.
 #
 # Framework default = BM Fabric Data Platform (the architectural reference).
-# Engagements with different source_systems (e.g. Meridian: crm, custodian,
+# Engagements with different source_systems (e.g. crm, custodian,
 # market, reference, targets) MUST override this — preferred via the
 # SILVER_ALLOWED_SOURCE_SYSTEMS env var (see .env.<layer> files) or by
 # editing this list in the engagement's own copy of settings.yaml. Do not

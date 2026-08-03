@@ -1,6 +1,6 @@
 """Tests for the conceptual/logical Modeller (#56412).
 
-Builds the logical model from the approved Meridian catalog reconciled against
+Builds the logical model from a synthetic approved catalog reconciled against
 the three profiled source systems (crm / custodian / reference).
 """
 
@@ -15,8 +15,8 @@ from data_platform_agents.modelling.schemas import LogicalModel
 
 
 @pytest.fixture
-def model(catalog, meridian_profiles) -> LogicalModel:
-    return build_logical_model(catalog, meridian_profiles)
+def model(catalog, synthetic_profiles) -> LogicalModel:
+    return build_logical_model(catalog, synthetic_profiles)
 
 
 class TestStructure:
@@ -93,10 +93,10 @@ class TestModellerAgent:
         return Modeller(mock_runtime)
 
     @pytest.mark.asyncio
-    async def test_execute_builds_model(self, agent, catalog, meridian_profiles):
+    async def test_execute_builds_model(self, agent, catalog, synthetic_profiles):
         ctx = AgentContext(
             workflow_id="wf",
-            artifacts={"catalog": catalog, "profiles": meridian_profiles},
+            artifacts={"catalog": catalog, "profiles": synthetic_profiles},
         )
         result = await agent.execute("Build the logical model", ctx)
 

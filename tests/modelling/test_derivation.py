@@ -33,7 +33,7 @@ from data_platform_agents.discovery.schemas.catalog import (
 from data_platform_agents.modelling.agents.modeller import Modeller
 from data_platform_agents.modelling.derivation import derive_structural_model
 
-TEST_OWNER = Owner(name="Sam Reid", role="Data Owner", email="sam@example.co")
+TEST_OWNER = Owner(name="Example Owner", role="Data Owner", email="owner@example.com")
 
 
 def _fm():
@@ -41,7 +41,7 @@ def _fm():
         template_version="0.2",
         template_type="requirements-catalog",
         engagement=EngagementMeta(
-            client="Kingsway", project="Trading Pack", start_date=date(2026, 6, 1)
+            client="Example Retailer", project="Analytics", start_date=date(2026, 6, 1)
         ),
         phase="design_refinement",
     )
@@ -193,7 +193,9 @@ class TestProvenanceAndReview:
         m = _metric("M-020", "Stock on hand", "units per store per day", "stock snapshot")
         m.source.append(
             TranscriptCitation(
-                sharepoint_url="https://x/a.vtt", timestamp="00:01:02", quote="stock every morning"
+                sharepoint_url="https://example.invalid/a.vtt",
+                timestamp="00:01:02",
+                quote="stock every morning",
             )
         )
         ds = derive_structural_model(_catalog([m]))

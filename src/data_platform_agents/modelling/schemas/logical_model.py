@@ -2,7 +2,7 @@
 
 The physical-layer-independent model the Modeller produces from the approved
 requirements (dimensions, facts, silver entities, metrics), reconciled against
-profiled source schemas. Mirrors the ``logical_model:`` block the real Meridian
+profiled source schemas. Mirrors the generic ``logical_model:`` catalogue block
 catalog carries — entities with typed, keyed columns plus the relationships
 between facts and their conformed dimensions.
 
@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ...discovery.schemas.common import SCDType
 
 #: The role a column plays in its entity. ``None`` = a plain descriptive
-#: attribute. Aligns with the ``key:`` values in the Meridian logical_model.
+#: attribute. Aligns with the ``key:`` values in the catalogue logical model.
 KeyRole = Literal[
     "surrogate",  # generated surrogate PK
     "natural",  # business/natural key from the source
@@ -74,7 +74,7 @@ class LogicalEntity(BaseModel):
 class Relationship(BaseModel):
     """A foreign-key relationship between two logical entities.
 
-    ``from``/``to`` in serialized form (matching the Meridian catalog YAML) map
+    ``from``/``to`` in serialized form (matching the catalogue YAML) map
     to ``from_entity``/``to_entity`` on the model; ``populate_by_name`` lets you
     construct either way.
     """

@@ -48,7 +48,7 @@ class TestProfileSourceItem:
         assert finding.source_id == "S-001"
         assert finding.severity == "high"  # 25% orphan rate
         assert "orphaned foreign key" in finding.issue
-        assert finding.owner.name == "Dana Fields"  # source's data owner
+        assert finding.owner.name == "Example Owner"  # source's synthetic data owner
 
     def test_finding_ids_continue_existing_sequence(
         self, agent, catalog, crm_source, crm_fk_hints, owner
