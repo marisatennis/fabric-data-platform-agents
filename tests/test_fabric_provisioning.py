@@ -99,3 +99,39 @@ async def test_teardown_requires_exact_confirmation_and_deletes_only_owned(tmp_p
 
     await provisioner.teardown(store, confirmation="delete:agent-e2e-004")
     assert fabric.delete_workspace.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_recovery_requires_confirmation_and_exact_capacity(tmp_path):
+    fabric = client()
+    fabric.get_workspace_by_name = AsyncMock(
+        side_effect=[
+            SimpleNamespace(id="bronze-id", capacity_id="capacity-1"),
+            SimpleNamespace(id="silver-id", capacity_id="capacity-1"),
+        ]
+    )
+    store = ManifestStore(tmp_path / "stack.json")
+    spec = StackSpec("agent-e2e-005", "capacity-1", layers=("bronze", "silver"))
+    # Seed the checkpoint that exists before create calls begin.
+    from data_platform_agents.build.tools.fabric_provisioning import StackManifest
+
+    store.save(
+        StackManifest(
+            stack_id=spec.stack_id,
+            capacity_id=spec.capacity_id,
+            created_at="2026-08-03T00:00:00+00:00",
+        )
+    )
+    provisioner = FabricStackProvisioner(fabric)
+
+    with pytest.raises(ValueError, match="confirmation"):
+        await provisioner.recover_created_stack(spec, store, confirmation="yes")
+    recovered = await provisioner.recover_created_stack(
+        spec, store, confirmation="recover:agent-e2e-005"
+    )
+
+    assert recovered.status == "ready"
+    assert {record.workspace_id for record in recovered.workspaces.values()} == {
+        "bronze-id",
+        "silver-id",
+    }

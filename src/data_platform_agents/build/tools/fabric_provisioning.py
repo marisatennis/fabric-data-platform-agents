@@ -174,6 +174,49 @@ class FabricStackProvisioner:
         store.save(manifest)
         return manifest
 
+    async def recover_created_stack(
+        self, spec: StackSpec, store: ManifestStore, *, confirmation: str
+    ) -> StackManifest:
+        """Recover create calls that completed after the client lost its response.
+
+        This is deliberately separate from normal provisioning: adoption needs
+        an explicit operator confirmation and an exact name/capacity match for
+        every expected layer.
+        """
+
+        expected = f"recover:{spec.stack_id}"
+        if confirmation != expected:
+            raise ValueError(f"recovery confirmation must be exactly {expected!r}")
+        manifest = store.load()
+        if manifest is None:
+            raise FileNotFoundError(f"stack manifest not found: {store.path}")
+        if manifest.stack_id != spec.stack_id or manifest.capacity_id != spec.capacity_id:
+            raise ValueError("manifest belongs to a different stack or capacity")
+        if manifest.workspaces:
+            raise ValueError("recovery is only allowed before any workspace was checkpointed")
+
+        recovered: dict[str, WorkspaceRecord] = {}
+        for layer in spec.layers:
+            name = f"{spec.stack_id}-{layer}"
+            workspace = await self.client.get_workspace_by_name(name)
+            if workspace is None:
+                raise ValueError(f"expected recovery workspace is missing: {name}")
+            capacity_id = getattr(workspace, "capacity_id", None)
+            if capacity_id and capacity_id != spec.capacity_id:
+                raise ValueError(f"workspace is on the wrong capacity: {name}")
+            recovered[layer] = WorkspaceRecord(
+                layer=layer,
+                name=name,
+                workspace_id=workspace.id,
+                created=True,
+            )
+
+        manifest.workspaces = recovered
+        manifest.status = "ready"
+        manifest.error = None
+        store.save(manifest)
+        return manifest
+
     async def teardown(self, store: ManifestStore, *, confirmation: str) -> StackManifest:
         manifest = store.load()
         if manifest is None:

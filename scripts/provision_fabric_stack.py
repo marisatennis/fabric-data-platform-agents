@@ -40,6 +40,12 @@ def parser() -> argparse.ArgumentParser:
     teardown = commands.add_parser("teardown")
     teardown.add_argument("--manifest", type=Path, required=True)
     teardown.add_argument("--confirm", required=True)
+    recover = commands.add_parser("recover")
+    recover.add_argument("--stack-id", required=True)
+    recover.add_argument("--capacity-id", required=True)
+    recover.add_argument("--manifest", type=Path, required=True)
+    recover.add_argument("--layers", default=",".join(DEFAULT_LAYERS))
+    recover.add_argument("--confirm", required=True)
     return value
 
 
@@ -49,18 +55,21 @@ async def run(args: argparse.Namespace) -> int:
     # contract intact.
     provisioner = FabricStackProvisioner(FabricClient(workspace_id="provisioning-only"))
     store = ManifestStore(args.manifest)
-    if args.command == "provision":
+    if args.command in {"provision", "recover"}:
         layers = tuple(layer.strip() for layer in args.layers.split(",") if layer.strip())
-        manifest = await provisioner.provision(
-            StackSpec(
-                stack_id=args.stack_id,
-                capacity_id=args.capacity_id,
-                layers=layers,
-                principals=tuple(args.principal),
-                principal_role=args.role,
-            ),
-            store,
+        spec = StackSpec(
+            stack_id=args.stack_id,
+            capacity_id=args.capacity_id,
+            layers=layers,
+            principals=tuple(getattr(args, "principal", ())),
+            principal_role=getattr(args, "role", "Member"),
         )
+        if args.command == "provision":
+            manifest = await provisioner.provision(spec, store)
+        else:
+            manifest = await provisioner.recover_created_stack(
+                spec, store, confirmation=args.confirm
+            )
     else:
         manifest = await provisioner.teardown(store, confirmation=args.confirm)
     print(json.dumps(asdict(manifest), indent=2, sort_keys=True))
