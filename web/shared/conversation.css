@@ -1,0 +1,132 @@
+/* Agent conversation view — the transcript of a run, read as a conversation.
+   Tokens come from brand/theme.css; the shell comes from shared/site.css.
+   Per-agent accent colour is injected inline as --a on each turn card, so
+   adding an agent needs no CSS. */
+
+.cv-wrap{display:grid;grid-template-columns:216px minmax(0,1fr);gap:28px;
+  align-items:start;margin-top:26px}
+/* Stacked: the workflow becomes a horizontal strip above the timeline rather
+   than a squeezed column. */
+@media (max-width:900px){
+  .cv-wrap{grid-template-columns:1fr}
+  .cv-rail{position:static}
+  .cv-rail ol{display:flex;flex-wrap:wrap;gap:4px 18px}
+  .cv-rail ol::before{display:none}
+  .cv-rail a::before{margin-left:0}
+}
+
+/* ---------------------------------------------------------------- controls */
+.cv-controls{position:sticky;top:45px;z-index:30;background:rgba(248,250,252,.92);
+  backdrop-filter:blur(8px);border-bottom:1px solid var(--line);
+  margin:0 -24px;padding:12px 24px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cv-controls .grow{flex:1 1 180px;min-width:150px}
+.cv-search{width:100%;padding:8px 12px;border:1px solid var(--line);border-radius:10px;
+  font:inherit;font-size:13.5px;background:var(--card);color:var(--ink)}
+.cv-search:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+.cv-toggle{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;
+  font-weight:600;color:var(--slate);cursor:pointer;user-select:none;
+  padding:7px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.cv-toggle input{accent-color:var(--accent);margin:0}
+.cv-toggle:hover{border-color:var(--accent);color:var(--accent)}
+
+.cv-filter{display:inline-flex;align-items:center;gap:7px;padding:5px 11px 5px 5px;
+  border:1px solid var(--line);border-radius:999px;background:var(--card);
+  font-size:12.5px;font-weight:650;color:var(--slate);cursor:pointer;
+  transition:border-color .12s,color .12s,background .12s}
+.cv-filter .av{width:22px;height:22px;border-radius:50%}
+.cv-filter:hover{border-color:var(--a,var(--accent))}
+.cv-filter.off{opacity:.42}
+.cv-filter.on{border-color:var(--a,var(--accent));color:var(--a,var(--accent));
+  background:color-mix(in srgb,var(--a,var(--accent)) 8%,transparent)}
+.cv-filter .n{font-variant-numeric:tabular-nums;opacity:.75;font-weight:600}
+
+/* -------------------------------------------------------------- stage rail */
+.cv-rail{position:sticky;top:112px}
+.cv-rail h4{margin:0 0 10px;font-size:11px;font-weight:700;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--faint)}
+.cv-rail ol{list-style:none;margin:0;padding:0;position:relative}
+.cv-rail ol::before{content:"";position:absolute;left:9px;top:10px;bottom:10px;
+  width:2px;background:var(--line)}
+.cv-rail a{display:flex;gap:10px;align-items:baseline;
+  padding:7px 0;color:var(--slate);text-decoration:none;font-size:13px}
+.cv-rail a:hover{color:var(--accent);text-decoration:none}
+.cv-rail a::before{content:"";width:10px;height:10px;border-radius:50%;
+  background:var(--card);border:2px solid var(--accent);margin-left:4px;
+  position:relative;top:2px}
+.cv-rail a.failed::before{border-color:var(--bad);background:var(--bad)}
+.cv-rail .lbl{font-weight:600;color:var(--ink);line-height:1.3}
+.cv-rail .sub{display:block;font-size:11.5px;color:var(--faint);font-weight:500}
+
+/* ------------------------------------------------------------------- turns */
+.cv-artifact{display:flex;align-items:center;gap:10px;margin:32px 0 14px;
+  font-size:12.5px;font-weight:650;color:var(--slate)}
+.cv-artifact::after{content:"";flex:1;height:1px;background:var(--line)}
+.cv-artifact code{font-family:var(--mono);font-size:12px;color:var(--ink);
+  background:var(--chip);padding:2px 8px;border-radius:7px}
+
+.cv-turn{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr);
+  gap:14px;margin-bottom:14px;scroll-margin-top:120px}
+.cv-turn.hide{display:none}
+.cv-turn .av{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;
+  background:color-mix(in srgb,var(--a) 12%,transparent);color:var(--a);flex:none}
+.cv-turn .av svg{width:21px;height:21px}
+.cv-card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+  box-shadow:var(--shadow);overflow:hidden;border-left:3px solid var(--a)}
+.cv-turn.errored .cv-card{border-color:#fecaca;border-left-color:var(--bad)}
+
+.cv-head{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;
+  padding:11px 15px;border-bottom:1px solid var(--line);background:#fcfdff}
+.cv-head .who{font-weight:700;font-size:14px;color:var(--a);letter-spacing:-.01em}
+.cv-head .stg{font-size:11.5px;font-weight:650;padding:2px 8px;border-radius:7px;
+  background:var(--chip);color:var(--slate)}
+.cv-head .meta{margin-left:auto;display:flex;gap:12px;font-size:11.5px;color:var(--faint);
+  font-variant-numeric:tabular-nums}
+.cv-role{font-size:12.5px;color:var(--slate);padding:0 15px;margin-top:9px}
+
+.cv-say{padding:13px 15px 4px;font-size:14px;line-height:1.6;color:var(--ink)}
+.cv-say pre{margin:0;font-family:var(--mono);font-size:12.5px;line-height:1.55;
+  background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:12px 14px;
+  overflow-x:auto;white-space:pre;color:#334155}
+.cv-say p{margin:0 0 10px;white-space:pre-wrap}
+.cv-say .empty{color:var(--faint);font-style:italic;font-size:13px}
+.cv-trunc{display:block;margin-top:8px;font-size:11.5px;color:var(--warn);font-weight:600}
+
+/* Long replies clamp until asked for — checkbox + sibling selector, no JS. */
+.cv-exp{position:absolute;opacity:0;pointer-events:none}
+.cv-say.clamped{max-height:260px;overflow:hidden;
+  -webkit-mask-image:linear-gradient(#000 72%,transparent);
+  mask-image:linear-gradient(#000 72%,transparent)}
+.cv-expand{display:inline-block;margin:0 15px 12px;padding:5px 12px;cursor:pointer;
+  border:1px solid var(--line);border-radius:9px;font-size:12px;font-weight:650;
+  color:var(--slate);user-select:none}
+.cv-expand:hover{border-color:var(--a,var(--accent));color:var(--a,var(--accent))}
+.cv-expand::before{content:"▾ show full reply"}
+.cv-exp:checked ~ .cv-say.clamped{max-height:none;-webkit-mask-image:none;mask-image:none}
+.cv-exp:checked ~ .cv-expand::before{content:"▴ collapse"}
+.cv-exp:focus-visible ~ .cv-expand{outline:2px solid var(--accent);outline-offset:2px}
+
+.cv-tool{margin:10px 15px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cv-tool .t{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--accent-soft);
+  font-size:12.5px;font-weight:700;color:var(--accent);font-family:var(--mono)}
+.cv-tool pre{margin:0;padding:11px 13px;font-family:var(--mono);font-size:12px;
+  line-height:1.5;overflow-x:auto;color:#334155;white-space:pre}
+
+.cv-err{margin:10px 15px 0;padding:10px 13px;border-radius:10px;background:#fef2f2;
+  color:var(--bad);font-size:12.5px;font-family:var(--mono);word-break:break-word}
+
+.cv-more{display:flex;flex-wrap:wrap;gap:6px;padding:11px 15px 13px}
+.cv-more details{flex:1 1 100%}
+.cv-more summary{cursor:pointer;font-size:12px;font-weight:650;color:var(--slate);
+  padding:6px 11px;border:1px solid var(--line);border-radius:9px;display:inline-block;
+  list-style:none;user-select:none}
+.cv-more summary::-webkit-details-marker{display:none}
+.cv-more summary::before{content:"▸ ";color:var(--faint)}
+.cv-more details[open] summary::before{content:"▾ "}
+.cv-more summary:hover{border-color:var(--accent);color:var(--accent)}
+.cv-more pre{margin:9px 0 0;padding:12px 14px;font-family:var(--mono);font-size:12px;
+  line-height:1.55;background:#f8fafc;border:1px solid var(--line);border-radius:10px;
+  max-height:380px;overflow:auto;white-space:pre-wrap;color:#475569}
+.cv-hidebrief .cv-brief{display:none}
+
+.cv-none{padding:34px;text-align:center;color:var(--slate);font-size:14px}
+.cv-count{font-size:12.5px;color:var(--faint);margin:14px 0 0}

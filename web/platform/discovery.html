@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Discovery — docs</title>
+<link rel="icon" href="../brand/favicon.svg">
+<link rel="stylesheet" href="../brand/theme.css">
+<link rel="stylesheet" href="../shared/site.css">
+<style>body{margin:0;background:var(--bg);color:var(--ink)}
+a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}</style>
+</head><body>
+<div class="site-topbar"><a href="../index.html"><img src="../brand/logo.svg" alt="home"></a><nav><a href="../index.html">Overview</a><a href="../engagements/index.html">Engagements</a><a href="../runs/index.html">Runs</a><a href="../conversations/index.html">Conversations</a><a href="../platform/index.html" class="on">Docs</a></nav></div>
+<div class="site-hero"><div class="wrap"><div class="crumbs" style="color:rgba(255,255,255,.75)"><a style="color:inherit" href="index.html">docs</a> / discovery</div><h1>Discovery</h1><div class='sub'>transcripts, emails, questionnaire → cited requirements catalogue + decision log</div><div style="display:flex;gap:10px;align-items:center;margin:18px 0 0"><a href="../platform/discovery.html" style="text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:700;letter-spacing:.05em;background:var(--accent-soft);color:var(--accent);border-color:var(--accent)">DISCOVERY</a><span style="color:var(--faint)">→</span><a href="../platform/modelling.html" style="text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:700;letter-spacing:.05em;color:var(--slate)">MODELLING</a><span style="color:var(--faint)">→</span><a href="../platform/build.html" style="text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:700;letter-spacing:.05em;color:var(--slate)">BUILD</a></div></div></div>
+<main class="site-main"><div class="scard" style="margin-top:-30px"><h2>Discovery suite</h2>
+<p><b>Stage 1 of the pipeline</b> (<code>discovery → modelling → build</code>): runs the **pre-build</p>
+<p>discovery phase** of an engagement. It ingests meeting transcripts, emails and a</p>
+<p>client questionnaire and maintains a <b>citation-backed <code>requirements-catalog.yaml</code></b>,</p>
+<p>an <b>ADR-style decision log</b>, and surfaces contradictions &amp; gaps — to cut billable</p>
+<p>discovery hours and produce a defensible "who decided what, and why" trail.</p>
+<h3>Agents (<code>discovery/agents/</code>)</h3>
+<div class="panel" style="margin:14px 0"><table><tr><th>Agent</th><th>Role</th></tr><tr><td><code>extractor</code></td><td>high-recall extraction of cited items from artefacts (citations enforced in code)</td></tr><tr><td><code>maintainer</code> (<code>catalog_merge</code>)</td><td>high-precision merge into the catalogue; preserves approved, supersedes/retires</td></tr><tr><td><code>decision_tracker</code> (<code>decision_lifecycle</code>)</td><td>ADR drafting + lifecycle state machine</td></tr><tr><td><code>contradiction_finder</code></td><td>surfaces genuine contradictions as open questions (never auto-resolves)</td></tr><tr><td><code>approval_capture</code></td><td>email/meeting/Teams evidence → finalises ADR approvals</td></tr><tr><td><code>gap_analyst</code></td><td>drafts next-meeting agenda + follow-up emails, chases TBD owners</td></tr></table></div>
+<h3>Layout</h3>
+<pre style="background:#0f172a;color:#e2e8f0;border-radius:12px;padding:16px 18px;overflow-x:auto;font-size:12.5px;line-height:1.5"><code>
+discovery/
+├── agents/        the agents above (+ their *_models.py)
+├── workflows/     intake — normalize → extract → contradiction-find →
+│                  catalog-maintain → decision-track → gap-analyse
+├── foundry/       Foundry coordinator (multi-tenant tools, model-swap)
+├── teams/         Bot Service surface (chat + adaptive-card approvals)
+├── normalizers/   transcript (.vtt) / email / questionnaire normalizers
+├── references/    artefact reference + citation resolution
+├── repo/          engagement repo I/O
+├── schemas/       catalogue / decision / approval schemas
+├── guards.py      code-enforced invariants (no requirement without a citation, …)
+└── scaffolder.py  scaffolds a per-engagement repo from templates/engagement/
+</code></pre>
+<h3>Outputs</h3>
+<p>The catalogue and decision records (see <code>examples/engagements/meridian/</code> for a</p>
+<p>worked example) are the contract the <b>modelling</b> suite consumes. The</p>
+<p><code>requirements-catalog.yaml</code> is also rendered as a navigable site by</p>
+<p><code>web/catalog-explorer/</code> (see <code>web/README.md</code>).</p>
+<p>Invariants live in <code>guards.py</code> (code, not prompts): no requirement without a source</p>
+<p>citation; no decision <code>approved</code> without approval evidence; no silent contradiction</p>
+<p>resolution; no catalogue write without recording prompt version + input hashes.</p></div><div class="site-cards wide" style="margin-top:24px"><a class="scard" href="deep-dive.html"><h3>Discovery deep-dive →</h3><div class="muted">stage-by-stage pipeline, the sub-agents, code-enforced guarantees</div></a><a class="scard" href="../engagements/index.html"><h3>See it live →</h3><div class="muted">the catalogues the agents are building</div></a></div></main>
+<footer class="site-footer">Operational console · generated by <code>web/build.py</code>
+· data contract: <code>web/data/site-data.json</code></footer>
+</body></html>

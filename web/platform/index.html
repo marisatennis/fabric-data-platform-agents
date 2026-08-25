@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Docs — Data Platform Agents</title>
+<link rel="icon" href="../brand/favicon.svg">
+<link rel="stylesheet" href="../brand/theme.css">
+<link rel="stylesheet" href="../shared/site.css">
+<style>body{margin:0;background:var(--bg);color:var(--ink)}
+a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}</style>
+</head><body>
+<div class="site-topbar"><a href="../index.html"><img src="../brand/logo.svg" alt="home"></a><nav><a href="../index.html">Overview</a><a href="../engagements/index.html">Engagements</a><a href="../runs/index.html">Runs</a><a href="../conversations/index.html">Conversations</a><a href="../platform/index.html" class="on">Docs</a></nav></div>
+<div class="site-hero"><div class="wrap"><h1>How the platform works</h1><div class='sub'>three agent suites over a shared core, mirroring the real engagement pipeline — each consumes the previous suite's artefact</div><div style="display:flex;gap:10px;align-items:center;margin:18px 0 0"><a href="../platform/discovery.html" style="text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:700;letter-spacing:.05em;color:var(--slate)">DISCOVERY</a><span style="color:var(--faint)">→</span><a href="../platform/modelling.html" style="text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:700;letter-spacing:.05em;color:var(--slate)">MODELLING</a><span style="color:var(--faint)">→</span><a href="../platform/build.html" style="text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:700;letter-spacing:.05em;color:var(--slate)">BUILD</a></div></div></div>
+<main class="site-main"><div class="site-cards wide" style="margin-top:-30px"><a class="scard" href="discovery.html"><h3>Discovery →</h3><div class="muted">transcripts, emails, questionnaire → cited requirements catalogue + decision log</div></a><a class="scard" href="modelling.html"><h3>Modelling →</h3><div class="muted">catalogue + source profiling → dimensional design + source-to-target mapping</div></a><a class="scard" href="build.html"><h3>Build →</h3><div class="muted">mapping → built, tested Fabric table → pull request</div></a><a class="scard" href="deep-dive.html"><h3>Discovery deep-dive →</h3><div class="muted">the authored walkthrough: stages, agents, guarantees</div></a></div><div class="scard" style="margin-top:24px"><h2>Data Platform Agents</h2>
+<p>A multi-agent platform that automates a Fabric/Medallion data-platform engagement</p>
+<p>end to end — from the <b>first client conversation</b> to a **built, tested table with</p>
+<p>a PR<b>. The work is organised as </b>three agent suites** over a shared core, mirroring</p>
+<p>the real engagement pipeline:</p>
+<pre style="background:#0f172a;color:#e2e8f0;border-radius:12px;padding:16px 18px;overflow-x:auto;font-size:12.5px;line-height:1.5"><code>
+   DISCOVERY                MODELLING                     BUILD
+ ───────────────▶        ────────────────▶            ──────────────▶
+ transcripts,            approved                      mapping files
+ emails,         ═══▶    requirements-     ═══▶        → built + tested  ═══▶  PR
+ questionnaire           catalog.yaml                  Fabric table
+ → requirements          → conceptual /                (ticket → table → PR)
+   catalogue +             logical model
+   decision log            → source-to-target
+                            mapping files
+</code></pre>
+<p>Each suite consumes the previous suite's artefact. Discovery produces the</p>
+<p><code>requirements-catalog.yaml</code>; modelling turns it into the source-to-target mapping;</p>
+<p>build turns the mapping into a Fabric table and opens the PR.</p>
+<h3>The three suites</h3>
+<div class="panel" style="margin:14px 0"><table><tr><th>Suite</th><th>Package</th><th>Does</th><th>Status</th></tr><tr><td><b>Discovery</b></td><td><code>discovery/</code></td><td>Ingests transcripts/emails/questionnaire → a citation-backed requirements catalogue + ADR decision log; surfaces contradictions &amp; gaps</td><td>&lt;span class="badge ok"&gt;live&lt;/span&gt; built (6 sub-agents + intake workflow + Foundry coordinator + Teams bot)</td></tr><tr><td><b>Modelling</b></td><td><code>modelling/</code></td><td>The missing middle: source profiling → conceptual/logical model → source-to-target mapping files</td><td>&lt;span class="badge" style="background:#fffbeb;color:var(--warn)"&gt;in progress&lt;/span&gt; ticketed (#56410–13), skeleton only</td></tr><tr><td><b>Build</b></td><td><code>build/</code></td><td>ADO ticket → built + tested Fabric table → PR (8 agents + the 14-step <code>EndToEndTableWorkflow</code>)</td><td>&lt;span class="badge ok"&gt;live&lt;/span&gt; built, shipping PRs</td></tr></table></div>
+<p>The shared <b><code>core/</code></b> holds the runtime, base agent, LLM client and guard rails —</p>
+<p>everything provider-agnostic that all three suites build on.</p></div></main>
+<footer class="site-footer">Operational console · generated by <code>web/build.py</code>
+· data contract: <code>web/data/site-data.json</code></footer>
+</body></html>

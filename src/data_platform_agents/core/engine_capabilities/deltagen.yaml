@@ -1,0 +1,442 @@
+# Delta-Gen engine capability manifest.
+#
+# WHAT THIS IS
+# ------------
+# A machine-readable declaration of what the Delta-Gen engine can actually
+# execute: which stage/column plugins are *registered*, which stage modes,
+# load modes, merge strategies and incremental filter modes it accepts, which
+# ${defaults.*} paths it can resolve, and how each stage kind the modelling
+# suite can design is realised by the engine.
+#
+# It is a CONTRACT BETWEEN TWO REPOS (fabric-data-platform-agents <-> delta-gen)
+# and is therefore versioned twice over:
+#   * `manifest_version` — the schema of this document. Bumped when the shape
+#     changes; `core.capabilities` refuses to load a version it doesn't know.
+#   * `engine.*`         — which engine build the contents were read from.
+#
+# WHY EVERY ENTRY CARRIES `evidence`
+# ----------------------------------
+# Kingsway finding D7: `dedupe_latest` is documented in the engine's own
+# registry docstring, its plugins README, and this repo's
+# knowledge/deltagen_yaml_schema.md — and is NOT registered anywhere. Every
+# dedupe stage in the trial silently passed rows through, three planted
+# duplicate SKUs reached gold, and a fact fanned out to 754 rows against 645
+# expected while every stage reported success.
+#
+# So this file is seeded from `@register_stage` / `@register_column` DECORATOR
+# CALL SITES, never from prose. `evidence` is `path:line` in the delta-gen tree
+# at `engine.commit`, so a reviewer can re-derive any line of it. Anything the
+# docs claim but the decorators do not back is recorded under
+# `known_unregistered` instead — see the note there.
+
+manifest_version: 1
+
+engine:
+  name: deltagen
+  distribution: example-org/delta-gen
+  ref: origin/main
+  commit: 69a9542
+  source_root: src/deltagen
+  verified_at: "2026-07-24"
+  verified_by: >-
+    Enumerated @register_stage / @register_column call sites under
+    src/deltagen at commit 69a9542; policy vocabularies read from the pydantic
+    Literal declarations; documentation deliberately ignored (see D7).
+  # Engagement platforms run a VENDORED snapshot of this tree (delta-gen-template
+  # datalake/libs/deltagen, demos datalake/libs). Proving those snapshots match
+  # this commit is the vendoring-drift guard — a separate deliverable, NOT
+  # covered by this manifest. See `runs/.../FINDINGS-BACKLOG.md` E3 item 3.
+
+# ---------------------------------------------------------------------------
+# Plugin packs. A plugin is only in the registry once its module is imported —
+# registration is an import side effect of the decorators. Both packs load on
+# the Fabric notebook path, but the pack is recorded so a restricted runtime
+# (e.g. a non-Fabric harness that never calls create_fabric_context) can load a
+# manifest view with `packs=("core",)` and get honest answers.
+# ---------------------------------------------------------------------------
+packs:
+  - name: core
+    module: deltagen.plugins.defaults
+    registered_when: >-
+      `deltagen.plugins` is imported — which PlanBuilder._invoke_stage_plugin
+      does lazily on every stage-plugin invocation.
+    evidence: src/deltagen/plugins/__init__.py:88
+  - name: fabric
+    module: deltagen.fabric.plugins
+    registered_when: >-
+      `deltagen.fabric.create_fabric_context()` is called, which invokes
+      register_fabric_plugins(). The gold/silver template notebooks do.
+    evidence: src/deltagen/fabric/context.py:37
+
+# ---------------------------------------------------------------------------
+# Stage plugins — the legal values of a stage's `extensions.stage_plugin`.
+# ---------------------------------------------------------------------------
+stage_plugins:
+  - name: dedupe_keep_last
+    pack: core
+    evidence: src/deltagen/plugins/defaults.py:390
+    summary: Deduplicate rows keeping the latest record per key.
+    required_extensions: [order_by]
+    optional_extensions: [partition_by, order_desc]
+
+  - name: distinct
+    pack: core
+    evidence: src/deltagen/plugins/defaults.py:497
+    summary: Remove exact duplicate rows (all columns, or a named subset).
+    required_extensions: []
+    optional_extensions: [columns]
+
+  - name: check_duplicates
+    pack: core
+    evidence: src/deltagen/plugins/defaults.py:567
+    summary: Detect unexpected duplicate natural keys and log them to the DQ table.
+    required_extensions: [natural_keys]
+    optional_extensions: [on_duplicate]
+
+  - name: period_replace
+    pack: core
+    evidence: src/deltagen/plugins/defaults.py:674
+    summary: Period-based load — identify periods in source for full replacement.
+    required_extensions: [period_column]
+    optional_extensions: [target_period_column, target_table]
+
+  - name: filter_latest_file_per_period
+    pack: core
+    evidence: src/deltagen/plugins/defaults.py:760
+    summary: Keep only rows from the most recent source file per (partition, period).
+    required_extensions: []
+    optional_extensions: [period_column, partition_column, order_column]
+
+  - name: ensure_sentinels
+    pack: fabric
+    evidence: src/deltagen/fabric/plugins/dimension_plugins.py:47
+    summary: Union static sentinel rows into a dimension before write.
+    required_extensions: [records]
+    optional_extensions: []
+
+  - name: check_unresolved_fks
+    pack: fabric
+    evidence: src/deltagen/fabric/plugins/dq_plugins.py:218
+    summary: Detect fact rows whose FK fell through to a NO_* sentinel; log to DQ tables.
+    required_extensions: [checks]
+    optional_extensions: [summary_table, records_table, sample_size]
+
+  - name: schedule_fk_reresolution
+    pack: fabric
+    evidence: src/deltagen/fabric/plugins/reresolution_plugins.py:41
+    summary: Schedule fact re-processing when a dimension refresh may resolve stale FKs.
+    required_extensions: []
+    optional_extensions: [overrides_table, lookback_days]
+
+  - name: self_join_previous_period
+    pack: fabric
+    evidence: src/deltagen/fabric/plugins/flow_plugins.py:26
+    summary: FULL OUTER JOIN each period to its previous period for flow/netflow calculation.
+    required_extensions: [period_column]
+    optional_extensions: [join_keys, fum_column, previous_period_source]
+
+  - name: composite_period_replace
+    pack: fabric
+    evidence: src/deltagen/fabric/plugins/partition_plugins.py:26
+    summary: Period replacement with additional partition columns.
+    required_extensions: [period_column]
+    optional_extensions: [partition_columns, target_table]
+
+# ---------------------------------------------------------------------------
+# Column plugins — the legal values of a column's `extensions.transform`.
+# ---------------------------------------------------------------------------
+column_plugins:
+  - name: mask_email
+    pack: core
+    evidence: src/deltagen/plugins/defaults.py:68
+    summary: GDPR-compliant email masking.
+    required_extensions: []
+    optional_extensions: []
+
+  - name: not_null
+    pack: core
+    evidence: src/deltagen/plugins/defaults.py:121
+    summary: Validate a column has no nulls, with a configurable action.
+    required_extensions: []
+    optional_extensions: [on_null, fill_value, show_rejected, rejected_sample_size]
+
+  - name: in_set
+    pack: core
+    evidence: src/deltagen/plugins/defaults.py:242
+    summary: Validate column values are in an allowed set.
+    required_extensions: [allowed_values]
+    optional_extensions: [on_violation, fill_value, show_rejected, rejected_sample_size]
+
+  - name: log_nulls_to_table
+    pack: fabric
+    evidence: src/deltagen/fabric/plugins/dq_plugins.py:48
+    summary: Validate not-null and log violations to a Delta table.
+    required_extensions: [log_table]
+    optional_extensions: [on_null, fill_value, sample_limit]
+
+  - name: log_invalid_to_table
+    pack: fabric
+    evidence: src/deltagen/fabric/plugins/dq_plugins.py:107
+    summary: Validate values-in-set and log violations to a Delta table.
+    required_extensions: [log_table, allowed_values]
+    optional_extensions: [on_violation, fill_value, sample_limit]
+
+# ---------------------------------------------------------------------------
+# Policy vocabularies. Read from the pydantic Literal declarations, which are
+# what actually validate a loaded YAML — a value outside these sets fails at
+# config-load time, before Spark starts.
+# ---------------------------------------------------------------------------
+stage_modes:
+  values: [definition, transformation, output]
+  evidence: src/deltagen/model/stage.py:12
+
+load_modes:
+  values: [append, merge, overwrite, replace_by_partition]
+  evidence: src/deltagen/model/policies.py:12
+
+merge_strategies:
+  values: [update_all, update_changed, insert_only, scd_type2, accumulating, soft_delete]
+  evidence: src/deltagen/model/policies.py:14
+  # Dispatched by DeltaWriter._write_merge; an unlisted strategy raises
+  # WriterError. src/deltagen/runner/writer.py:442-460
+  applies_when: "policies.optimisation.load_mode == merge"
+
+incremental_filter_modes:
+  values: [watermark, period, none]
+  evidence: src/deltagen/model/incremental.py:11
+
+writer:
+  hooks: [pre_write_hook, post_write_hook]
+  evidence: src/deltagen/runner/writer.py:150
+  # Writer customisation is hooks, NOT plugins — a YAML cannot register one.
+  note: >-
+    Hooks are supplied in Python by the notebook (create_fabric_context_with_hooks),
+    never from YAML. Listed so a design that assumes a "writer plugin" is caught.
+
+# ---------------------------------------------------------------------------
+# ${defaults.*} macro vocabulary.
+#
+# `expand_macros` resolves dot paths against the layer's defaults.yaml and
+# raises ValueError on a miss (macros.py:100-105 / :113-118) — so an unknown
+# path is a hard load failure, not a fallback. The vocabulary below is the
+# FLOOR shipped by the delta-gen-template layer defaults; an engagement may add
+# paths, so callers can pass their own defaults dict to extend the set.
+# ---------------------------------------------------------------------------
+defaults_macros:
+  syntax: "${defaults.<dot.path>}"
+  evidence: src/deltagen/providers/macros.py:38
+  unresolved_is_fatal: true
+  vocabulary:
+    gold:
+      - defaults.metrics.schema
+      - defaults.metrics.prefix
+      - defaults.metrics.auto_persist
+      - defaults.metrics.log_summary
+      - defaults.metrics.partition_by_date
+      - defaults.dq.rejected_table
+      - defaults.dq.duplicates_table
+      - defaults.dq.unresolved_fks_table
+      - defaults.dq.unresolved_records_table
+      - defaults.dq.log_sample_size
+      - defaults.environment
+      - defaults.schemas
+      - defaults.columns.default_string
+      - defaults.columns.default_int
+      - defaults.columns.default_decimal
+      - defaults.columns.default_date
+      - defaults.common_columns.source_modified
+      - defaults.common_columns.source_period
+      - defaults.optimisation.load_mode
+      - defaults.optimisation.merge_strategy
+      - defaults.optimisation.partition_scheme
+      - defaults.incremental.filter_mode
+      - defaults.incremental.lookback_days
+      - defaults.fk_reresolution.inputs_path
+      - defaults.fk_reresolution.overrides_table
+      - defaults.fk_reresolution.lookback_days
+    silver:
+      - defaults.metrics.schema
+      - defaults.metrics.prefix
+      - defaults.metrics.auto_persist
+      - defaults.metrics.log_summary
+      - defaults.metrics.partition_by_date
+      - defaults.dq.rejected_table
+      - defaults.dq.duplicates_table
+      - defaults.dq.log_sample_size
+      - defaults.environment
+      - defaults.schemas
+      - defaults.columns.default_string
+      - defaults.columns.default_int
+      - defaults.columns.default_decimal
+      - defaults.columns.default_date
+      - defaults.common_columns.source_modified
+      - defaults.common_columns.source_period
+      - defaults.optimisation.load_mode
+      - defaults.optimisation.merge_strategy
+      - defaults.optimisation.partition_scheme
+      - defaults.incremental.filter_mode
+      - defaults.incremental.lookback_days
+
+# ---------------------------------------------------------------------------
+# Stage-kind realisation map — the B3 contract.
+#
+# The modelling suite designs in its own vocabulary
+# (`modelling.schemas.transform.StageKind`). This table says, for each kind,
+# HOW the engine realises it. Every kind must appear here; `tests/
+# test_capability_manifest.py` fails if StageKind grows a member this map
+# doesn't cover, so adding a designer stage kind forces a capability decision
+# rather than silently emitting something the engine will ignore.
+#
+# via:
+#   native        — plain engine features (columns / joins / filters / group_by).
+#                   No extensions.stage_plugin should be emitted.
+#   stage_plugin  — needs a registered plugin; `plugin` names it.
+#   writer_policy — realised at WRITE time by policies, not by a stage plugin.
+#                   `policy` is the exact policy block required.
+#   unsupported   — no realisation. The Mapper marks it in the doc and the
+#                   validator rejects it. (None today — see `known_unregistered`
+#                   for the names that LOOK supported and are not.)
+# ---------------------------------------------------------------------------
+stage_kinds:
+  base:
+    via: native
+    detail: "stage.columns — project + cast; StageConfig.columns"
+    evidence: src/deltagen/model/stage.py:237
+  join:
+    via: native
+    detail: "stage.joins — JoinConfig list, resolved by runner/join_builder.py"
+    evidence: src/deltagen/model/stage.py:238
+  lookup:
+    via: native
+    detail: "stage.joins — a dimension-surrogate lookup is an ordinary left join"
+    evidence: src/deltagen/model/stage.py:238
+  filter:
+    via: native
+    detail: "stage.filters (post-transform) / stage.source_filters (pushdown)"
+    evidence: src/deltagen/model/stage.py:239
+  conform:
+    via: native
+    detail: "stage.columns — code/unit standardisation is a column expression"
+    evidence: src/deltagen/model/stage.py:237
+  aggregate:
+    via: native
+    detail: "stage.group_by — GroupByConfig + AggregationConfig, applied by apply_group_by"
+    evidence: src/deltagen/runner/aggregation_builder.py:21
+  dedupe:
+    via: stage_plugin
+    plugin: dedupe_keep_last
+    detail: >-
+      NOT `dedupe_latest` — that name is docs-only and silently no-ops (D7).
+    evidence: src/deltagen/plugins/defaults.py:390
+  check_duplicates:
+    via: stage_plugin
+    plugin: check_duplicates
+    detail: "extensions.stage_plugin: check_duplicates + natural_keys"
+    evidence: src/deltagen/plugins/defaults.py:567
+  scd_history:
+    via: writer_policy
+    policy:
+      load_mode: merge
+      merge_strategy: scd_type2
+    detail: >-
+      B3 asked whether SCD2 needs a new stage plugin. It does not: the engine
+      implements Type-2 history in DeltaWriter._merge_scd_type2, driven by
+      policies.optimisation.merge_strategy — and by the effective_date_col /
+      end_date_col / current_flag_col policy columns. There is no and should be
+      no `scd_history` STAGE PLUGIN; emitting one would hit D7's silent skip and
+      write a Type-1 overwrite while reporting success. The design must express
+      SCD2 as a load policy.
+    evidence: src/deltagen/runner/writer.py:448
+
+# ---------------------------------------------------------------------------
+# Names that appear in documentation but are NOT in the registry.
+#
+# This block exists because a missing plugin is INVISIBLE at runtime:
+# PlanBuilder._invoke_stage_plugin logs a warning and returns the DataFrame
+# untouched (src/deltagen/runner/plan_builder.py:460-465). Listing the known
+# impostors by name turns "why did dedupe do nothing?" into a named error with
+# a fix, and lets the validator attribute a violation to the incident that
+# found it.
+#
+# `use_instead: null` means there is no substitute — the construct genuinely
+# cannot be expressed, and the caller must escalate rather than retry.
+# ---------------------------------------------------------------------------
+known_unregistered:
+  - name: dedupe_latest
+    kind: stage_plugin
+    use_instead: dedupe_keep_last
+    incident: D7
+    documented_in:
+      - src/deltagen/plugins/registry.py:22
+      - src/deltagen/plugins/registry.py:233
+      - src/deltagen/plugins/context.py:13
+      - src/deltagen/plugins/README.md:168
+    detail: >-
+      The canonical example in the registry's own docstring. Never registered.
+      Every dedupe stage in the Kingsway trial used it and silently no-opped.
+
+  - name: log_duplicates
+    kind: stage_plugin
+    use_instead: check_duplicates
+    incident: B3
+    documented_in:
+      - src/deltagen/plugins/README.md:850
+    detail: >-
+      README-only. `check_duplicates` is the registered plugin that logs
+      duplicate natural keys to dq.duplicates_table.
+
+  - name: log_nulls
+    kind: stage_plugin
+    use_instead: not_null
+    incident: B3
+    documented_in:
+      - src/deltagen/plugins/README.md:810
+    detail: >-
+      README-only, and it is not even a stage concern: null checking is a
+      COLUMN plugin (`not_null`, or `log_nulls_to_table` on the fabric pack).
+
+  - name: delta_load
+    kind: stage_plugin
+    use_instead: null
+    incident: E3
+    documented_in:
+      - src/deltagen/plugins/README.md:73
+      - src/deltagen/plugins/__init__.py:40
+      - src/deltagen/plugins/defaults.py:21
+      - knowledge/deltagen_yaml_schema.md:219
+    detail: >-
+      Documented as a deprecated alias for `incremental_dedupe` — which is
+      itself unregistered. THIS REPO's own YAML-schema knowledge file gives it
+      as a worked example, so the ConfigGenerator can be prompted straight into
+      a silent no-op. Incremental filtering is config, not a plugin: use
+      `incremental.filter_mode`.
+
+  - name: incremental_dedupe
+    kind: stage_plugin
+    use_instead: null
+    incident: E3
+    documented_in:
+      - src/deltagen/plugins/defaults.py:15
+    detail: >-
+      Listed in the defaults module docstring's "Stage Plugins" section; no
+      decorator. Use `incremental.filter_mode: watermark` plus a
+      `dedupe_keep_last` stage.
+
+  - name: incremental_append
+    kind: stage_plugin
+    use_instead: null
+    incident: E3
+    documented_in:
+      - src/deltagen/plugins/defaults.py:16
+    detail: >-
+      Same as incremental_dedupe — docstring only, no decorator.
+
+  - name: scd_history
+    kind: stage_plugin
+    use_instead: null
+    incident: B3
+    documented_in: []
+    detail: >-
+      Never claimed by the engine — this is the MODELLING suite's stage kind
+      leaking into `extensions.stage_plugin`. Realise it as a writer policy
+      (see stage_kinds.scd_history), never as a stage plugin.

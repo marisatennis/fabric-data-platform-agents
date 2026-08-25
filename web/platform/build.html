@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Build — docs</title>
+<link rel="icon" href="../brand/favicon.svg">
+<link rel="stylesheet" href="../brand/theme.css">
+<link rel="stylesheet" href="../shared/site.css">
+<style>body{margin:0;background:var(--bg);color:var(--ink)}
+a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}</style>
+</head><body>
+<div class="site-topbar"><a href="../index.html"><img src="../brand/logo.svg" alt="home"></a><nav><a href="../index.html">Overview</a><a href="../engagements/index.html">Engagements</a><a href="../runs/index.html">Runs</a><a href="../conversations/index.html">Conversations</a><a href="../platform/index.html" class="on">Docs</a></nav></div>
+<div class="site-hero"><div class="wrap"><div class="crumbs" style="color:rgba(255,255,255,.75)"><a style="color:inherit" href="index.html">docs</a> / build</div><h1>Build</h1><div class='sub'>mapping → built, tested Fabric table → pull request</div><div style="display:flex;gap:10px;align-items:center;margin:18px 0 0"><a href="../platform/discovery.html" style="text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:700;letter-spacing:.05em;color:var(--slate)">DISCOVERY</a><span style="color:var(--faint)">→</span><a href="../platform/modelling.html" style="text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:700;letter-spacing:.05em;color:var(--slate)">MODELLING</a><span style="color:var(--faint)">→</span><a href="../platform/build.html" style="text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:700;letter-spacing:.05em;background:var(--accent-soft);color:var(--accent);border-color:var(--accent)">BUILD</a></div></div></div>
+<main class="site-main"><div class="scard" style="margin-top:-30px"><h2>Build suite</h2>
+<p><b>Stage 3 of the pipeline</b> (<code>discovery → modelling → build</code>): turns an approved</p>
+<p>mapping/spec into a <b>built, tested Fabric table with a PR</b>, driven from an ADO</p>
+<p>ticket. This is the original, production suite — it ships PRs today to the</p>
+<p>sector-demo repos.</p>
+<h3>Agents</h3>
+<div class="panel" style="margin:14px 0"><table><tr><th>Agent (<code>build/agents/</code>)</th><th>Role</th></tr><tr><td><code>MappingParser</code></td><td>mapping doc (MD) → structured spec</td></tr><tr><td><code>ConfigGenerator</code></td><td>spec → delta-gen YAML</td></tr><tr><td><code>PipelineValidator</code></td><td>validates the YAML / schema</td></tr><tr><td><code>DebugEngineer</code></td><td>diagnoses failures, drives the self-correction loops</td></tr><tr><td><code>Executor</code></td><td>runs the template notebook in Fabric</td></tr><tr><td><code>Observer</code></td><td>reads build/DQ outcomes</td></tr><tr><td><code>Reconciler</code></td><td>gold reconciliation against a spec</td></tr><tr><td><code>ADOIntegrator</code></td><td>commit, tests, PR</td></tr><tr><td><code>Architect</code>, <code>DeltaGenDeveloper</code>, <code>PluginDeveloper</code>, <code>Coordinator</code></td><td>design review, engine/plugin dev, orchestration</td></tr></table></div>
+<p>Plus deterministic helpers: <code>WorkspacePoolManager</code>, <code>FabricUploader</code>.</p>
+<h3>Layout</h3>
+<pre style="background:#0f172a;color:#e2e8f0;border-radius:12px;padding:16px 18px;overflow-x:auto;font-size:12.5px;line-height:1.5"><code>
+build/
+├── agents/      # the agents above
+├── workflows/   # end_to_end_table (the 14-step), new_table, bug_fix, plugin_development
+├── foundry/     # Foundry coordinator + webhook (managed-runtime surface)
+└── tools/       # fabric_tools, silver_routing, yaml_tests, ado_tools, expr_lint,
+                 #   lakehouse_query, reconciliation, file_tools
+</code></pre>
+<h3>Entry points</h3>
+<pre style="background:#0f172a;color:#e2e8f0;border-radius:12px;padding:16px 18px;overflow-x:auto;font-size:12.5px;line-height:1.5"><code>
+# build / rebuild a table (verification mode skips the LLM YAML pipeline + PR)
+dp-agents process-ticket &lt;ticket-id&gt; --table &lt;name&gt; --layer &lt;silver|gold&gt; \
+    --from-yaml &lt;spec.yaml&gt; --skip-pr --repo-path &lt;data-platform-repo&gt;
+</code></pre>
+<pre style="background:#0f172a;color:#e2e8f0;border-radius:12px;padding:16px 18px;overflow-x:auto;font-size:12.5px;line-height:1.5"><code>
+from data_platform_agents.build.workflows import NewTableWorkflow, BugFixWorkflow
+</code></pre>
+<p>The 14-step <code>EndToEndTableWorkflow</code>, its two self-correction loops, the</p>
+<p><code>--from-yaml</code>/<code>--skip-pr</code> verification mode, silver routing, the YAML-derived DQ</p>
+<p>test compiler, auth, and the real-Fabric verification requirement are all</p>
+<p>documented in the repo-root <code><code>CLAUDE.md</code></code>.</p></div></main>
+<footer class="site-footer">Operational console · generated by <code>web/build.py</code>
+· data contract: <code>web/data/site-data.json</code></footer>
+</body></html>
