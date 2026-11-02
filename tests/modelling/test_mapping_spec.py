@@ -24,6 +24,7 @@ from data_platform_agents.modelling.schemas.mapping_spec import (
     FieldMapping,
     JoinEdge,
     MappingSpec,
+    MappingSpecPackage,
     SourceRef,
     Stage,
 )
@@ -128,6 +129,18 @@ class TestSpecInvariants:
             joins=[JoinEdge(kind="consolidate", left="ol.order_id", right="o.order_id")])
         assert spec.foreign_keys[0].references == "d_store.store_key"
         assert spec.natural_keys == ["order_line_id"]
+
+
+class TestMappingSpecPackage:
+    def test_json_round_trip_preserves_the_versioned_contract(self):
+        package = MappingSpecPackage(specs=[_spec()])
+        restored = MappingSpecPackage.model_validate_json(package.model_dump_json())
+        assert restored == package
+        assert restored.spec_for("gold.dimension.d_store") == package.specs[0]
+
+    def test_duplicate_targets_are_rejected(self):
+        with pytest.raises(ValidationError, match="duplicate targets"):
+            MappingSpecPackage(specs=[_spec(), _spec()])
 
 
 # ------------------------------------------------------------------- physical

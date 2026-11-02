@@ -1,6 +1,12 @@
 # ADR-001: Agentic architecture — workflow-orchestrated, provider-agnostic
 
-**Status:** Accepted · **Date:** 2026-05-20
+**Status:** Superseded by ADR-002 · **Date:** 2026-05-20
+
+> ADR-002 preserves this decision's central principle—deterministic control
+> flow with LLMs only for genuinely uncertain work—but replaces the bespoke,
+> agent-centric runtime boundary with a typed, durable work graph. In
+> particular, deterministic executors, uploaders, observers and publishers are
+> activities or tools, not agents.
 
 ## Context
 

@@ -14,6 +14,7 @@ from .logical_model import (
     LogicalModel,
     Relationship,
 )
+from .mapping_spec import MappingSpec, MappingSpecPackage
 from .semantic import (
     Additivity,
     Aggregation,
@@ -45,6 +46,8 @@ __all__ = [
     "LogicalEntity",
     "Relationship",
     "LogicalModel",
+    "MappingSpec",
+    "MappingSpecPackage",
     # transformation design
     "FactType",
     "DimensionType",

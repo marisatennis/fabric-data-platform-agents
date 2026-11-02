@@ -266,3 +266,23 @@ class MappingSpec(BaseModel):
                         f"{self.target_id}: join references alias {alias!r} "
                         f"which is not among declared sources {sorted(aliases)}")
         return self
+
+
+class MappingSpecPackage(BaseModel):
+    """Versioned machine hand-off containing all mappings for one engagement run."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    package_version: Literal["1.0"] = "1.0"
+    specs: list[MappingSpec] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _unique_targets(self) -> Self:
+        targets = [spec.target_id for spec in self.specs]
+        duplicates = sorted({target for target in targets if targets.count(target) > 1})
+        if duplicates:
+            raise ValueError(f"mapping package has duplicate targets: {duplicates}")
+        return self
+
+    def spec_for(self, target_id: str) -> MappingSpec | None:
+        return next((spec for spec in self.specs if spec.target_id == target_id), None)

@@ -12,6 +12,7 @@ from data_platform_agents.core.base_agent import AgentContext, AgentStatus
 from data_platform_agents.modelling.agents.mapper import SourceToTargetMapper
 from data_platform_agents.modelling.logical import build_logical_model
 from data_platform_agents.modelling.mapping import render_all
+from data_platform_agents.modelling.mapping_spec_render import render_spec
 
 
 @pytest.fixture
@@ -96,7 +97,9 @@ class TestMapperAgent:
         # ...plus silver docs the old renderer never produced.
         assert any(p.startswith("design/mapping/silver/") for p in paths)
         assert result.output["count"] == len(files) > 4
-        specs = result.artifacts["mapping_specs"]
+        package = result.artifacts["mapping_package"]
+        specs = package.specs
+        assert package.package_version == "1.0"
         assert result.output["mapping_specs"] == len(specs) == len(files)
         assert {spec.target_id for spec in specs} == {
             target
@@ -109,10 +112,17 @@ class TestMapperAgent:
         } | {
             spec.target_id for spec in specs if spec.layer == "silver"
         }
+        for spec, mapping_file in zip(specs, files, strict=True):
+            projection = render_spec(spec)
+            assert mapping_file.path == projection.path
+            assert mapping_file.content == projection.content
         # The gold fact now carries its transformation design.
         fact_md = next(mf for mf in files if mf.entity_id == "f_aum_snapshot").content
         assert "#### Stage Chain" in fact_md
         assert "#### Join Graph" in fact_md
+        fact_spec = package.spec_for("gold.fact.f_aum_snapshot")
+        assert fact_spec is not None
+        assert fact_md == render_spec(fact_spec).content
 
     @pytest.mark.asyncio
     async def test_execute_missing_inputs_fails(self, agent, catalog):

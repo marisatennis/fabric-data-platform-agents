@@ -1,22 +1,21 @@
-"""Source-to-target mapper sub-agent (#56413).
+"""Source-to-target mapper sub-agent (#56413/#60449).
 
-Turns the logical model (from the Modeller #56412) into the source-to-target
-mapping ``.md`` files the build suite's ``MappingParser`` consumes — the explicit
-handoff from discovery+modelling to build.
+Turns the logical model into a typed MappingSpecPackage consumed directly by
+build. Human-readable mapping documents are projections of that package.
 
 The mapper authors the *transformation*, not just column lineage: it builds a
 :class:`TransformationDesign` (silver consolidation + gold FK-resolution joins,
 Kimball fact/dimension types, stage-by-stage pseudocode) and renders it into
 silver + gold mapping docs. Design + rendering are deterministic (see
-:mod:`..design`, :mod:`..mapping`); this agent is the BaseAgent workflow wrapper.
+:mod:`..design`, :mod:`..mapping_spec_render`); this agent is the workflow wrapper.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from ...core.guards import StageStarvedError, require_inputs, require_outputs
 from ...core.base_agent import AgentContext, AgentResult, AgentStatus, BaseAgent
+from ...core.guards import StageStarvedError, require_inputs, require_outputs
 from ...discovery.schemas import RequirementsCatalog
 from ..capability import audit_design
 from ..design import build_transformation_design, verify_design_against_schema
@@ -34,24 +33,25 @@ from ..judgement import (
     render_lineage_prompt,
     render_natural_key_prompt,
 )
-from ..mapping import MappingFile, needs_lineage_resolution, render_design
+from ..mapping import MappingFile, needs_lineage_resolution
 from ..mapping_contract import build_mapping_specs
 from ..mapping_decisions import apply_mapping_decisions
+from ..mapping_spec_render import render_spec
 from ..profiling import SourceProfileReport
 from ..schemas import LogicalModel
+from ..schemas.mapping_spec import MappingSpecPackage
 from ..schemas.transform import TransformationDesign
-from ..semantic import build_semantic_model
 
 
 class SourceToTargetMapper(BaseAgent):
-    """Renders the logical model into build-consumable mapping files."""
+    """Build the canonical mapping package and its human projections."""
 
     name = "SourceToTargetMapper"
     description = (
-        "Produces source-to-target mapping files (bronze/silver/gold) from the "
+        "Produces a typed source-to-target package (silver/gold) from the "
         "logical model + profiled source schemas: column lineage, transformations, "
-        "natural/surrogate keys, SCD type, DQ rules. Output is the mapping .md the "
-        "build agents' MappingParser consumes."
+        "natural/surrogate keys, SCD type, and DQ rules. Build consumes the typed "
+        "package; mapping Markdown is a human projection."
     )
 
     @property
@@ -59,7 +59,7 @@ class SourceToTargetMapper(BaseAgent):
         return (
             "You are the Source-to-Target Mapping agent for a Fabric data-platform "
             "engagement. From the logical model and the profiled source schemas you "
-            "produce the mapping documents the build pipeline consumes: for each "
+            "produce the mapping contracts the build pipeline consumes: for each "
             "target table, the column-level lineage from source to target, the "
             "natural and surrogate keys, the SCD type, and the data-quality rules. "
             "Every target column must trace to a real source column or a documented "
@@ -67,7 +67,7 @@ class SourceToTargetMapper(BaseAgent):
         )
 
     def _setup_tools(self) -> None:
-        # Deterministic markdown rendering; no model-invoked tools.
+        # Deterministic package construction/rendering; no model-invoked tools.
         return None
 
     def build_design(
@@ -324,14 +324,22 @@ class SourceToTargetMapper(BaseAgent):
             # Judgement overlay for the FK joins the schema check couldn't confirm.
             design = await self.resolve_design_joins(design, profiles)
 
-        semantic = build_semantic_model(catalog, model, design)
-        mapping_files = render_design(model, catalog, design, semantic, overrides)
         mapping_specs = build_mapping_specs(
             model, catalog, design, profiles, overrides
         )
         mapping_specs = apply_mapping_decisions(
             mapping_specs, context.artifacts.get("mapping_decisions"), catalog
         )
+        mapping_package = MappingSpecPackage(specs=mapping_specs)
+        mapping_files = [
+            MappingFile(
+                path=rendered.path,
+                content=rendered.content,
+                entity_id=spec.target_id.rsplit(".", 1)[-1],
+            )
+            for spec in mapping_package.specs
+            for rendered in [render_spec(spec)]
+        ]
 
         try:
             require_outputs(
@@ -392,6 +400,8 @@ class SourceToTargetMapper(BaseAgent):
             output=output,
             artifacts={
                 "mapping_files": mapping_files,
+                "mapping_package": mapping_package,
+                # Temporary compatibility surface; build must use mapping_package.
                 "mapping_specs": mapping_specs,
                 "design": design,
                 "unsupported_constructs": unsupported,

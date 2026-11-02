@@ -77,6 +77,7 @@ async def test_modelling_pipeline_end_to_end(
     # the FK-resolution lookup, a populated stage chain, and its Kimball type.
     fact_md = files["f_aum_snapshot"].content
     assert "- Incremental --> [LastModifiedDate]" in fact_md
-    assert "lookup `FK_AdviserID`" in fact_md
+    assert "- lookup:" in fact_md
+    assert "d_adviser" in fact_md
     assert "#### Stage Chain" in fact_md
-    assert "Gold fact table (" in fact_md
+    assert "Gold fact table containing" in fact_md
