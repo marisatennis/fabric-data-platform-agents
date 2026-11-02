@@ -231,6 +231,37 @@ class TestUploadItem:
         with pytest.raises(ValueError, match="not found"):
             await client.upload_item(item_dir=tmp_path / "missing", item_type="Notebook")
 
+    @pytest.mark.asyncio
+    @respx.mock
+    async def test_waits_for_long_running_create(self, client, tmp_path):
+        item_dir = tmp_path / "my.Environment"
+        item_dir.mkdir()
+        (item_dir / "definition.json").write_text("{}")
+        operation_url = f"{FABRIC_API_BASE}/operations/op-1"
+        respx.post(f"{FABRIC_API_BASE}/workspaces/ws-default/items").mock(
+            return_value=httpx.Response(202, headers={"Location": operation_url})
+        )
+        respx.get(operation_url).mock(
+            side_effect=[
+                httpx.Response(200, json={"status": "Running"}, headers={"Retry-After": "0.1"}),
+                httpx.Response(200, json={"status": "Succeeded"}),
+            ]
+        )
+        respx.get(f"{FABRIC_API_BASE}/workspaces/ws-default/items").mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "value": [
+                        {"id": "environment-id", "displayName": "my", "type": "Environment"}
+                    ]
+                },
+            )
+        )
+
+        result = await client.upload_item(item_dir=item_dir, item_type="Environment")
+
+        assert result.id == "environment-id"
+
 
 class TestUpsertItem:
     @pytest.mark.asyncio
