@@ -356,6 +356,37 @@ def create_parser() -> argparse.ArgumentParser:
         help="Data classification (default: none)",
     )
 
+    # Synthetics suite — generate synthetic engagement fixtures.
+    # Subcommands live under `dp-agents synth <subcommand>`. LLM-free.
+    synth_parser = subparsers.add_parser(
+        "synth",
+        help="Synthetics: generate a synthetic engagement fixture end to end",
+    )
+    synth_sub = synth_parser.add_subparsers(
+        dest="synth_command", help="Synthetics subcommands"
+    )
+
+    sb_parser = synth_sub.add_parser(
+        "brief",
+        help="Interactive wizard: ask/revise/confirm a scenario brief",
+    )
+    sb_parser.add_argument(
+        "--out", required=True, help="Where to write the brief YAML"
+    )
+
+    sg_parser = synth_sub.add_parser(
+        "generate",
+        help="Generate + verify a fixture from a scenario brief",
+    )
+    sg_parser.add_argument(
+        "--brief", required=True, help="Path to the scenario brief YAML"
+    )
+    sg_parser.add_argument(
+        "--out",
+        required=True,
+        help="Output engagement dir (e.g. examples/engagements/<name>)",
+    )
+
     return parser
 
 
@@ -733,6 +764,39 @@ def run_discovery_add_reference(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_synth_brief(args: argparse.Namespace) -> int:
+    """`dp-agents synth brief` — interactive scenario-brief wizard."""
+    from .synthetics.wizard import run_wizard
+
+    run_wizard(Path(args.out))
+    print("\nNext: dp-agents synth generate --brief "
+          f"{args.out} --out examples/engagements/<name>")
+    return 0
+
+
+def run_synth_generate(args: argparse.Namespace) -> int:
+    """`dp-agents synth generate` — brief → checked fixture on disk."""
+    from .synthetics.workflow import generate_engagement, load_brief
+
+    brief = load_brief(Path(args.brief))
+    result = generate_engagement(brief, Path(args.out))
+    if not result.ok:
+        print("Generation FAILED the consistency gate:")
+        for p in result.problems:
+            print(f"  - {p}")
+        return 1
+    spec = result.spec
+    print(f"Fixture generated at {args.out}")
+    print(f"  meetings   : {len(spec.meetings)} transcripts")
+    print(f"  emails     : {len(spec.emails)}")
+    print(f"  tables     : {len(spec.tables)} CSVs")
+    print(f"  planted DQ : {len(spec.planted)} (all verified)")
+    print(f"  decisions  : {len(spec.decisions)} ADRs")
+    print(f"  quotes     : {len(spec.quotes)} citable, all embedded verbatim")
+    print("Golden catalogue: expected/requirements-catalog.yaml (schema-valid)")
+    return 0
+
+
 def main() -> int:
     """Main entry point."""
     parser = create_parser()
@@ -753,6 +817,18 @@ def main() -> int:
             return run_discovery_init(args)
         if args.discovery_command == "add-reference":
             return run_discovery_add_reference(args)
+        parser.print_help()
+        return 1
+
+    # Synthetics commands are deterministic file ops — no runtime needed.
+    if args.command == "synth":
+        if not getattr(args, "synth_command", None):
+            parser.parse_args([args.command, "--help"])
+            return 1
+        if args.synth_command == "brief":
+            return run_synth_brief(args)
+        if args.synth_command == "generate":
+            return run_synth_generate(args)
         parser.print_help()
         return 1
 
